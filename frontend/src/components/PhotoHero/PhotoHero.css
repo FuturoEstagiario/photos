@@ -1,5 +1,10 @@
 .hero {
+  --glow: 0;
+  --glow-color: 255 255 255;
+  --px: 0;
+  --py: 0;
   position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-rows: auto 1fr;
   height: 100svh;
@@ -14,8 +19,57 @@
   z-index: -1;
   background-position: center;
   background-size: cover;
-  filter: blur(48px) brightness(0.4) saturate(1.2);
-  transform: scale(1.1);
+  filter: blur(48px) brightness(calc(0.38 + var(--glow) * 0.2)) saturate(1.25);
+  /* Profundidade: o fundo desliza de leve no sentido oposto ao mouse/dedo. */
+  transform: translate(calc(var(--px) * -28px), calc(var(--py) * -28px))
+    scale(calc(1.12 + var(--glow) * 0.04));
+}
+
+/* Foco de luz que segue o mouse/dedo pelo fundo. */
+.hero__spot {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at var(--sx, 50%) var(--sy, 40%),
+    rgb(var(--glow-color) / calc(0.1 + var(--glow) * 0.14)),
+    transparent 45%
+  );
+  mix-blend-mode: screen;
+}
+
+/* Onda de luz que sai do ponto tocado. */
+.hero__ripple {
+  position: absolute;
+  z-index: 0;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  pointer-events: none;
+  border: 1.5px solid rgb(var(--glow-color) / 0.55);
+  box-shadow:
+    0 0 24px rgb(var(--glow-color) / 0.35),
+    inset 0 0 24px rgb(var(--glow-color) / 0.2);
+  transform: translate(-50%, -50%) scale(0);
+  animation: ripple 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+
+@keyframes ripple {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+.hero__header,
+.hero__figure {
+  position: relative;
+  z-index: 1;
 }
 
 .hero__header h1 {
@@ -46,9 +100,10 @@
 
 .hero__frame {
   isolation: isolate;
-  --glow: 0;
-  --glow-color: 255 255 255;
   position: relative;
+  /* Inclinação 3D na direção do mouse/dedo (valores vêm do JavaScript). */
+  transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transform-style: preserve-3d;
   display: flex;
   min-height: 0;
   max-height: 100%;
@@ -88,6 +143,20 @@
   filter: blur(42px) saturate(1.7) brightness(1.15);
   opacity: calc(0.3 + var(--glow) * 0.55);
   transform: scale(calc(1.03 + var(--glow) * 0.09));
+}
+
+/* Reflexo de luz sobre a foto, que acompanha a inclinação. */
+.hero__sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at var(--lx, 50%) var(--ly, 0%),
+    rgb(255 255 255 / calc(0.06 + var(--glow) * 0.08)),
+    transparent 55%
+  );
+  mix-blend-mode: soft-light;
 }
 
 /* Halo claro bem rente à foto, que respira com a música. */
