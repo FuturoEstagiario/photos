@@ -453,18 +453,24 @@ export function PhotoHero({
     likeRef.current = onLikeButton
   })
 
-  // Tudo que se mexe na tela, num só laço por quadro. Para poupar bateria:
-  // - só roda quando há algo acontecendo (música tocando, mouse/dedo se mexendo
-  //   ou animação ainda assentando); parado, o laço dorme;
-  // - no celular, atualiza a 30 quadros por segundo;
-  // - só mexe em transform/opacity (baratos) e em variáveis da moldura, nunca em
-  //   desfoques grandes.
-  // O que se mexe:
-  // - Luz: respira com o grave da música e ganha um reforço nas batidas e nos toques.
-  // - Foto: inclina levemente na direção do mouse/dedo, com um reflexo que acompanha.
-  // - Fundo: desliza um pouco no sentido oposto (profundidade).
-  // - Borda: um ponto de luz passeia em volta da foto enquanto a música toca.
+  // Tudo que se mexe na tela, num só laço por quadro (inspirado no Holo Card do
+  // React Bits): a foto é um cartão físico, com molas de verdade.
+  // - Inclinação: segue o mouse/dedo sobre a foto com uma mola (passa um pouco e
+  //   assenta); sem ninguém tocando, balança sozinha, bem devagar.
+  // - Luz: um reflexo e um brilho de lâmina holográfica correm pela foto conforme
+  //   ela inclina, e a borda acende do lado da luz.
+  // - Levanta um pouco (escala) quando o mouse/dedo está em cima, com a sombra
+  //   embaixo se afastando.
+  // - Halo: respira com o grave da música.
+  // Para poupar bateria: 30 quadros por segundo no celular, só transform/opacity,
+  // e nada se mexe enquanto as fotos estão passando no carrossel.
   const wakeRef = useRef<() => void>(() => {})
+  // A luz da moldura acende forte junto com a abertura.
+  useEffect(() => {
+    if (!started) return
+    boost.current = 1
+    wakeRef.current()
+  }, [started])
   const musicOnRef = useRef(musicOn)
   useEffect(() => {
     musicOnRef.current = musicOn
@@ -477,6 +483,7 @@ export function PhotoHero({
     if (!heroEl || !backdropEl) return
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const minFrameMs = window.matchMedia('(pointer: coarse)').matches ? 32 : 0
+    const TILT_MAX = 10 // graus
 
     let frame = 0
     let running = false
@@ -484,30 +491,65 @@ export function PhotoHero({
     let lastDraw = 0
     let glow = 0
     let accent = 0
-    let orbit = 0
-    const cur = { lx: 0.5, ly: 0, rx: 0, ry: 0, px: 0, py: 0 }
-    // Ponteiro já convertido: em relação à foto (0–1) e ao centro da tela (-1 a 1)
-    let pointer: { fx: number; fy: number; vx: number; vy: number; time: number } | null = null
-    const clamp = (v: number) => Math.max(-1, Math.min(1, v))
+    let clock = Math.random() * 40
+    // Estado com velocidade (molas)
+    const st = {
+      rx: 0,
+      vrx: 0,
+      ry: 0,
+      vry: 0,
+      lx: 0.36,
+      vlx: 0,
+      ly: 0.26,
+      vly: 0,
+      lift: 1,
+      vlift: 0,
+    }
+    const par = { x: 0, y: 0 } // profundidade do fundo (só mouse)
+    // Ponteiro sobre a foto (0–1), ou null se não há ninguém em cima dela.
+    let over: { x: number; y: number } | null = null
+    let screen: { x: number; y: number } | null = null
+    const clamp1 = (v: number) => Math.max(-1, Math.min(1, v))
 
-    const onPointer = (event: PointerEvent) => {
-      // Inclinação e profundidade só com mouse: no celular o dedo está passando
-      // as fotos, e a foto não deve balançar junto.
-      if (event.pointerType !== 'mouse') return
+    const locate = (event: PointerEvent) => {
       const frameEl = frameRef.current
-      if (!frameEl) return
+      if (!frameEl) return null
       const f = frameEl.getBoundingClientRect()
-      pointer = {
-        fx: (event.clientX - f.left) / f.width,
-        fy: (event.clientY - f.top) / f.height,
-        vx: clamp((event.clientX - window.innerWidth / 2) / (window.innerWidth / 2)),
-        vy: clamp((event.clientY - window.innerHeight / 2) / (window.innerHeight / 2)),
-        time: performance.now(),
+      const x = (event.clientX - f.left) / f.width
+      const y = (event.clientY - f.top) / f.height
+      return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null
+    }
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse') {
+        over = locate(event)
+        screen = {
+          x: clamp1((event.clientX - innerWidth / 2) / (innerWidth / 2)),
+          y: clamp1((event.clientY - innerHeight / 2) / (innerHeight / 2)),
+        }
+      } else if (event.buttons) {
+        // Dedo pressionado em cima da foto: o cartão segue o dedo.
+        over = locate(event)
       }
       wake()
     }
+    const onDown = (event: PointerEvent) => {
+      over = locate(event)
+      wake()
+    }
+    const onUp = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') over = null
+      wake()
+    }
+    const onLeave = () => {
+      over = null
+      screen = null
+    }
 
-    // Suavização independente da taxa de quadros (constante de tempo `tau`, em s).
+    // Mola: aceleração proporcional à distância do alvo, freada pela velocidade.
+    const spring = (v: number, vel: number, target: number, k: number, d: number, dt: number) => {
+      const next = vel + ((target - v) * k - vel * d) * dt
+      return [v + next * dt, next]
+    }
     const ease = (value: number, target: number, tau: number, dt: number) =>
       value + (target - value) * (1 - Math.exp(-dt / tau))
 
@@ -517,45 +559,76 @@ export function PhotoHero({
         return
       }
       lastDraw = now
-      const dt = Math.min(0.1, (now - last) / 1000)
+      const dt = Math.min(1 / 20, Math.max(1 / 240, (now - last) / 1000))
       last = now
-      const music = musicOnRef.current
 
-      // Luz
+      // Halo com a música
       const { energy, beat } = getMusicPulse()
       accent = Math.max(accent * Math.exp(-dt / 0.35), beat > 0.35 ? beat : 0)
       boost.current *= Math.exp(-dt / 0.5)
       const target = Math.min(1, energy * energy * 0.5 + accent * 0.35 + boost.current)
       glow = ease(glow, target, target > glow ? 0.12 : 0.9, dt)
 
-      const active = !!pointer && now - pointer.time < 2500
-      if (music) orbit += dt * (0.12 + glow * 0.25)
-      cur.lx = ease(cur.lx, 0.5 + Math.cos(orbit) * 0.7, 0.3, dt)
-      cur.ly = ease(cur.ly, 0.5 + Math.sin(orbit) * 0.7, 0.3, dt)
+      // Alvos do cartão
+      let tx = 0
+      let ty = 0
+      let lx = 0.36
+      let ly = 0.26
+      let lift = 1
+      if (!reduceMotion && over) {
+        tx = (0.5 - over.y) * 2 * TILT_MAX
+        ty = (over.x - 0.5) * 2 * TILT_MAX
+        lx = over.x
+        ly = over.y
+        lift = 1.02
+      } else if (!reduceMotion) {
+        clock += dt
+        tx = Math.sin(clock * 0.7) * TILT_MAX * 0.28
+        ty = Math.sin(clock * 0.53 + 1.2) * TILT_MAX * 0.4
+        lx = 0.5 + Math.sin(clock * 0.41) * 0.42
+        ly = 0.38 + Math.sin(clock * 0.33 + 0.6) * 0.3
+      }
+      const steps = Math.ceil(dt / (1 / 240))
+      const h = dt / steps
+      for (let i = 0; i < steps; i++) {
+        ;[st.rx, st.vrx] = spring(st.rx, st.vrx, tx, 150, 16, h)
+        ;[st.ry, st.vry] = spring(st.ry, st.vry, ty, 150, 16, h)
+        ;[st.lx, st.vlx] = spring(st.lx, st.vlx, lx, 220, 30, h)
+        ;[st.ly, st.vly] = spring(st.ly, st.vly, ly, 220, 30, h)
+        ;[st.lift, st.vlift] = spring(st.lift, st.vlift, lift, 320, 30, h)
+      }
+      par.x = ease(par.x, reduceMotion || !screen ? 0 : screen.x, 0.6, dt)
+      par.y = ease(par.y, reduceMotion || !screen ? 0 : screen.y, 0.6, dt)
 
-      const tiltX = active && !reduceMotion ? clamp((pointer!.fx - 0.5) * 2) : 0
-      const tiltY = active && !reduceMotion ? clamp((pointer!.fy - 0.5) * 2) : 0
-      cur.ry = ease(cur.ry, tiltX * 4, active ? 0.25 : 0.8, dt)
-      cur.rx = ease(cur.rx, -tiltY * 3, active ? 0.25 : 0.8, dt)
-      cur.px = ease(cur.px, reduceMotion || !pointer ? 0 : pointer.vx, 0.6, dt)
-      cur.py = ease(cur.py, reduceMotion || !pointer ? 0 : pointer.vy, 0.6, dt)
-
-      // A moldura ativa muda quando o carrossel para em outra foto. Enquanto as
-      // fotos estão passando, não mexe em nada (o quadro fica todo para a rolagem).
+      // Enquanto as fotos passam no carrossel, nada se mexe.
       const frameEl = frameRef.current
       if (frameEl && !heroEl.classList.contains('is-scrolling')) {
+        frameEl.style.transform = `perspective(1100px) scale(${st.lift.toFixed(4)}) rotateX(${st.rx.toFixed(2)}deg) rotateY(${st.ry.toFixed(2)}deg)`
         frameEl.style.setProperty('--glow', glow.toFixed(3))
-        frameEl.style.setProperty('--lx', `${(cur.lx * 100).toFixed(1)}%`)
-        frameEl.style.setProperty('--ly', `${(cur.ly * 100).toFixed(1)}%`)
-        frameEl.style.setProperty('--rx', `${cur.rx.toFixed(2)}deg`)
-        frameEl.style.setProperty('--ry', `${cur.ry.toFixed(2)}deg`)
+        frameEl.style.setProperty('--lx', `${(st.lx * 100).toFixed(1)}%`)
+        frameEl.style.setProperty('--ly', `${(st.ly * 100).toFixed(1)}%`)
+        // Quanto mais inclinado, mais aparece o brilho holográfico.
+        const tilt = Math.min(1, Math.hypot(st.rx, st.ry) / TILT_MAX)
+        frameEl.style.setProperty('--tilt', tilt.toFixed(3))
+        const glare = frameEl.querySelector<HTMLElement>('.hero__glare-light')
+        if (glare)
+          glare.style.transform = `translate(${((st.lx - 0.5) * 100).toFixed(1)}%, ${((st.ly - 0.5) * 100).toFixed(1)}%)`
+        const holo = frameEl.querySelector<HTMLElement>('.hero__holo-band')
+        if (holo)
+          holo.style.transform = `translate(${(-st.ry * 2.2 - (st.lx - 0.5) * 30).toFixed(1)}%, ${(st.rx * 1.2).toFixed(1)}%) rotate(18deg)`
+        const shadow = frameEl.querySelector<HTMLElement>('.hero__shadow')
+        if (shadow)
+          shadow.style.transform = `translate(${(-st.ry * 0.9).toFixed(1)}px, ${(st.rx * 0.9 + (st.lift - 1) * 260).toFixed(1)}px) scale(${(0.94 + (st.lift - 1) * 1.6).toFixed(3)})`
       }
-      backdropEl.style.transform = `translate3d(${(cur.px * -14).toFixed(1)}px, ${(cur.py * -14).toFixed(1)}px, 0) scale(1.12)`
+      backdropEl.style.transform = `translate3d(${(par.x * -14).toFixed(1)}px, ${(par.y * -14).toFixed(1)}px, 0) scale(1.12)`
 
-      // Dorme quando não há música, ninguém mexeu há um tempo e tudo assentou.
+      // Com "reduzir movimento", dorme quando tudo assentou.
       const settled =
-        glow < 0.01 && Math.abs(cur.rx) < 0.02 && Math.abs(cur.ry) < 0.02 && boost.current < 0.01
-      if (!music && !active && settled) {
+        reduceMotion &&
+        !musicOnRef.current &&
+        glow < 0.01 &&
+        Math.abs(st.vrx) + Math.abs(st.vry) < 0.01
+      if (settled) {
         running = false
         return
       }
@@ -570,15 +643,21 @@ export function PhotoHero({
     }
     wakeRef.current = wake
 
-    window.addEventListener('pointermove', onPointer, { passive: true })
-    window.addEventListener('pointerdown', onPointer, { passive: true })
+    window.addEventListener('pointermove', onMove, { passive: true })
+    window.addEventListener('pointerdown', onDown, { passive: true })
+    window.addEventListener('pointerup', onUp, { passive: true })
+    window.addEventListener('pointercancel', onUp, { passive: true })
+    document.documentElement.addEventListener('pointerleave', onLeave)
     wake()
     return () => {
       running = false
       wakeRef.current = () => {}
       window.cancelAnimationFrame(frame)
-      window.removeEventListener('pointermove', onPointer)
-      window.removeEventListener('pointerdown', onPointer)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      document.documentElement.removeEventListener('pointerleave', onLeave)
     }
   }, [getMusicPulse])
 
@@ -697,6 +776,7 @@ export function PhotoHero({
                 >
                   {/* Luz ambiente: a própria foto, bem desfocada, atrás dela — como a
                     luz que uma tela joga na parede. Só na foto parada no centro. */}
+                  {active && <span className="hero__shadow" aria-hidden />}
                   {active && (
                     <img
                       className="hero__ambient"
@@ -727,6 +807,13 @@ export function PhotoHero({
                       <span className="hero__glow" aria-hidden />
                       <span className="hero__edge" aria-hidden />
                       <span className="hero__sheen" aria-hidden />
+                      {/* Reflexo que corre pela foto e brilho de lâmina holográfica. */}
+                      <span className="hero__glare" aria-hidden>
+                        <span className="hero__glare-light" />
+                      </span>
+                      <span className="hero__holo" aria-hidden>
+                        <span className="hero__holo-band" />
+                      </span>
                       {hearts.map((heart) => (
                         <span
                           key={heart.id}

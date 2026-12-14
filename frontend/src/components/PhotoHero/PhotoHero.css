@@ -160,8 +160,9 @@
 .hero__frame {
   isolation: isolate;
   position: relative;
-  /* Inclinação 3D na direção do mouse/dedo (valores vêm do JavaScript). */
-  transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  --radius: 12px;
+  /* Inclinação 3D, escala e luz vêm do JavaScript (molas, como um cartão físico). */
+  will-change: transform;
   display: flex;
   min-height: 0;
   max-height: 100%;
@@ -186,10 +187,8 @@
   width: auto;
   height: auto;
   object-fit: contain;
-  border-radius: 3px;
-  box-shadow:
-    0 2px 6px rgb(0 0 0 / 0.25),
-    0 30px 60px -20px rgb(0 0 0 / 0.6);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
 }
 
 /* Luz ambiente atrás da foto: cores da própria foto, espalhadas e desfocadas. */
@@ -225,7 +224,7 @@
 .hero__sheen {
   position: absolute;
   inset: 0;
-  border-radius: 3px;
+  border-radius: var(--radius);
   pointer-events: none;
   background: radial-gradient(
     circle at var(--lx, 50%) var(--ly, 0%),
@@ -239,7 +238,7 @@
 .hero__glow {
   position: absolute;
   inset: 0;
-  border-radius: 3px;
+  border-radius: var(--radius);
   pointer-events: none;
   /* Sombra fixa; só a opacidade muda com a música (barato de animar). */
   box-shadow: 0 0 34px 4px rgb(var(--glow-color) / 0.34);
@@ -253,12 +252,12 @@
   --edge: 1.5px;
   position: absolute;
   inset: calc(var(--edge) * -1);
-  border-radius: 4px;
+  border-radius: calc(var(--radius) + var(--edge));
   padding: var(--edge);
   pointer-events: none;
   background: radial-gradient(
     circle at var(--lx, 50%) var(--ly, 0%),
-    rgb(255 255 255 / calc(0.35 + var(--glow) * 0.35)) 0%,
+    rgb(255 255 255 / calc(0.3 + var(--tilt, 0) * 0.35 + var(--glow) * 0.3)) 0%,
     rgb(var(--glow-color) / calc(0.15 + var(--glow) * 0.2)) 30%,
     rgb(var(--glow-color) / calc(0.05 + var(--glow) * 0.06)) 65%
   );
@@ -768,4 +767,80 @@
 
 .hero__carousel.is-animating {
   scroll-snap-type: none;
+}
+
+/* ---------- Cartão (referência: Holo Card do React Bits) ---------- */
+.hero__slide {
+  perspective: none;
+}
+
+/* Sombra embaixo do cartão: se afasta quando ele "levanta" e corre para o lado
+   oposto da inclinação. Desfoque fixo; só o transform muda. */
+.hero__shadow {
+  position: absolute;
+  inset: 10% 7% -4%;
+  z-index: -2;
+  border-radius: var(--radius);
+  background: rgb(0 0 0 / 0.5);
+  filter: blur(26px);
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Reflexo: uma mancha de luz grande que corre pela foto seguindo a luz. */
+.hero__glare,
+.hero__holo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  pointer-events: none;
+}
+
+.hero__glare-light {
+  position: absolute;
+  inset: -50%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    rgb(255 255 255 / 0.45) 0%,
+    rgb(255 255 255 / 0.14) 18%,
+    transparent 42%
+  );
+  mix-blend-mode: soft-light;
+  opacity: calc(0.55 + var(--tilt, 0) * 0.45);
+  will-change: transform;
+}
+
+/* Lâmina holográfica: faixas suaves prateadas/iridescentes, quase invisíveis
+   parada e mais vivas quanto mais a foto inclina. */
+.hero__holo {
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.06 + var(--tilt, 0) * 0.22);
+}
+
+.hero__holo-band {
+  position: absolute;
+  inset: -60% -100%;
+  background: repeating-linear-gradient(
+    90deg,
+    rgb(255 120 160 / 0.5) 0%,
+    rgb(255 220 140 / 0.5) 6%,
+    rgb(140 255 200 / 0.5) 12%,
+    rgb(120 200 255 / 0.5) 18%,
+    rgb(200 150 255 / 0.5) 24%,
+    rgb(255 120 160 / 0.5) 30%
+  );
+  -webkit-mask: linear-gradient(90deg, transparent 20%, #000 45%, #000 55%, transparent 80%);
+  mask: linear-gradient(90deg, transparent 20%, #000 45%, #000 55%, transparent 80%);
+  will-change: transform;
+}
+
+.hero.is-loaded:not(.is-entered) :is(.hero__glare, .hero__holo, .hero__shadow) {
+  animation: appear 1.6s ease 1.2s both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
