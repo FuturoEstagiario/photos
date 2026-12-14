@@ -8,6 +8,8 @@ import {
 } from 'react'
 import { useLike } from '../../hooks/useLike'
 import { HeartIcon } from '../Icons/Icons'
+import { Palette } from '../Palette/Palette'
+import { SoundLine } from '../SoundLine/SoundLine'
 import './PhotoHero.css'
 
 type Props = {
@@ -20,6 +22,8 @@ type Props = {
   caption: string
   /** Leitura dos graves da música agora (energia e batida, 0 a 1). */
   getMusicPulse: () => { energy: number; beat: number }
+  /** Espectro da música, para a linha de som. */
+  getSpectrum: (out: Float32Array) => boolean
 }
 
 type Particle = { dx: number; dy: number; size: number; delay: number; duration: number }
@@ -60,6 +64,61 @@ function BurstView({ burst }: { burst: Burst }) {
     </span>
   )
 }
+
+/** As `count` cores mais presentes na foto (agrupando tons parecidos), em hex. */
+function dominantColors(img: HTMLImageElement, count = 5) {
+  try {
+    const size = 48
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = size
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(img, 0, 0, size, size)
+    const data = ctx.getImageData(0, 0, size, size).data
+    // Agrupa em "baldes" de cor (16 níveis por canal) e soma as cores de cada um.
+    const buckets = new Map<number, { n: number; r: number; g: number; b: number }>()
+    for (let i = 0; i < data.length; i += 4) {
+      const key = ((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4)
+      const bucket = buckets.get(key) ?? { n: 0, r: 0, g: 0, b: 0 }
+      bucket.n++
+      bucket.r += data[i]
+      bucket.g += data[i + 1]
+      bucket.b += data[i + 2]
+      buckets.set(key, bucket)
+    }
+    const sorted = [...buckets.values()]
+      .sort((a, b) => b.n - a.n)
+      .map((b) => [b.r / b.n, b.g / b.n, b.b / b.n])
+    // Pega as mais frequentes, pulando as muito parecidas com uma já escolhida.
+    const picked: number[][] = []
+    for (const c of sorted) {
+      if (picked.every((p) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) > 48))
+        picked.push(c)
+      if (picked.length === count) break
+    }
+    return picked.map(
+      (c) => '#' + c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join(''),
+    )
+  } catch {
+    return []
+  }
+}
+
+/** "Filmes": jeitos de revelar a foto, só com filtros de cor. */
+const FILMS = [
+  { id: 'original', label: 'Original', filter: 'saturate(1)' },
+  {
+    id: 'portra',
+    label: 'Portra',
+    filter: 'sepia(0.2) saturate(1.15) contrast(0.95) brightness(1.05) hue-rotate(-8deg)',
+  },
+  { id: 'pb', label: 'P&B', filter: 'grayscale(1) contrast(1.15) brightness(1.02)' },
+  { id: 'fuji', label: 'Fuji', filter: 'saturate(1.3) contrast(1.06) hue-rotate(8deg)' },
+  {
+    id: 'cine',
+    label: 'Cine',
+    filter: 'contrast(1.15) saturate(0.8) sepia(0.15) brightness(0.95)',
+  },
+] as const
 
 type Heart = { id: number; x: number; y: number }
 
@@ -109,7 +168,17 @@ function averageColor(img: HTMLImageElement) {
 
 type Ripple = { id: number; x: number; y: number }
 
-export function PhotoHero({ id, src, alt, width, height, title, caption, getMusicPulse }: Props) {
+export function PhotoHero({
+  id,
+  src,
+  alt,
+  width,
+  height,
+  title,
+  caption,
+  getMusicPulse,
+  getSpectrum,
+}: Props) {
   const heroRef = useRef<HTMLElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const lastTap = useRef<{ time: number; x: number; y: number } | null>(null)
@@ -122,12 +191,26 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
   const photoRef = useRef<HTMLImageElement>(null)
   const { liked, like, toggle } = useLike(id)
   const time = useCuritibaTime()
+  const [entered, setEntered] = useState(false)
+  const [palette, setPalette] = useState<string[]>([])
+  const [film, setFilm] = useState(0)
+  const likeButtonRef = useRef<HTMLButtonElement>(null)
+
+  // Depois da entrada, as animações saem e os efeitos (filme, luz) assumem.
+  useEffect(() => {
+    if (!loaded) return
+    const timer = window.setTimeout(() => setEntered(true), 4300)
+    return () => window.clearTimeout(timer)
+  }, [loaded])
+
+  const nextFilm = () => setFilm((f) => (f + 1) % FILMS.length)
 
   // Entrada cinematográfica: só começa quando a foto terminou de carregar.
   const onPhotoLoad = () => {
     const img = photoRef.current
     if (!img) return
     heroRef.current?.style.setProperty('--glow-color', averageColor(img))
+    setPalette(dominantColors(img))
     setLoaded(true)
   }
   useEffect(() => {
@@ -153,10 +236,26 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
     window.setTimeout(() => setter((list) => list.filter((b) => b.id !== burst.id)), 1500)
   }
 
+  // Atalhos: L curte/descurte, F troca o filme.
+  const likeRef = useRef<() => void>(() => {})
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      const key = event.key.toLowerCase()
+      if (key === 'l') likeRef.current()
+      if (key === 'f') nextFilm()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   const onLikeButton = () => {
     if (!liked) addBurst(setButtonBursts, '50%', '50%', 10, 34)
     toggle()
   }
+  useEffect(() => {
+    likeRef.current = onLikeButton
+  })
 
   // Tudo que se mexe na tela, num só laço por quadro (fluido e leve):
   // - Luz: respira com o grave da música e ganha um reforço nas batidas e nos toques.
@@ -296,7 +395,8 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
   return (
     <section
       ref={heroRef}
-      className={`hero ${loaded ? 'is-loaded' : ''}`}
+      className={`hero ${loaded ? 'is-loaded' : ''} ${entered ? 'is-entered' : ''}`}
+      style={{ '--film': FILMS[film].filter } as CSSProperties}
       onPointerDown={onHeroPointerDown}
     >
       {/* Fundo: a própria foto, desfocada e escurecida, para a moldura combinar com ela. */}
@@ -359,10 +459,13 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
             ))}
           </div>
 
+          <SoundLine getSpectrum={getSpectrum} />
+
           <figcaption className="hero__caption">
             <span>{caption}</span>
             <button
               type="button"
+              ref={likeButtonRef}
               className={`hero__like ${liked ? 'is-liked' : ''}`}
               onClick={onLikeButton}
               aria-pressed={liked}
@@ -377,6 +480,23 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
           <div className="hero__meta">
             <span>iPhone · 24 mm · f/1.8 · 1/500 s · dez 2026</span>
             <span>01 / 01</span>
+          </div>
+          <div className="hero__tools">
+            <Palette colors={palette} />
+            <div className="hero__films" role="radiogroup" aria-label="Filme">
+              {FILMS.map((f, i) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={film === i}
+                  className={`hero__film ${film === i ? 'is-active' : ''}`}
+                  onClick={() => setFilm(i)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </figure>

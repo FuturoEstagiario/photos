@@ -19,7 +19,8 @@
   z-index: -1;
   background-position: center;
   background-size: cover;
-  filter: blur(48px) brightness(calc(0.22 + var(--glow) * 0.06)) saturate(1.15);
+  filter: blur(48px) brightness(calc(0.22 + var(--glow) * 0.06)) saturate(1.15) var(--film);
+  transition: filter 0.9s ease;
   /* Profundidade: o fundo desliza de leve no sentido oposto ao mouse/dedo. */
   transform: translate(calc(var(--px) * -14px), calc(var(--py) * -14px))
     scale(calc(1.12 + var(--glow) * 0.02));
@@ -105,6 +106,9 @@
 .hero__photo {
   position: relative;
   display: block;
+  /* "Filme" escolhido (troca com transição suave). */
+  filter: var(--film);
+  transition: filter 0.9s ease;
   max-width: 100%;
   max-height: calc(100svh - env(safe-area-inset-top) - 11rem);
   width: auto;
@@ -125,7 +129,8 @@
   height: 100%;
   object-fit: cover;
   pointer-events: none;
-  filter: blur(42px) saturate(1.7) brightness(1.15);
+  filter: blur(42px) saturate(1.7) brightness(1.15) var(--film);
+  transition: filter 0.9s ease;
   opacity: calc(0.22 + var(--glow) * 0.35);
   transform: scale(calc(1.03 + var(--glow) * 0.05));
 }
@@ -244,37 +249,50 @@
 
 /* ---------- Entrada cinematográfica ----------
    A foto surge do escuro, desfocada, e o foco vai se ajustando até ficar nítida.
-   Depois entram a luz em volta, o título e a legenda. */
-.hero__photo,
-.hero__ambient,
-.hero__glow,
-.hero__edge,
-.hero__header,
-.hero__caption,
-.hero__backdrop {
+   Depois entram a luz em volta, o título e a legenda. Terminada a entrada
+   (.is-entered), as animações saem e cada parte volta ao seu estilo normal. */
+.hero:not(.is-entered) :is(
+    .hero__photo,
+    .hero__ambient,
+    .hero__glow,
+    .hero__edge,
+    .hero__header,
+    .hero__caption,
+    .hero__backdrop,
+    .hero__tools,
+    .sound-line
+  ) {
   opacity: 0;
 }
 
-.hero.is-loaded .hero__backdrop {
+.hero.is-loaded:not(.is-entered) .hero__backdrop {
   animation: fade-in 2.4s ease forwards;
 }
 
-.hero.is-loaded .hero__photo {
+.hero.is-loaded:not(.is-entered) .hero__photo {
   animation: focus-in 3.6s cubic-bezier(0.22, 0.61, 0.2, 1) forwards;
 }
 
-.hero.is-loaded .hero__ambient,
-.hero.is-loaded .hero__glow,
-.hero.is-loaded .hero__edge {
+.hero.is-loaded:not(.is-entered) :is(.hero__glow, .hero__edge) {
   animation: fade-in 2s ease 1.6s forwards;
 }
 
-.hero.is-loaded .hero__header {
+.hero.is-loaded:not(.is-entered) .hero__ambient {
+  animation: ambient-in 2s ease 1.6s forwards;
+}
+
+.hero.is-loaded:not(.is-entered) .hero__header {
   animation: rise-in 1.4s ease 2s forwards;
 }
 
-.hero.is-loaded .hero__caption {
+.hero.is-loaded:not(.is-entered) :is(.hero__caption, .sound-line, .hero__tools) {
   animation: rise-in 1.4s ease 2.4s forwards;
+}
+
+@keyframes ambient-in {
+  to {
+    opacity: calc(0.22 + var(--glow) * 0.35);
+  }
 }
 
 @keyframes focus-in {
@@ -320,11 +338,10 @@
 
 /* Quem pediu menos movimento: só um fade simples. */
 @media (prefers-reduced-motion: reduce) {
-  .hero.is-loaded .hero__photo {
+  .hero.is-loaded:not(.is-entered) .hero__photo {
     animation: fade-in 1.2s ease forwards;
   }
-  .hero.is-loaded .hero__header,
-  .hero.is-loaded .hero__caption {
+  .hero.is-loaded:not(.is-entered) :is(.hero__header, .hero__caption) {
     animation: fade-in 1s ease 0.4s forwards;
   }
 }
@@ -426,6 +443,11 @@
   animation: side-in 1.4s ease 2.6s forwards;
 }
 
+.hero.is-entered .hero__side {
+  animation: none;
+  opacity: 0.4;
+}
+
 @keyframes side-in {
   to {
     opacity: 0.4;
@@ -434,6 +456,9 @@
 
 /* No celular as laterais ficam bem mais apagadas, para não competir com a foto. */
 @media (max-width: 640px) {
+  .hero.is-entered .hero__side {
+    opacity: 0.22;
+  }
   .hero__side {
     font-size: 0.5rem;
     letter-spacing: 0.35em;
@@ -466,8 +491,56 @@
   animation: meta-in 1.4s ease 2.8s forwards;
 }
 
+.hero.is-entered .hero__meta {
+  animation: none;
+  opacity: 0.45;
+}
+
 @keyframes meta-in {
   to {
     opacity: 0.45;
   }
+}
+
+/* ---------- Ferramentas: paleta e filmes ---------- */
+.hero__tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  margin-top: 0.1rem;
+}
+
+.hero__films {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.04);
+}
+
+.hero__film {
+  padding: 0.3rem 0.6rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(255 255 255 / 0.55);
+  font: inherit;
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.hero__film:hover {
+  color: #fff;
+}
+
+.hero__film.is-active {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
 }

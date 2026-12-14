@@ -27,6 +27,25 @@ function App() {
 
   const music = useBackgroundMusic(tracks, { fadeSeconds: 6 })
 
+  // Atalhos de teclado: espaço ou M liga/desliga o som, → ou N pula a música.
+  const { muted, playing, setMuted, next } = music
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      // Espaço num botão focado já aciona o botão; não repete.
+      if (event.key === ' ' && (event.target as HTMLElement).closest('button')) return
+      if (event.key === ' ' || event.key.toLowerCase() === 'm') {
+        event.preventDefault()
+        // Primeira tecla da visita: quem começa a música é o próprio toque/tecla.
+        if (!playing && !muted) return
+        setMuted(!muted)
+      }
+      if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'n') next()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [muted, playing, setMuted, next])
+
   return (
     <>
       <main>
@@ -39,6 +58,7 @@ function App() {
           title="photos"
           caption="Curitiba"
           getMusicPulse={music.getMusicPulse}
+          getSpectrum={music.getSpectrum}
         />
 
         <section className="intro">
