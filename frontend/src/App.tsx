@@ -38,7 +38,7 @@ function App() {
           width={1179}
           height={1562}
           title="photos"
-          getBassLevel={music.getBassLevel}
+          caption="Curitiba"
         />
 
         <section className="intro">
