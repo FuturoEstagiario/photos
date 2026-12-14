@@ -1,4 +1,7 @@
 .hero {
+  /* Altura máxima da foto: a tela menos topo, linha de som, legenda, ficha,
+     ferramentas e o espaço dos controles de música embaixo. */
+  --photo-h: calc(100svh - env(safe-area-inset-top) - 21.5rem);
   --glow: 0;
   --glow-color: 255 255 255;
   --px: 0;
@@ -7,6 +10,8 @@
   isolation: isolate;
   display: grid;
   grid-template-rows: auto 1fr;
+  /* sem isso, a fileira do carrossel alargaria a página */
+  grid-template-columns: minmax(0, 1fr);
   height: 100svh;
   overflow: hidden;
   touch-action: manipulation;
@@ -22,6 +27,8 @@
   /* Desfoque fixo (redesenhar um desfoque desse tamanho a cada quadro gasta muita
      bateria). A profundidade vem do JavaScript, só com transform. */
   filter: blur(48px) brightness(0.24) saturate(1.15) var(--film);
+  /* troca suave de cor quando a foto muda */
+  transition: background-image 0.6s ease;
   transform: scale(1.12);
   will-change: transform;
 }
@@ -74,6 +81,7 @@
   align-items: center;
   justify-content: center;
   min-height: 0;
+  min-width: 0;
   margin: 0;
 }
 
@@ -83,14 +91,61 @@
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
-  width: fit-content;
-  max-width: 100%;
+  /* mesma largura da foto atual (altura máxima × proporção, sem passar da tela) */
+  width: min(100%, calc(var(--photo-h) * var(--ar, 0.75)));
+  margin-top: 0.5rem;
+  position: relative;
+  z-index: 1;
+  transition: width 0.3s ease;
 }
 
-/* Só a foto define a largura do cartão; o resto ocupa 100% dela. */
-.hero__card > :not(.hero__slide) {
-  width: 0;
-  min-width: 100%;
+/* ---------- Carrossel ---------- */
+/* Ocupa a largura toda da tela; cada foto é uma "página" que encaixa no centro. */
+.hero__carousel {
+  display: flex;
+  width: calc(100% + 2.5rem);
+  /* folga em cima e embaixo para a luz em volta da foto não ser cortada */
+  margin: -40px -1.25rem -64px;
+  position: relative;
+  pointer-events: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.hero__carousel::-webkit-scrollbar {
+  display: none;
+}
+
+/* Arrastando com o mouse: sem encaixe até soltar. */
+.hero__carousel.is-dragging {
+  scroll-snap-type: none;
+  cursor: grabbing;
+}
+
+.hero__slide {
+  flex: 0 0 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  scroll-snap-align: center;
+  /* uma foto por vez, mesmo num deslize forte */
+  scroll-snap-stop: always;
+  /* espaço para a luz da moldura não ser cortada */
+  padding: 46px 1.25rem 78px;
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.hero__frame {
+  pointer-events: auto;
+}
+
+.hero__slide:not(.is-active) .hero__frame {
+  cursor: grab;
 }
 
 .hero__frame {
@@ -101,9 +156,8 @@
   display: flex;
   min-height: 0;
   max-height: 100%;
-  /* sem zoom no toque duplo; o arraste para os lados fica com o site (troca de
-     foto) e o vertical continua rolando a página */
-  touch-action: pan-y;
+  /* sem zoom no toque duplo; arrastar para os lados rola o carrossel */
+  touch-action: pan-x pan-y;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -119,9 +173,7 @@
   filter: var(--film);
   transition: filter 0.9s ease;
   max-width: 100%;
-  /* Altura que sobra depois do topo, da linha de som, legenda, ficha técnica,
-     ferramentas e do espaço dos controles de música embaixo. */
-  max-height: calc(100svh - env(safe-area-inset-top) - 21.5rem);
+  max-height: var(--photo-h);
   width: auto;
   height: auto;
   object-fit: contain;
@@ -561,8 +613,8 @@
 
 /* No celular as ferramentas quebram em duas linhas: um pouco menos de foto. */
 @media (max-width: 640px) {
-  .hero__photo {
-    max-height: calc(100svh - env(safe-area-inset-top) - 20.5rem);
+  .hero {
+    --photo-h: calc(100svh - env(safe-area-inset-top) - 20.5rem);
   }
   .hero__card {
     gap: 0.85rem;
@@ -591,8 +643,8 @@
   .hero__card {
     gap: 0.9rem;
   }
-  .hero__photo {
-    max-height: calc(100svh - env(safe-area-inset-top) - 15.5rem);
+  .hero {
+    --photo-h: calc(100svh - env(safe-area-inset-top) - 15.5rem);
   }
   .sound-line {
     height: 16px;
@@ -625,35 +677,6 @@
 
 .hero__nav button:hover {
   background: rgb(255 255 255 / 0.12);
-}
-
-/* Fileira do carrossel: a foto no centro e as vizinhas logo fora da tela. */
-.hero__slide {
-  position: relative;
-  will-change: transform;
-  /* um respiro entre a foto e a linha de som / legenda */
-  margin-bottom: 0.45rem;
-}
-
-.hero__peek {
-  --peek: calc(100% + max(24px, (100vw - 100%) / 2 + 8px));
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  border-radius: 3px;
-  filter: var(--film);
-  pointer-events: none;
-  user-select: none;
-}
-
-.hero__peek--prev {
-  transform: translateX(calc(-1 * var(--peek)));
-}
-
-.hero__peek--next {
-  transform: translateX(var(--peek));
 }
 
 /* ---------- Prévias das fotos ---------- */

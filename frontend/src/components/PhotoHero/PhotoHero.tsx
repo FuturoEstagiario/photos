@@ -1,7 +1,5 @@
-import { flushSync } from 'react-dom'
 import {
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -16,16 +14,12 @@ import type { Photo } from '../../config/photos'
 import './PhotoHero.css'
 
 type Props = {
-  photo: Photo
-  /** Posição da foto na galeria (0, 1, 2...) e total de fotos. */
+  /** Todas as fotos da galeria, na ordem do carrossel. */
+  photos: Photo[]
+  /** Foto atual (posição na galeria: 0, 1, 2...). */
   index: number
-  total: number
-  onPrev: () => void
-  onNext: () => void
-  /** Vai direto para a foto `index` (miniaturas). */
+  /** A foto atual mudou (arrastando, setas, miniaturas ou teclado). */
   onSelect: (index: number) => void
-  /** Todas as fotos: miniatura (fileira de prévias) e imagem cheia (carrossel). */
-  thumbs: { id: string; src: string; full: string; alt: string }[]
   /** A música está tocando (com som)? Sem música, as animações descansam. */
   musicOn: boolean
   title: string
@@ -177,22 +171,17 @@ function averageColor(img: HTMLImageElement) {
 
 type Ripple = { id: number; x: number; y: number }
 
-const SWIPE_DISTANCE = 60
-
 export function PhotoHero({
-  photo,
+  photos,
   index,
-  total,
-  onPrev,
-  onNext,
   onSelect,
-  thumbs,
   musicOn,
   title,
   getMusicPulse,
   getSpectrum,
 }: Props) {
-  const { id, src, alt, width, height, caption, meta } = photo
+  const total = photos.length
+  const { id, src, caption, meta } = photos[index]
   const heroRef = useRef<HTMLElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const lastTap = useRef<{ time: number; x: number; y: number } | null>(null)
@@ -202,7 +191,7 @@ export function PhotoHero({
   const [bursts, setBursts] = useState<Burst[]>([])
   const [buttonBursts, setButtonBursts] = useState<Burst[]>([])
   const [loaded, setLoaded] = useState(false)
-  const photoRef = useRef<HTMLImageElement>(null)
+  const photoRefs = useRef<(HTMLImageElement | null)[]>([])
   const { liked, like, toggle } = useLike(id)
   const time = useCuritibaTime()
   const [entered, setEntered] = useState(false)
@@ -219,129 +208,114 @@ export function PhotoHero({
 
   const nextFilm = () => setFilm((f) => (f + 1) % FILMS.length)
 
-  // Entrada cinematográfica: só começa quando a foto terminou de carregar.
-  const onPhotoLoad = () => {
-    const img = photoRef.current
-    if (!img) return
+  // Cores da foto (luz da moldura e paleta). A primeira foto carregada também
+  // dá a largada na entrada cinematográfica.
+  const readColors = (img: HTMLImageElement | null | undefined) => {
+    if (!img?.complete || !img.naturalWidth) return
     heroRef.current?.style.setProperty('--glow-color', averageColor(img))
     setPalette(dominantColors(img))
     setLoaded(true)
   }
-  // ---------- Troca de foto: carrossel (com o dedo/mouse, setas, teclado) ----------
-  // As fotos vizinhas ficam logo fora da tela, uma de cada lado. Arrastando, a
-  // fileira inteira acompanha o dedo e a próxima foto já vem entrando; ao soltar,
-  // a fileira continua o movimento na mesma velocidade até a nova foto chegar ao
-  // centro. Aí a troca acontece sem nenhum salto (a foto que chegou é a mesma).
-  const slideRef = useRef<HTMLDivElement>(null)
-  const sliding = useRef(false)
-  const arrived = useRef(false) // a troca terminou: zera a posição sem animar
-  const drag = useRef<{
-    x: number
-    y: number
-    dx: number
-    on: boolean
-    samples: { t: number; x: number }[]
-  } | null>(null)
-  const dragged = useRef(false) // houve arraste: o clique seguinte não é toque
-  const [peek, setPeek] = useState<{ prev: number; next: number } | null>(null)
-  const prevIndex = (index - 1 + total) % total
-  const nextIndex = (index + 1) % total
-  const prevPeek = peek?.prev ?? prevIndex
-  const nextPeek = peek?.next ?? nextIndex
+  // ---------- Carrossel ----------
+  // Rolagem nativa do navegador com "encaixe" (scroll-snap): no iPhone é a mesma
+  // física do app Fotos, com inércia, rodando fora do JavaScript, por isso é fluida.
+  // - `index` (legenda, contador) muda assim que a foto passa da metade;
+  // - `settled` (luz, inclinação, cores) só muda quando o carrossel para.
+  const scrollerRef = useRef<HTMLDivElement>(null)
+  const [settled, setSettled] = useState(index)
+  const indexRef = useRef(index)
+  useEffect(() => {
+    indexRef.current = index
+  }, [index])
 
-  /** Distância até a foto vizinha: ela começa logo depois da borda da tela. */
-  const peekOffset = () => {
-    const w = slideRef.current?.offsetWidth ?? 300
-    return w + Math.max(24, (window.innerWidth - w) / 2 + 8)
-  }
-  const setX = (x: number, transition = '') => {
-    const el = slideRef.current
+  const scrollToIndex = (i: number, smooth = true) => {
+    const el = scrollerRef.current
     if (!el) return
-    el.style.transition = transition
-    el.style.transform = x ? `translate3d(${x}px,0,0)` : ''
+    el.scrollTo({ left: i * el.clientWidth, behavior: smooth ? 'smooth' : 'auto' })
   }
+  const goTo = (i: number) => scrollToIndex(Math.max(0, Math.min(total - 1, i)))
+  // Nas pontas, as setas dão a volta (da última para a primeira).
+  const goNext = () => scrollToIndex((indexRef.current + 1) % total)
+  const goPrev = () => scrollToIndex((indexRef.current - 1 + total) % total)
 
-  /** Desliza a fileira até a vizinha (`dir` 1 = próxima) e então troca. */
-  const go = (dir: 1 | -1, navigate: () => void, fromX = 0, speed = 0) => {
-    if (sliding.current) return
-    sliding.current = true
-    const offset = peekOffset()
-    const target = -dir * offset
-    const remaining = Math.abs(target - fromX)
-    // Solto rápido: continua na velocidade do dedo. Por botão: um deslizar calmo.
-    const ms = speed ? Math.max(160, Math.min(420, remaining / Math.max(speed, 1.1))) : 520
-    const easing = speed ? 'cubic-bezier(.15,.6,.3,1)' : 'cubic-bezier(.6,0,.25,1)'
-    setX(target, `transform ${ms}ms ${easing}`)
-    window.setTimeout(() => {
-      arrived.current = true
-      navigate()
-    }, ms)
-  }
-  const goNext = () => go(1, onNext)
-  const goPrev = () => go(-1, onPrev)
-  const goTo = (i: number) => {
-    if (i === index || sliding.current) return
-    const dir = i > index ? 1 : -1
-    // A foto escolhida entra pelo lado certo, mesmo que não seja a vizinha.
-    flushSync(() =>
-      setPeek(dir === 1 ? { prev: prevIndex, next: i } : { prev: i, next: nextIndex }),
-    )
-    go(dir, () => onSelect(i))
-  }
-
-  // Foto nova no lugar: volta a fileira para o centro sem animar (é a mesma imagem).
-  useLayoutEffect(() => {
-    if (!arrived.current) return
-    arrived.current = false
-    setX(0, 'none')
-    setPeek(null)
-    sliding.current = false
-  }, [id])
-
-  // Arrastar: a fileira acompanha o dedo; soltou longe (ou rápido), troca; senão volta.
-  const onFramePointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    dragged.current = false
-    if (sliding.current) return
-    drag.current = {
-      x: event.clientX,
-      y: event.clientY,
-      dx: 0,
-      on: false,
-      samples: [{ t: performance.now(), x: event.clientX }],
+  useEffect(() => {
+    const el = scrollerRef.current
+    if (!el) return
+    let timer = 0
+    const settle = () => {
+      const i = Math.round(el.scrollLeft / el.clientWidth)
+      setSettled(Math.max(0, Math.min(total - 1, i)))
     }
+    const onScroll = () => {
+      const i = Math.max(0, Math.min(total - 1, Math.round(el.scrollLeft / el.clientWidth)))
+      if (i !== indexRef.current) {
+        indexRef.current = i
+        onSelect(i)
+      }
+      // Fallback para navegadores sem o evento "scrollend".
+      window.clearTimeout(timer)
+      timer = window.setTimeout(settle, 140)
+    }
+    // Tela girou / janela mudou de tamanho: mantém a foto atual no centro.
+    const onResize = () => {
+      el.scrollLeft = indexRef.current * el.clientWidth
+    }
+    el.addEventListener('scroll', onScroll, { passive: true })
+    el.addEventListener('scrollend', settle)
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.clearTimeout(timer)
+      el.removeEventListener('scroll', onScroll)
+      el.removeEventListener('scrollend', settle)
+      window.removeEventListener('resize', onResize)
+    }
+  }, [total, onSelect])
+
+  // Começa na foto atual (sem animação).
+  useEffect(() => {
+    scrollToIndex(indexRef.current, false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Foto parou no centro: luz e paleta passam a seguir as cores dela.
+  useEffect(() => {
+    readColors(photoRefs.current[settled])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled])
+
+  // Computador: arrastar com o mouse também passa as fotos (no celular e no
+  // trackpad a rolagem nativa já faz isso).
+  const mouseDrag = useRef<{ x: number; left: number; moved: boolean } | null>(null)
+  const dragged = useRef(false) // houve arraste: o clique seguinte não é toque
+  const onScrollerPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    dragged.current = false
+    if (event.pointerType !== 'mouse' || event.button !== 0) return
+    const el = event.currentTarget
+    mouseDrag.current = { x: event.clientX, left: el.scrollLeft, moved: false }
   }
-  const onFramePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
-    const d = drag.current
+  const onScrollerPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const d = mouseDrag.current
     if (!d) return
     const dx = event.clientX - d.x
-    const dy = event.clientY - d.y
-    if (!d.on) {
-      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return
-      d.on = true
+    if (!d.moved) {
+      if (Math.abs(dx) < 6) return
+      d.moved = true
       event.currentTarget.setPointerCapture(event.pointerId)
+      event.currentTarget.classList.add('is-dragging')
     }
-    d.dx = dx
-    const now = performance.now()
-    d.samples.push({ t: now, x: event.clientX })
-    while (d.samples.length > 2 && now - d.samples[0].t > 100) d.samples.shift()
-    setX(dx)
+    event.currentTarget.scrollLeft = d.left - dx
   }
-  const onFramePointerUp = () => {
-    const d = drag.current
-    drag.current = null
-    if (!d?.on) return
+  const onScrollerPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const d = mouseDrag.current
+    mouseDrag.current = null
+    if (!d?.moved) return
     dragged.current = true
-    // Velocidade dos últimos ~100 ms (px/ms, com sinal).
-    const first = d.samples[0]
-    const last = d.samples[d.samples.length - 1]
-    const velocity = (last.x - first.x) / Math.max(1, last.t - first.t)
-    const fling = Math.abs(velocity) > 0.35 && Math.sign(velocity) === Math.sign(d.dx)
-    if (Math.abs(d.dx) > SWIPE_DISTANCE || fling) {
-      const dir = d.dx < 0 ? 1 : -1
-      go(dir, dir === 1 ? onNext : onPrev, d.dx, Math.abs(velocity))
-    } else {
-      setX(0, 'transform 360ms cubic-bezier(.2,.8,.2,1)')
-    }
+    const el = event.currentTarget
+    el.classList.remove('is-dragging')
+    const dx = event.clientX - d.x
+    const from = Math.round(d.left / el.clientWidth)
+    const to = Math.abs(dx) > el.clientWidth * 0.12 ? from + (dx < 0 ? 1 : -1) : from
+    goTo(to)
   }
 
   // Atalhos ← e → trocam de foto.
@@ -357,12 +331,6 @@ export function PhotoHero({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
-
-  useEffect(() => {
-    // Foto já em cache: o evento de carregamento pode ter passado antes do React.
-    if (photoRef.current?.complete && photoRef.current.naturalWidth) onPhotoLoad()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const addBurst = (
@@ -423,9 +391,8 @@ export function PhotoHero({
 
   useEffect(() => {
     const heroEl = heroRef.current
-    const frameEl = frameRef.current
     const backdropEl = heroEl?.querySelector<HTMLElement>('.hero__backdrop')
-    if (!heroEl || !frameEl || !backdropEl) return
+    if (!heroEl || !backdropEl) return
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const minFrameMs = window.matchMedia('(pointer: coarse)').matches ? 32 : 0
 
@@ -442,6 +409,8 @@ export function PhotoHero({
     const clamp = (v: number) => Math.max(-1, Math.min(1, v))
 
     const onPointer = (event: PointerEvent) => {
+      const frameEl = frameRef.current
+      if (!frameEl) return
       const f = frameEl.getBoundingClientRect()
       pointer = {
         fx: (event.clientX - f.left) / f.width,
@@ -486,11 +455,15 @@ export function PhotoHero({
       cur.px = ease(cur.px, reduceMotion || !pointer ? 0 : pointer.vx, 0.6, dt)
       cur.py = ease(cur.py, reduceMotion || !pointer ? 0 : pointer.vy, 0.6, dt)
 
-      frameEl.style.setProperty('--glow', glow.toFixed(3))
-      frameEl.style.setProperty('--lx', `${(cur.lx * 100).toFixed(1)}%`)
-      frameEl.style.setProperty('--ly', `${(cur.ly * 100).toFixed(1)}%`)
-      frameEl.style.setProperty('--rx', `${cur.rx.toFixed(2)}deg`)
-      frameEl.style.setProperty('--ry', `${cur.ry.toFixed(2)}deg`)
+      // A moldura ativa muda quando o carrossel para em outra foto.
+      const frameEl = frameRef.current
+      if (frameEl) {
+        frameEl.style.setProperty('--glow', glow.toFixed(3))
+        frameEl.style.setProperty('--lx', `${(cur.lx * 100).toFixed(1)}%`)
+        frameEl.style.setProperty('--ly', `${(cur.ly * 100).toFixed(1)}%`)
+        frameEl.style.setProperty('--rx', `${cur.rx.toFixed(2)}deg`)
+        frameEl.style.setProperty('--ry', `${cur.ry.toFixed(2)}deg`)
+      }
       backdropEl.style.transform = `translate3d(${(cur.px * -14).toFixed(1)}px, ${(cur.py * -14).toFixed(1)}px, 0) scale(1.12)`
 
       // Dorme quando não há música, ninguém mexeu há um tempo e tudo assentou.
@@ -601,69 +574,85 @@ export function PhotoHero({
         Nº {String(index + 1).padStart(3, '0')}
       </span>
 
-      <figure className="hero__figure">
-        <div className="hero__card">
-          <div ref={slideRef} className="hero__slide">
-            <div
-              ref={frameRef}
-              className="hero__frame"
-              onClick={onTap}
-              onPointerDown={onFramePointerDown}
-              onPointerMove={onFramePointerMove}
-              onPointerUp={onFramePointerUp}
-              onPointerCancel={onFramePointerUp}
-            >
-              {/* Luz ambiente: a própria foto, bem desfocada, atrás dela — como a luz
-                que uma tela joga na parede. Cresce e clareia com a música. */}
-              <img className="hero__ambient" src={src} alt="" aria-hidden draggable={false} />
-              <img
-                ref={photoRef}
-                onLoad={onPhotoLoad}
-                className="hero__photo"
-                src={src}
-                alt={alt}
-                width={width}
-                height={height}
-                draggable={false}
-              />
-              <span className="hero__glow" aria-hidden />
-              <span className="hero__edge" aria-hidden />
-              <span className="hero__sheen" aria-hidden />
-              {hearts.map((heart) => (
-                <span
-                  key={heart.id}
-                  className="hero__heart"
-                  style={{ left: heart.x, top: heart.y }}
-                  aria-hidden
+      <figure
+        className="hero__figure"
+        style={{ '--ar': photos[index].width / photos[index].height } as CSSProperties}
+      >
+        <div
+          ref={scrollerRef}
+          className="hero__carousel"
+          onPointerDown={onScrollerPointerDown}
+          onPointerMove={onScrollerPointerMove}
+          onPointerUp={onScrollerPointerUp}
+          onPointerCancel={onScrollerPointerUp}
+        >
+          {photos.map((p, i) => {
+            const active = i === settled
+            return (
+              <div
+                key={p.id}
+                className={`hero__slide ${active ? 'is-active' : ''}`}
+                aria-hidden={i !== index}
+              >
+                <div
+                  ref={active ? frameRef : undefined}
+                  className="hero__frame"
+                  onClick={active ? onTap : undefined}
                 >
-                  <HeartIcon size={88} strokeWidth={1} />
-                </span>
-              ))}
-              {bursts.map((burst) => (
-                <BurstView key={burst.id} burst={burst} />
-              ))}
-            </div>
-            {/* Vizinhas, fora da tela até alguém arrastar */}
-            {total > 1 && (
-              <>
-                <img
-                  className="hero__peek hero__peek--prev"
-                  src={thumbs[prevPeek].full}
-                  alt=""
-                  aria-hidden
-                  draggable={false}
-                />
-                <img
-                  className="hero__peek hero__peek--next"
-                  src={thumbs[nextPeek].full}
-                  alt=""
-                  aria-hidden
-                  draggable={false}
-                />
-              </>
-            )}
-          </div>
+                  {/* Luz ambiente: a própria foto, bem desfocada, atrás dela — como a
+                    luz que uma tela joga na parede. Só na foto parada no centro. */}
+                  {active && (
+                    <img
+                      className="hero__ambient"
+                      src={p.src}
+                      alt=""
+                      aria-hidden
+                      draggable={false}
+                    />
+                  )}
+                  <img
+                    ref={(el) => {
+                      photoRefs.current[i] = el
+                    }}
+                    onLoad={(e) => {
+                      if (i === settled) readColors(e.currentTarget)
+                    }}
+                    className="hero__photo"
+                    src={p.src}
+                    alt={p.alt}
+                    width={p.width}
+                    height={p.height}
+                    // a primeira aparece logo; as outras carregam logo em seguida
+                    fetchPriority={i === index ? 'high' : 'low'}
+                    draggable={false}
+                  />
+                  {active && (
+                    <>
+                      <span className="hero__glow" aria-hidden />
+                      <span className="hero__edge" aria-hidden />
+                      <span className="hero__sheen" aria-hidden />
+                      {hearts.map((heart) => (
+                        <span
+                          key={heart.id}
+                          className="hero__heart"
+                          style={{ left: heart.x, top: heart.y }}
+                          aria-hidden
+                        >
+                          <HeartIcon size={88} strokeWidth={1} />
+                        </span>
+                      ))}
+                      {bursts.map((burst) => (
+                        <BurstView key={burst.id} burst={burst} />
+                      ))}
+                    </>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
 
+        <div className="hero__card">
           <SoundLine getSpectrum={getSpectrum} active={musicOn} />
 
           <figcaption className="hero__caption">
@@ -697,7 +686,7 @@ export function PhotoHero({
           </div>
           <div className="hero__tools">
             <div className="hero__thumbs" aria-label="Fotos">
-              {thumbs.map((t, i) => (
+              {photos.map((t, i) => (
                 <button
                   key={t.id}
                   type="button"
@@ -706,7 +695,14 @@ export function PhotoHero({
                   aria-label={`Foto ${i + 1}: ${t.alt}`}
                   aria-current={i === index}
                 >
-                  <img src={t.src} alt="" width={24} height={32} loading="lazy" draggable={false} />
+                  <img
+                    src={t.thumb}
+                    alt=""
+                    width={24}
+                    height={32}
+                    loading="lazy"
+                    draggable={false}
+                  />
                 </button>
               ))}
             </div>

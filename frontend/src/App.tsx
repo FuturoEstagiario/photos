@@ -30,8 +30,6 @@ function App() {
 
   // Galeria: foto atual, com volta ao início depois da última.
   const [photoIndex, setPhotoIndex] = useState(0)
-  const prevPhoto = () => setPhotoIndex((i) => (i - 1 + PHOTOS.length) % PHOTOS.length)
-  const nextPhoto = () => setPhotoIndex((i) => (i + 1) % PHOTOS.length)
 
   // Pré-carrega as fotos para a troca ser imediata.
   useEffect(() => {
@@ -65,13 +63,9 @@ function App() {
     <>
       <main>
         <PhotoHero
-          photo={PHOTOS[photoIndex]}
+          photos={PHOTOS}
           index={photoIndex}
-          total={PHOTOS.length}
-          onPrev={prevPhoto}
-          onNext={nextPhoto}
           onSelect={setPhotoIndex}
-          thumbs={PHOTOS.map((p) => ({ id: p.id, src: p.thumb, full: p.src, alt: p.alt }))}
           musicOn={music.playing && !music.muted}
           title="photos"
           getMusicPulse={music.getMusicPulse}
