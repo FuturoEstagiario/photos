@@ -309,8 +309,10 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
         master.gain.value = 0
         // O analisador fica depois do volume geral: no mudo, a foto para de pulsar.
         const analyser = ctx.createAnalyser()
-        analyser.fftSize = 256
-        analyser.smoothingTimeConstant = 0.55
+        // 2048 pontos dão resolução de ~22 Hz: dá para isolar o bumbo e o 808
+        // (40–160 Hz). Pouca suavização para não "borrar" as batidas.
+        analyser.fftSize = 2048
+        analyser.smoothingTimeConstant = 0.3
         master.connect(analyser)
         analyser.connect(ctx.destination)
         analyserRef.current = analyser
@@ -516,20 +518,35 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
 
   const current = tracks && index !== null ? (tracks[index] ?? null) : null
 
+  const beat = useRef({ previous: 0, peak: 0.01 })
+
   /**
-   * Intensidade dos graves agora (0 a 1), para animar a tela no ritmo da música.
+   * Força da batida agora, de 0 a 1, para animar a tela no ritmo da música.
+   *
+   * Mede quanto os graves (40–160 Hz: bumbo, 808) SUBIRAM desde o último quadro
+   * — é isso que marca uma batida, mesmo em música com grave contínuo — e divide
+   * pelo maior salto recente, para funcionar igual em música alta ou baixa.
    * Só funciona no motor Web Audio; no <audio> simples devolve 0.
    */
-  const getBassLevel = useCallback(() => {
+  const getBeat = useCallback(() => {
     const analyser = analyserRef.current
     const data = freqData.current
-    if (!analyser || !data || ctxRef.current?.state !== 'running') return 0
+    const ctx = ctxRef.current
+    if (!analyser || !data || !ctx || ctx.state !== 'running') return 0
     analyser.getByteFrequencyData(data)
-    // Faixas 1–4 ≈ 170–860 Hz (bumbo, baixo).
+    const binHz = ctx.sampleRate / analyser.fftSize
+    const from = Math.max(1, Math.round(40 / binHz))
+    const to = Math.round(160 / binHz)
     let sum = 0
-    for (let i = 1; i <= 4; i++) sum += data[i]
-    return sum / (4 * 255)
+    for (let i = from; i <= to; i++) sum += data[i]
+    const energy = sum / ((to - from + 1) * 255)
+
+    const state = beat.current
+    const rise = Math.max(0, energy - state.previous)
+    state.previous = energy
+    state.peak = Math.max(rise, state.peak * 0.997, 0.01)
+    return Math.min(1, rise / state.peak)
   }, [])
 
-  return { current, index, playing, muted, setMuted, select, next, debug, getBassLevel }
+  return { current, index, playing, muted, setMuted, select, next, debug, getBeat }
 }

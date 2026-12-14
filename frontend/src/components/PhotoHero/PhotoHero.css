@@ -81,9 +81,9 @@
   border-radius: 3px;
   pointer-events: none;
   box-shadow:
-    0 0 0 1px rgb(var(--glow-color) / calc(0.06 + var(--glow) * 0.45)),
-    0 0 calc(6px + var(--glow) * 36px) calc(var(--glow) * 4px)
-      rgb(var(--glow-color) / calc(var(--glow) * 0.4));
+    0 0 0 1px rgb(var(--glow-color) / calc(0.08 + var(--glow) * 0.55)),
+    0 0 calc(8px + var(--glow) * 40px) calc(var(--glow) * 5px)
+      rgb(var(--glow-color) / calc(var(--glow) * 0.5));
 }
 
 .hero__caption {

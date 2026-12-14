@@ -10,8 +10,8 @@ type Props = {
   height: number
   title: string
   caption: string
-  /** Intensidade dos graves da música agora (0 a 1). */
-  getBassLevel: () => number
+  /** Força da batida da música agora (0 a 1). */
+  getBeat: () => number
 }
 
 type Heart = { id: number; x: number; y: number }
@@ -44,7 +44,7 @@ function averageColor(img: HTMLImageElement) {
   }
 }
 
-export function PhotoHero({ id, src, alt, width, height, title, caption, getBassLevel }: Props) {
+export function PhotoHero({ id, src, alt, width, height, title, caption, getBeat }: Props) {
   const frameRef = useRef<HTMLDivElement>(null)
   const lastTap = useRef<{ time: number; x: number; y: number } | null>(null)
   const [hearts, setHearts] = useState<Heart[]>([])
@@ -52,24 +52,21 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getBass
 
   // Usa o evento de clique (cada toque no celular gera um): é o mais confiável
   // no iPhone. Dois cliques próximos, em menos de 400 ms, contam como toque duplo.
-  // Luz na moldura no ritmo da música: acende de leve a cada batida (quando o
-  // grave sobe acima da média recente) e apaga devagar.
+  // Luz na moldura no ritmo da música: acende a cada batida e apaga devagar.
+  // (Só muda o brilho, não mexe na foto.)
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let frame = 0
-    let average = 0
     let glow = 0
     const loop = () => {
-      const level = getBassLevel()
-      average += (level - average) * 0.04
-      const beat = Math.max(0, level - average * 1.08)
-      glow = Math.max(glow * 0.92, Math.min(1, beat * 4.5))
+      const hit = getBeat()
+      // Ignora saltos pequenos (ruído) e mantém o brilho caindo suavemente.
+      glow = Math.max(glow * 0.9, hit > 0.3 ? hit : 0)
       frameRef.current?.style.setProperty('--glow', glow.toFixed(3))
       frame = window.requestAnimationFrame(loop)
     }
     frame = window.requestAnimationFrame(loop)
     return () => window.cancelAnimationFrame(frame)
-  }, [getBassLevel])
+  }, [getBeat])
 
   const onTap = (event: MouseEvent<HTMLElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
