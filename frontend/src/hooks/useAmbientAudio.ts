@@ -27,6 +27,10 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
   // iPhone ignora audio.volume. O fade vai de 0 até 100% do volume do aparelho.
   const ensureGraph = useCallback(() => {
     if (ctxRef.current) return
+    // No iPhone, áudio da Web Audio API fica mudo com a chave de silencioso ligada.
+    // 'playback' faz o site tocar como um player de música (Safari 16.4+).
+    const nav = navigator as Navigator & { audioSession?: { type: string } }
+    if (nav.audioSession) nav.audioSession.type = 'playback'
     const audio = new Audio(src)
     audio.loop = true
     audio.preload = 'auto'
@@ -51,13 +55,18 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
 
   const shouldPlay = () => started.current && !mutedRef.current && !duckedRef.current
 
-  const fadeIn = useCallback(async () => {
+  // play() e resume() precisam ser chamados juntos, dentro do mesmo toque:
+  // o Safari do iPhone bloqueia o som se um deles esperar o outro terminar.
+  const startPlayback = useCallback(() => {
     ensureGraph()
+    return Promise.all([audioRef.current!.play(), ctxRef.current!.resume()])
+  }, [ensureGraph])
+
+  const fadeIn = useCallback(async () => {
     window.clearTimeout(pauseTimer.current)
-    await ctxRef.current!.resume()
-    await audioRef.current!.play()
+    await startPlayback()
     rampTo(1, fadeSeconds)
-  }, [ensureGraph, fadeSeconds, rampTo])
+  }, [startPlayback, fadeSeconds, rampTo])
 
   const fadeOut = useCallback(() => {
     if (!audioRef.current) return
@@ -100,10 +109,7 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
       // pointerdown e click chegam juntos; evita iniciar duas vezes.
       if (started.current || unlocking) return
       unlocking = true
-      ensureGraph()
-      ctxRef
-        .current!.resume()
-        .then(() => audioRef.current!.play())
+      startPlayback()
         .then(() => {
           started.current = true
           UNLOCK_EVENTS.forEach((e) => window.removeEventListener(e, unlock))
@@ -117,7 +123,7 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
     }
     UNLOCK_EVENTS.forEach((e) => window.addEventListener(e, unlock, { passive: true }))
     return () => UNLOCK_EVENTS.forEach((e) => window.removeEventListener(e, unlock))
-  }, [ensureGraph, fadeSeconds, rampTo])
+  }, [startPlayback, fadeSeconds, rampTo])
 
   // Pausa quando a aba vai para segundo plano e volta quando o usuário retorna.
   useEffect(() => {
