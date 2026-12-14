@@ -7,7 +7,6 @@ import {
 } from 'react'
 import { useLike } from '../../hooks/useLike'
 import { HeartIcon } from '../Icons/Icons'
-import { AsciiReveal } from '../AsciiReveal/AsciiReveal'
 import './PhotoHero.css'
 
 type Props = {
@@ -201,8 +200,6 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
     <section ref={heroRef} className="hero" onPointerDown={onHeroPointerDown}>
       {/* Fundo: a própria foto, desfocada e escurecida, para a moldura combinar com ela. */}
       <div className="hero__backdrop" style={{ backgroundImage: `url(${src})` }} aria-hidden />
-      {/* Por onde o mouse/dedo passa, o fundo vira arte ASCII. */}
-      <AsciiReveal src={src} />
       {ripples.map((ripple) => (
         <span
           key={ripple.id}
