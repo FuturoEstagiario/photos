@@ -98,12 +98,12 @@
 }
 
 .hero__like {
+  display: grid;
+  place-content: center;
   padding: 0.25rem;
   border: 0;
   background: none;
-  color: #fff;
-  font-size: 1.35rem;
-  line-height: 1;
+  color: rgb(255 255 255 / 0.85);
   cursor: pointer;
 }
 

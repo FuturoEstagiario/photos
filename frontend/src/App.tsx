@@ -26,7 +26,6 @@ function App() {
   }, [])
 
   const music = useBackgroundMusic(tracks, { fadeSeconds: 4 })
-  const showDebug = new URLSearchParams(location.search).has('debug')
 
   return (
     <>
@@ -60,8 +59,6 @@ function App() {
           <span className="now-playing__hint">ouvir no Apple Music</span>
         </a>
       )}
-
-      {showDebug && <pre className="debug">{music.debug || 'aguardando toque'}</pre>}
 
       {tracks && (
         <MusicPlayer

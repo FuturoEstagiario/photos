@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Track } from '../../services/itunes'
 import { APPLE_MUSIC_PLAYLIST_URL } from '../../config/playlist'
+import { CloseIcon, MutedIcon, NextIcon, PlaylistIcon, VolumeIcon } from '../Icons/Icons'
 import './MusicPlayer.css'
 
 type Props = {
@@ -14,7 +15,15 @@ type Props = {
   onNext: () => void
 }
 
-export function MusicPlayer({ tracks, index, playing, muted, onToggleMute, onSelect, onNext }: Props) {
+export function MusicPlayer({
+  tracks,
+  index,
+  playing,
+  muted,
+  onToggleMute,
+  onSelect,
+  onNext,
+}: Props) {
   const [open, setOpen] = useState(false)
 
   return (
@@ -67,29 +76,33 @@ export function MusicPlayer({ tracks, index, playing, muted, onToggleMute, onSel
       <div className="music-player__buttons">
         <button
           type="button"
-          className="music-player__button music-player__button--small"
+          className="music-player__button"
           onClick={onNext}
           aria-label="Próxima música"
+          title="Próxima"
         >
-          ⏭
-        </button>
-        <button
-          type="button"
-          className="music-player__button music-player__button--small"
-          onClick={onToggleMute}
-          aria-pressed={muted}
-          aria-label={muted ? 'Ligar música' : 'Desligar música'}
-        >
-          {muted ? '🔇' : '🔊'}
+          <NextIcon />
         </button>
         <button
           type="button"
           className="music-player__button"
+          onClick={onToggleMute}
+          aria-pressed={muted}
+          aria-label={muted ? 'Ligar música' : 'Desligar música'}
+          title={muted ? 'Ligar som' : 'Desligar som'}
+        >
+          {muted ? <MutedIcon /> : <VolumeIcon />}
+        </button>
+        <span className="music-player__divider" aria-hidden />
+        <button
+          type="button"
+          className={`music-player__button ${open ? 'is-active' : ''}`}
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
           aria-label={open ? 'Fechar lista de músicas' : 'Abrir lista de músicas'}
+          title="Músicas"
         >
-          {open ? '✕' : '🎧'}
+          {open ? <CloseIcon /> : <PlaylistIcon />}
         </button>
       </div>
     </div>

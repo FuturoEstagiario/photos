@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useLike } from '../../hooks/useLike'
+import { HeartIcon } from '../Icons/Icons'
 import './PhotoHero.css'
 
 type Props = {
@@ -140,7 +141,7 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getBeat
               aria-pressed={liked}
               aria-label={liked ? 'Descurtir foto' : 'Curtir foto'}
             >
-              {liked ? '♥' : '♡'}
+              <HeartIcon filled={liked} />
             </button>
           </figcaption>
         </div>
