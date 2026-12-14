@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import './Intro.css'
 
 type Props = {
@@ -16,7 +16,10 @@ const BLADES = [
   'M15.55 22.5 L32 24',
 ]
 
-const OPEN_MS = 1100
+const OPEN_MS = 1500
+
+// Raios de luz que saem do centro no disparo (12, entre as lâminas e sobre elas).
+const RAYS = Array.from({ length: 12 }, (_, i) => i * 30 + 15)
 
 /**
  * Tela de abertura: o ícone de íris no centro e um "toque para abrir". O primeiro
@@ -60,6 +63,19 @@ export function Intro({ onOpen }: Props) {
       onClick={open}
       aria-label="Abrir o site"
     >
+      {/* Luzes do disparo: brilho atrás da íris, clarão, onda e raios. */}
+      <span className="intro__halo" aria-hidden />
+      <span className="intro__flash" aria-hidden />
+      <span className="intro__wave" aria-hidden />
+      <span className="intro__wave intro__wave--late" aria-hidden />
+      {RAYS.map((angle, i) => (
+        <span
+          key={angle}
+          className="intro__ray"
+          style={{ '--a': `${angle}deg`, '--d': `${(i % 3) * 40}ms` } as CSSProperties}
+          aria-hidden
+        />
+      ))}
       <svg className="intro__iris" viewBox="0 0 64 64" aria-hidden>
         <circle className="intro__ring" cx="32" cy="32" r="19" />
         <g className="intro__blades">
