@@ -676,65 +676,97 @@
   background: rgb(255 255 255 / 0.12);
 }
 
-/* ---------- Prévias das fotos ---------- */
-.hero__thumbs {
-  display: flex;
-  gap: 6px;
-}
-
-.hero__thumb {
-  position: relative;
-  overflow: hidden;
+/* ---------- Setas ---------- */
+/* Finas e discretas, dos lados da foto; acendem no hover. A da direita tem um
+   anel que vai se fechando até a próxima troca automática. */
+.hero__arrow {
+  --card-w: min(100vw - 2.5rem, var(--photo-h) * var(--ar, 0.75));
+  --size: 40px;
+  --gap: 1.1rem;
+  position: absolute;
+  top: calc((var(--photo-h) + 8px) / 2 - var(--size) / 2);
+  z-index: 3;
+  width: var(--size);
+  height: var(--size);
   padding: 0;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  border-radius: 3px;
-  background: none;
-  line-height: 0;
-  opacity: 0.45;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgb(255 255 255 / 0.5);
   cursor: pointer;
   transition:
-    opacity 0.25s ease,
-    border-color 0.25s ease,
-    transform 0.15s ease;
+    color 0.3s ease,
+    transform 0.3s ease,
+    background 0.3s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.hero__thumb img {
-  width: 24px;
-  height: 32px;
-  object-fit: cover;
-  border-radius: 2px;
+.hero__arrow--prev {
+  left: max(0.1rem, calc(50% - var(--card-w) / 2 - var(--gap) - var(--size)));
 }
 
-.hero__thumb:hover {
-  opacity: 0.8;
+.hero__arrow--next {
+  right: max(0.1rem, calc(50% - var(--card-w) / 2 - var(--gap) - var(--size)));
 }
 
-.hero__thumb.is-active {
-  opacity: 1;
-  border-color: rgb(255 255 255 / 0.85);
+.hero__arrow svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.hero__thumb:active {
-  transform: scale(0.94);
+.hero__arrow-track {
+  stroke: rgb(255 255 255 / 0.1);
+  stroke-width: 1;
 }
 
-/* Contagem até a próxima foto: uma linha que enche embaixo da miniatura ativa. */
-.hero__thumb-progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: rgb(255 255 255 / 0.9);
-  transform-origin: left;
-  transform: scaleX(0);
-  animation: thumb-progress linear forwards;
+.hero__arrow-progress {
+  stroke: rgb(255 255 255 / 0.55);
+  stroke-width: 1;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transform: rotate(-90deg);
+  transform-origin: 20px 20px;
+  animation: arrow-progress linear forwards;
 }
 
-@keyframes thumb-progress {
+@keyframes arrow-progress {
   to {
-    transform: scaleX(1);
+    stroke-dashoffset: 0;
   }
+}
+
+.hero__arrow:hover,
+.hero__arrow:focus-visible {
+  color: rgb(255 255 255 / 0.95);
+  background: rgb(255 255 255 / 0.05);
+  outline: none;
+}
+
+.hero__arrow--prev:hover {
+  transform: translateX(-2px);
+}
+
+.hero__arrow--next:hover {
+  transform: translateX(2px);
+}
+
+.hero__arrow:active {
+  transform: scale(0.92);
+}
+
+/* Entram com o resto do site. */
+.hero:not(.is-loaded) .hero__arrow {
+  opacity: 0;
+}
+
+.hero.is-loaded:not(.is-entered) .hero__arrow {
+  animation: appear 1.4s ease 1.6s both;
 }
 
 /* ---------- Cartão (referência: Holo Card do React Bits) ---------- */
@@ -759,5 +791,16 @@
 @keyframes appear {
   from {
     opacity: 0;
+  }
+}
+
+/* Celular: setas um pouco menores, e os textos verticais saem para dar lugar a elas. */
+@media (max-width: 640px) {
+  .hero__arrow {
+    --size: 34px;
+    --gap: 0.4rem;
+  }
+  .hero__side {
+    display: none;
   }
 }

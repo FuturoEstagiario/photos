@@ -245,8 +245,9 @@ export function PhotoHero({
   const tween = useRef(0)
 
   const DEPTH = 220 // px de profundidade por foto
-  const SPREAD = 0.13 // deslocamento para o lado, em larguras de foto (só uma beiradinha aparece)
-  const TILT = 12 // graus de giro da foto de trás
+  const SPREAD = 0.08 // deslocamento para o lado, em larguras de foto (só uma beiradinha aparece)
+  const TILT = 6 // graus de giro (em profundidade) da foto de trás
+  const ROLL = 6 // graus de inclinação da foto de trás, como numa pilha de fotos
   const FALLOFF = 0.5 // quanto escurece a cada foto para trás
 
   /** Distância (com volta) da foto i até a posição atual: 0 = na frente. */
@@ -266,13 +267,16 @@ export function PhotoHero({
       const d = offsetOf(i, p)
       const back = Math.max(0, d)
       const w = el.offsetWidth || 300
-      // Atrás (d > 0): à direita, mais fundo e girada. Saindo (d < 0): desliza
-      // para a esquerda e afunda para trás da que está chegando, se apagando.
+      // Atrás (d > 0): quase toda escondida atrás da principal, menor, escura e
+      // inclinada como uma foto solta numa pilha. Ao vir para a frente, endireita.
+      // Saindo (d < 0): desliza para a esquerda girando de leve, afunda e some.
       const tx = d >= 0 ? SPREAD * w * d : 0.95 * w * d
+      const ty = d >= 0 ? -0.02 * w * Math.min(1, d) : 0
       const tz = d >= 0 ? -DEPTH * d : DEPTH * 1.3 * d
-      const ry = d >= 0 ? -TILT * Math.min(1, d) : 8 * d
+      const rz = d >= 0 ? ROLL * Math.min(1, d) : 7 * d
+      const ry = d >= 0 ? -TILT * Math.min(1, d) : 10 * d
       const opacity = d < 0 ? Math.max(0, 1 + d * 1.7) : back > 1.5 ? 0 : 1
-      el.style.transform = `translate(-50%, -50%) perspective(1400px) translate3d(${tx.toFixed(1)}px, 0, ${tz.toFixed(1)}px) rotateY(${ry.toFixed(2)}deg)`
+      el.style.transform = `translate(-50%, -50%) perspective(1400px) translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, ${tz.toFixed(1)}px) rotateY(${ry.toFixed(2)}deg) rotate(${rz.toFixed(2)}deg)`
       el.style.opacity = opacity.toFixed(3)
       // quem está saindo fica sempre por baixo de quem está chegando
       el.style.zIndex = String(Math.round(d < 0 ? 50 + d * 10 : 100 - d * 10))
@@ -875,6 +879,45 @@ export function PhotoHero({
           })}
         </div>
 
+        {/* Setas discretas dos lados da foto. A da direita tem um anel fino que
+            vai se fechando até a troca automática. */}
+        {total > 1 && (
+          <>
+            <button
+              type="button"
+              className="hero__arrow hero__arrow--prev"
+              onClick={goPrev}
+              aria-label="Foto anterior"
+            >
+              <svg viewBox="0 0 40 40" aria-hidden>
+                <path d="M23 13 L16 20 L23 27" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="hero__arrow hero__arrow--next"
+              onClick={goNext}
+              aria-label="Próxima foto"
+            >
+              <svg viewBox="0 0 40 40" aria-hidden>
+                <circle className="hero__arrow-track" cx="20" cy="20" r="18.5" />
+                {autoOn && (
+                  <circle
+                    key={`${settled}-${cycle}`}
+                    className="hero__arrow-progress"
+                    cx="20"
+                    cy="20"
+                    r="18.5"
+                    pathLength={1}
+                    style={{ animationDuration: `${AUTO_MS}ms` }}
+                  />
+                )}
+                <path d="M17 13 L24 20 L17 27" />
+              </svg>
+            </button>
+          </>
+        )}
+
         <div className="hero__card">
           <SoundLine getSpectrum={getSpectrum} active={musicOn} />
 
@@ -898,45 +941,10 @@ export function PhotoHero({
           <div className="hero__meta">
             <span>{meta}</span>
             <span className="hero__nav">
-              <button type="button" onClick={goPrev} aria-label="Foto anterior">
-                ‹
-              </button>
               {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
-              <button type="button" onClick={goNext} aria-label="Próxima foto">
-                ›
-              </button>
             </span>
           </div>
           <div className="hero__tools">
-            <div className="hero__thumbs" aria-label="Fotos">
-              {photos.map((t, i) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  className={`hero__thumb ${i === index ? 'is-active' : ''}`}
-                  onClick={() => goTo(i)}
-                  aria-label={`Foto ${i + 1}: ${t.alt}`}
-                  aria-current={i === index}
-                >
-                  <img
-                    src={t.thumb}
-                    alt=""
-                    width={24}
-                    height={32}
-                    loading="lazy"
-                    draggable={false}
-                  />
-                  {i === settled && autoOn && (
-                    <span
-                      key={`${settled}-${cycle}`}
-                      className="hero__thumb-progress"
-                      style={{ animationDuration: `${AUTO_MS}ms` }}
-                      aria-hidden
-                    />
-                  )}
-                </button>
-              ))}
-            </div>
             <div className="hero__films" role="radiogroup" aria-label="Filme">
               {FILMS.map((f, i) => (
                 <button
