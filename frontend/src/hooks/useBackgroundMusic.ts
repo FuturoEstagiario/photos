@@ -518,21 +518,28 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
 
   const current = tracks && index !== null ? (tracks[index] ?? null) : null
 
-  const beat = useRef({ previous: 0, peak: 0.01 })
+  const pulse = useRef({ previous: 0, risePeak: 0.01, energyPeak: 0.05 })
+  const pulseOut = useRef({ energy: 0, beat: 0 })
 
   /**
-   * Força da batida agora, de 0 a 1, para animar a tela no ritmo da música.
-   *
-   * Mede quanto os graves (40–160 Hz: bumbo, 808) SUBIRAM desde o último quadro
-   * — é isso que marca uma batida, mesmo em música com grave contínuo — e divide
-   * pelo maior salto recente, para funcionar igual em música alta ou baixa.
-   * Só funciona no motor Web Audio; no <audio> simples devolve 0.
+   * Leitura dos graves da música agora, para animar a tela no ritmo dela:
+   * - energy (0–1): quanto grave está soando (40–160 Hz: bumbo, 808).
+   * - beat (0–1): quanto o grave SUBIU desde o último quadro — é isso que marca
+   *   uma batida, mesmo em música com grave contínuo.
+   * Os dois são divididos pelo maior valor recente, para funcionar igual em
+   * música alta ou baixa. No motor <audio> simples, ambos ficam em 0.
+   * (Devolve sempre o mesmo objeto, para não criar lixo a cada quadro.)
    */
-  const getBeat = useCallback(() => {
+  const getMusicPulse = useCallback(() => {
+    const out = pulseOut.current
     const analyser = analyserRef.current
     const data = freqData.current
     const ctx = ctxRef.current
-    if (!analyser || !data || !ctx || ctx.state !== 'running') return 0
+    if (!analyser || !data || !ctx || ctx.state !== 'running') {
+      out.energy = 0
+      out.beat = 0
+      return out
+    }
     analyser.getByteFrequencyData(data)
     const binHz = ctx.sampleRate / analyser.fftSize
     const from = Math.max(1, Math.round(40 / binHz))
@@ -541,12 +548,15 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
     for (let i = from; i <= to; i++) sum += data[i]
     const energy = sum / ((to - from + 1) * 255)
 
-    const state = beat.current
+    const state = pulse.current
     const rise = Math.max(0, energy - state.previous)
     state.previous = energy
-    state.peak = Math.max(rise, state.peak * 0.997, 0.01)
-    return Math.min(1, rise / state.peak)
+    state.risePeak = Math.max(rise, state.risePeak * 0.997, 0.01)
+    state.energyPeak = Math.max(energy, state.energyPeak * 0.999, 0.05)
+    out.energy = Math.min(1, energy / state.energyPeak)
+    out.beat = Math.min(1, rise / state.risePeak)
+    return out
   }, [])
 
-  return { current, index, playing, muted, setMuted, select, next, debug, getBeat }
+  return { current, index, playing, muted, setMuted, select, next, debug, getMusicPulse }
 }

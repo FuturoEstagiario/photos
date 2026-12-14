@@ -38,7 +38,7 @@ function App() {
           height={1562}
           title="photos"
           caption="Curitiba"
-          getBeat={music.getBeat}
+          getMusicPulse={music.getMusicPulse}
         />
 
         <section className="intro">

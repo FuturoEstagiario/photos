@@ -11,8 +11,8 @@ type Props = {
   height: number
   title: string
   caption: string
-  /** Força da batida da música agora (0 a 1). */
-  getBeat: () => number
+  /** Leitura dos graves da música agora (energia e batida, 0 a 1). */
+  getMusicPulse: () => { energy: number; beat: number }
 }
 
 type Heart = { id: number; x: number; y: number }
@@ -45,29 +45,85 @@ function averageColor(img: HTMLImageElement) {
   }
 }
 
-export function PhotoHero({ id, src, alt, width, height, title, caption, getBeat }: Props) {
+export function PhotoHero({ id, src, alt, width, height, title, caption, getMusicPulse }: Props) {
   const frameRef = useRef<HTMLDivElement>(null)
   const lastTap = useRef<{ time: number; x: number; y: number } | null>(null)
   const [hearts, setHearts] = useState<Heart[]>([])
   const { liked, like, toggle } = useLike(id)
 
-  // Usa o evento de clique (cada toque no celular gera um): é o mais confiável
-  // no iPhone. Dois cliques próximos, em menos de 400 ms, contam como toque duplo.
-  // Luz na moldura no ritmo da música: acende a cada batida e apaga devagar.
-  // (Só muda o brilho, não mexe na foto.)
+  // Luz na moldura, viva e fluida:
+  // - A intensidade "respira" com o grave da música (sobe em ~0,15 s e desce em
+  //   ~0,9 s), com um leve reforço nas batidas — sem piscar.
+  // - O ponto mais claro da borda segue o mouse/dedo, deslizando suavemente.
+  //   Parado, ele passeia devagar em volta da foto.
   useEffect(() => {
+    const frameEl = frameRef.current
+    if (!frameEl) return
     let frame = 0
+    let last = performance.now()
     let glow = 0
-    const loop = () => {
-      const hit = getBeat()
-      // Ignora saltos pequenos (ruído) e mantém o brilho caindo suavemente.
-      glow = Math.max(glow * 0.9, hit > 0.3 ? hit : 0)
-      frameRef.current?.style.setProperty('--glow', glow.toFixed(3))
+    let accent = 0
+    let lightX = 0.5
+    let lightY = 0
+    let pointer: { x: number; y: number; time: number } | null = null
+    let orbit = 0
+
+    const onPointer = (event: PointerEvent) => {
+      const rect = frameEl.getBoundingClientRect()
+      pointer = {
+        x: (event.clientX - rect.left) / rect.width,
+        y: (event.clientY - rect.top) / rect.height,
+        time: performance.now(),
+      }
+    }
+    window.addEventListener('pointermove', onPointer, { passive: true })
+    window.addEventListener('pointerdown', onPointer, { passive: true })
+
+    // Suavização independente da taxa de quadros: quanto `value` anda até
+    // `target` em `dt` segundos, com constante de tempo `tau`.
+    const ease = (value: number, target: number, tau: number, dt: number) =>
+      value + (target - value) * (1 - Math.exp(-dt / tau))
+
+    const loop = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000)
+      last = now
+      const { energy, beat } = getMusicPulse()
+
+      // Reforço da batida: entra rápido, some devagar.
+      accent = Math.max(accent * Math.exp(-dt / 0.35), beat > 0.35 ? beat : 0)
+      const target = Math.min(1, energy * energy * 0.55 + accent * 0.45)
+      glow = ease(glow, target, target > glow ? 0.15 : 0.9, dt)
+
+      // Para onde a luz vai: o ponteiro (por 4 s depois do último movimento) ou
+      // um passeio lento em volta da moldura.
+      let tx: number
+      let ty: number
+      if (pointer && now - pointer.time < 4000) {
+        tx = pointer.x
+        ty = pointer.y
+      } else {
+        orbit += dt * (0.12 + glow * 0.25)
+        tx = 0.5 + Math.cos(orbit) * 0.7
+        ty = 0.5 + Math.sin(orbit) * 0.7
+      }
+      lightX = ease(lightX, tx, 0.35, dt)
+      lightY = ease(lightY, ty, 0.35, dt)
+
+      frameEl.style.setProperty('--glow', glow.toFixed(3))
+      frameEl.style.setProperty('--lx', `${(lightX * 100).toFixed(1)}%`)
+      frameEl.style.setProperty('--ly', `${(lightY * 100).toFixed(1)}%`)
       frame = window.requestAnimationFrame(loop)
     }
     frame = window.requestAnimationFrame(loop)
-    return () => window.cancelAnimationFrame(frame)
-  }, [getBeat])
+    return () => {
+      window.cancelAnimationFrame(frame)
+      window.removeEventListener('pointermove', onPointer)
+      window.removeEventListener('pointerdown', onPointer)
+    }
+  }, [getMusicPulse])
+
+  // Usa o evento de clique (cada toque no celular gera um): é o mais confiável
+  // no iPhone. Dois cliques próximos, em menos de 400 ms, contam como toque duplo.
 
   const onTap = (event: MouseEvent<HTMLElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -120,6 +176,7 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getBeat
               draggable={false}
             />
             <span className="hero__glow" aria-hidden />
+            <span className="hero__edge" aria-hidden />
             {hearts.map((heart) => (
               <span
                 key={heart.id}

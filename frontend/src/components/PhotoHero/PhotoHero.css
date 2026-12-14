@@ -74,16 +74,39 @@
     0 30px 60px -20px rgb(0 0 0 / 0.6);
 }
 
-/* Luz discreta na moldura, que acende com as batidas da música. */
+/* Halo suave em volta da foto, que respira com a música. */
 .hero__glow {
   position: absolute;
   inset: 0;
   border-radius: 3px;
   pointer-events: none;
-  box-shadow:
-    0 0 0 1px rgb(var(--glow-color) / calc(0.08 + var(--glow) * 0.55)),
-    0 0 calc(8px + var(--glow) * 40px) calc(var(--glow) * 5px)
-      rgb(var(--glow-color) / calc(var(--glow) * 0.5));
+  box-shadow: 0 0 calc(10px + var(--glow) * 34px) calc(var(--glow) * 4px)
+    rgb(var(--glow-color) / calc(0.04 + var(--glow) * 0.32));
+}
+
+/* Borda de luz: uma linha fina em volta da foto, mais clara no ponto que segue
+   o mouse/dedo. A máscara deixa só a borda (o miolo fica transparente). */
+.hero__edge {
+  --edge: 1.5px;
+  position: absolute;
+  inset: calc(var(--edge) * -1);
+  border-radius: 4px;
+  padding: var(--edge);
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle at var(--lx, 50%) var(--ly, 0%),
+      rgb(var(--glow-color) / calc(0.35 + var(--glow) * 0.6)) 0%,
+      rgb(var(--glow-color) / calc(0.08 + var(--glow) * 0.2)) 35%,
+      rgb(var(--glow-color) / 0.06) 70%
+    );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
 }
 
 .hero__caption {
