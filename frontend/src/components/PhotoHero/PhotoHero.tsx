@@ -103,7 +103,7 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
       const { energy, beat } = getMusicPulse()
       accent = Math.max(accent * Math.exp(-dt / 0.35), beat > 0.35 ? beat : 0)
       boost.current *= Math.exp(-dt / 0.5)
-      const target = Math.min(1, energy * energy * 0.6 + accent * 0.5 + boost.current)
+      const target = Math.min(1, energy * energy * 0.5 + accent * 0.35 + boost.current)
       glow = ease(glow, target, target > glow ? 0.12 : 0.9, dt)
 
       const frameRect = frameEl.getBoundingClientRect()
@@ -139,8 +139,8 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
       // Inclinação da foto e profundidade do fundo
       const tiltX = active && !reduceMotion ? clamp((fx - 0.5) * 2) : 0
       const tiltY = active && !reduceMotion ? clamp((fy - 0.5) * 2) : 0
-      cur.ry = ease(cur.ry, tiltX * 7, active ? 0.25 : 0.8, dt)
-      cur.rx = ease(cur.rx, -tiltY * 5, active ? 0.25 : 0.8, dt)
+      cur.ry = ease(cur.ry, tiltX * 4, active ? 0.25 : 0.8, dt)
+      cur.rx = ease(cur.rx, -tiltY * 3, active ? 0.25 : 0.8, dt)
       cur.px = ease(cur.px, reduceMotion ? 0 : vx, 0.6, dt)
       cur.py = ease(cur.py, reduceMotion ? 0 : vy, 0.6, dt)
 
@@ -181,7 +181,7 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
     }
     setRipples((list) => [...list.slice(-4), ripple])
     window.setTimeout(() => setRipples((list) => list.filter((r) => r.id !== ripple.id)), 1300)
-    boost.current = Math.min(0.6, boost.current + 0.35)
+    boost.current = Math.min(0.4, boost.current + 0.2)
   }
 
   // Usa o evento de clique (cada toque no celular gera um): é o mais confiável

@@ -69,6 +69,12 @@ type Engine = 'element' | 'webaudio'
 type Options = {
   /** Duração do fade-in inicial em segundos. */
   fadeSeconds?: number
+  /**
+   * Volume da música de fundo (0 a 1), relativo ao volume do aparelho.
+   * Abaixo de 1 para ficar "de fundo". (No modo <audio> do iPhone o navegador
+   * ignora esse ajuste.)
+   */
+  volume?: number
 }
 
 /** Uma faixa tocando no motor Web Audio, com volume próprio para a transição. */
@@ -95,7 +101,7 @@ type Voice = {
  * - 'element' (reserva): dois <audio> que se alternam; volume via `audio.volume`
  *   (no iPhone o volume não muda, então a troca é seca).
  */
-export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: Options = {}) {
+export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4, volume = 0.55 }: Options = {}) {
   const [volumeControl] = useState(canControlVolume)
   const [index, setIndex] = useState<number | null>(null)
   const [muted, setMutedState] = useState(false)
@@ -218,7 +224,7 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
 
       if (sameTrack) {
         // Saindo do mudo: continua a mesma música.
-        return current.play().then(() => fadeEl(current, 1, fadeSeconds))
+        return current.play().then(() => fadeEl(current, volume, fadeSeconds))
       }
 
       // Troca: a nova entra no outro <audio> enquanto a atual sai.
@@ -231,14 +237,14 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
       return next.play().then(() => {
         if (current && current !== next && !current.paused) {
           fadeEl(current, 0, CROSSFADE_SECONDS, () => current.pause())
-          fadeEl(next, 1, CROSSFADE_SECONDS)
+          fadeEl(next, volume, CROSSFADE_SECONDS)
         } else {
-          fadeEl(next, 1, started.current ? CROSSFADE_SECONDS : fadeSeconds)
+          fadeEl(next, volume, started.current ? CROSSFADE_SECONDS : fadeSeconds)
         }
       })
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fadeEl, fadeSeconds, volumeControl],
+    [fadeEl, fadeSeconds, volume, volumeControl],
   )
 
   const stopElement = useCallback(() => {
@@ -365,7 +371,7 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
         .then(() => {
           if (myToken !== token.current || mutedRef.current || ctxRef.current !== ctx) return
           setPlaying(true)
-          ramp(masterRef.current!.gain, 1, started.current ? 1 : fadeSeconds)
+          ramp(masterRef.current!.gain, volume, started.current ? 1 : fadeSeconds)
         })
         .catch((error) => {
           if (String(error?.message).startsWith('áudio bloqueado')) return
@@ -377,7 +383,7 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
       return running
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [fadeSeconds],
+    [fadeSeconds, volume],
   )
 
   // Perto do fim da faixa, emenda a próxima. (ctx.currentTime para no mudo, então
