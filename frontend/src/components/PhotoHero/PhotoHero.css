@@ -19,11 +19,11 @@
   z-index: -1;
   background-position: center;
   background-size: cover;
-  filter: blur(48px) brightness(calc(0.22 + var(--glow) * 0.06)) saturate(1.15) var(--film);
-  transition: filter 0.9s ease;
-  /* Profundidade: o fundo desliza de leve no sentido oposto ao mouse/dedo. */
-  transform: translate(calc(var(--px) * -14px), calc(var(--py) * -14px))
-    scale(calc(1.12 + var(--glow) * 0.02));
+  /* Desfoque fixo (redesenhar um desfoque desse tamanho a cada quadro gasta muita
+     bateria). A profundidade vem do JavaScript, só com transform. */
+  filter: blur(48px) brightness(0.24) saturate(1.15) var(--film);
+  transform: scale(1.12);
+  will-change: transform;
 }
 
 /* Onda de luz que sai do ponto tocado. */
@@ -88,7 +88,7 @@
 }
 
 /* Só a foto define a largura do cartão; o resto ocupa 100% dela. */
-.hero__card > :not(.hero__frame) {
+.hero__card > :not(.hero__slide) {
   width: 0;
   min-width: 100%;
 }
@@ -144,6 +144,7 @@
   transition: filter 0.9s ease;
   opacity: calc(0.22 + var(--glow) * 0.35);
   transform: scale(calc(1.03 + var(--glow) * 0.05));
+  will-change: opacity, transform;
 }
 
 /* Reflexo de luz sobre a foto, que acompanha a inclinação. */
@@ -166,8 +167,10 @@
   inset: 0;
   border-radius: 3px;
   pointer-events: none;
-  box-shadow: 0 0 calc(10px + var(--glow) * 28px) calc(var(--glow) * 4px)
-    rgb(var(--glow-color) / calc(0.06 + var(--glow) * 0.28));
+  /* Sombra fixa; só a opacidade muda com a música (barato de animar). */
+  box-shadow: 0 0 34px 4px rgb(var(--glow-color) / 0.34);
+  opacity: calc(0.15 + var(--glow) * 0.85);
+  will-change: opacity;
 }
 
 /* Borda de luz: uma linha fina em volta da foto, mais clara num ponto que
@@ -518,7 +521,7 @@
 .hero__tools {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.6rem 1rem;
   margin-top: 0.1rem;
@@ -560,7 +563,7 @@
 /* No celular as ferramentas quebram em duas linhas: um pouco menos de foto. */
 @media (max-width: 640px) {
   .hero__photo {
-    max-height: calc(100svh - env(safe-area-inset-top) - 18.5rem);
+    max-height: calc(100svh - env(safe-area-inset-top) - 19rem);
   }
   .hero__card {
     gap: 0.6rem;
@@ -590,63 +593,10 @@
     gap: 0.65rem;
   }
   .hero__photo {
-    max-height: calc(100svh - env(safe-area-inset-top) - 13.5rem);
+    max-height: calc(100svh - env(safe-area-inset-top) - 14rem);
   }
   .sound-line {
     height: 16px;
-  }
-}
-
-/* ---------- Troca de foto ----------
-   A atual escurece e desfoca; a nova entra ajustando o foco. */
-.hero.is-switching-out .hero__photo {
-  animation: switch-out 0.38s ease-in forwards;
-}
-
-.hero.is-switching-in .hero__photo {
-  animation: switch-in 0.95s cubic-bezier(0.22, 0.61, 0.2, 1) forwards;
-}
-
-.hero.is-switching-out :is(.hero__ambient, .hero__backdrop) {
-  transition: opacity 0.38s ease;
-  opacity: 0.2;
-}
-
-.hero.is-switching-in .hero__backdrop {
-  animation: backdrop-in 0.95s ease forwards;
-}
-
-@keyframes switch-out {
-  to {
-    opacity: 0;
-    filter: blur(12px) brightness(0.4) var(--film);
-    transform: scale(0.985);
-  }
-}
-
-@keyframes switch-in {
-  from {
-    opacity: 0;
-    filter: blur(14px) brightness(0.5) var(--film);
-    transform: scale(1.02);
-  }
-  60% {
-    opacity: 1;
-    filter: blur(1.5px) brightness(0.95) var(--film);
-  }
-  to {
-    opacity: 1;
-    filter: var(--film);
-    transform: none;
-  }
-}
-
-@keyframes backdrop-in {
-  from {
-    opacity: 0.2;
-  }
-  to {
-    opacity: 1;
   }
 }
 
@@ -678,13 +628,48 @@
   background: rgb(255 255 255 / 0.12);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hero.is-switching-out .hero__photo {
-    animation: none;
-    opacity: 0;
-    transition: opacity 0.3s ease;
-  }
-  .hero.is-switching-in .hero__photo {
-    animation: fade-in 0.5s ease forwards;
-  }
+
+/* Envolve a foto para o deslizar da troca (separado da inclinação 3D). */
+.hero__slide {
+  will-change: transform, opacity;
+}
+
+/* ---------- Prévias das fotos ---------- */
+.hero__thumbs {
+  display: flex;
+  gap: 6px;
+}
+
+.hero__thumb {
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 3px;
+  background: none;
+  line-height: 0;
+  opacity: 0.45;
+  cursor: pointer;
+  transition:
+    opacity 0.25s ease,
+    border-color 0.25s ease,
+    transform 0.15s ease;
+}
+
+.hero__thumb img {
+  width: 24px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 2px;
+}
+
+.hero__thumb:hover {
+  opacity: 0.8;
+}
+
+.hero__thumb.is-active {
+  opacity: 1;
+  border-color: rgb(255 255 255 / 0.85);
+}
+
+.hero__thumb:active {
+  transform: scale(0.94);
 }

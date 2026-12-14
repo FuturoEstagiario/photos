@@ -41,8 +41,8 @@ function App() {
     })
   }, [])
 
-  // Atalhos de teclado: espaço ou M liga/desliga o som, N pula a música,
-  // ← e → trocam de foto.
+  // Atalhos de teclado: espaço ou M liga/desliga o som, N pula a música.
+  // (← e → trocam de foto: ficam com a própria galeria.)
   const { muted, playing, setMuted, next } = music
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -72,6 +72,9 @@ function App() {
           total={PHOTOS.length}
           onPrev={prevPhoto}
           onNext={nextPhoto}
+          onSelect={setPhotoIndex}
+          thumbs={PHOTOS.map((p) => ({ id: p.id, src: p.thumb, alt: p.alt }))}
+          musicOn={music.playing && !music.muted}
           title="photos"
           getMusicPulse={music.getMusicPulse}
           getSpectrum={music.getSpectrum}
