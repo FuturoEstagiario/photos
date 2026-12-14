@@ -6,19 +6,20 @@ type Props = {
   src: string
 }
 
-// Do mais vazio ao mais cheio: partes claras da foto viram caracteres "cheios".
-const RAMP = ' .·:;-=+*%#@'
-const SCRAMBLE = '!<>-_\\/[]{}=+*^?#%@01'
+// Do mais claro ao mais escuro: quanto mais "cheio" o caractere, mais escuro o ponto.
+const RAMP = ' .,:;-~=+*ox#%@'
+const CELL_DESKTOP = 11
+const CELL_MOBILE = 9
+const RADIUS = 110 // alcance do mouse/dedo, em px
+const FADE_SECONDS = 1.8 // quanto tempo o rastro leva para sumir
 
 /**
- * Fundo em arte ASCII que ganha vida com o mouse/dedo.
+ * Fundo que vira arte ASCII por onde o mouse/dedo passa.
  *
- * - A foto vira uma grade de caracteres coloridos, bem apagada, cobrindo o fundo
- *   como uma textura (desenhada uma vez só, num canvas separado).
- * - Perto do ponteiro os caracteres acendem, crescem e são empurrados para fora,
- *   como uma lente — a "distorção" — e embaralham antes de assentar no caractere
- *   certo (efeito "decodificando").
- * - Ao mexer, fica um rastro que volta devagar ao normal.
+ * A foto é reduzida para uma grade (uma célula por caractere); o brilho de cada
+ * célula escolhe o caractere e a cor vem da própria foto. Cada célula tem um
+ * nível de "revelação" que sobe perto do ponteiro e desce devagar, deixando um
+ * rastro. Enquanto sobe, o caractere embaralha — o efeito de distorção.
  */
 export function AsciiReveal({ src }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -28,51 +29,33 @@ export function AsciiReveal({ src }: Props) {
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
-    const base = document.createElement('canvas')
-    const bctx = base.getContext('2d')!
 
-    let width = 0
-    let height = 0
-    let dpr = 1
-    let cell = 12
-    let radius = 160
     let cols = 0
     let rows = 0
+    let cell = CELL_DESKTOP
     let chars: string[] = []
     let colors: string[] = []
-    let reveal = new Float32Array(0) // 0–1 por célula: quanto está "acesa"
-    let scrambleUntil = new Float32Array(0) // até quando a célula embaralha
+    let reveal = new Float32Array(0)
     let active = false
-    let moved = false
-    let heat = 0 // atividade recente do ponteiro (para escurecer em volta dele)
     let frame = 0
     let last = performance.now()
     let pointer: { x: number; y: number; px: number; py: number } | null = null
+    let moved = false
     const image = new Image()
 
-    const font = (size: number) => `500 ${size}px ui-monospace, SFMono-Regular, Menlo, monospace`
-
+    // Gera a grade de caracteres a partir da foto, cobrindo a tela (como `cover`).
     const build = () => {
       const rect = canvas.getBoundingClientRect()
-      width = rect.width
-      height = rect.height
-      dpr = Math.min(2, window.devicePixelRatio || 1)
-      for (const c of [canvas, base]) {
-        c.width = Math.round(width * dpr)
-        c.height = Math.round(height * dpr)
-      }
+      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      canvas.width = Math.round(rect.width * dpr)
+      canvas.height = Math.round(rect.height * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      bctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const mobile = width < 640
-      cell = mobile ? 10 : 13
-      radius = mobile ? 120 : 170
-      cols = Math.ceil(width / cell)
-      rows = Math.ceil(height / cell)
+      cell = rect.width < 640 ? CELL_MOBILE : CELL_DESKTOP
+      cols = Math.ceil(rect.width / cell)
+      rows = Math.ceil(rect.height / cell)
       reveal = new Float32Array(cols * rows)
-      scrambleUntil = new Float32Array(cols * rows)
       if (!image.complete || !image.naturalWidth) return
 
-      // Amostra a foto na resolução da grade (cobrindo a tela, como `cover`).
       const sample = document.createElement('canvas')
       sample.width = cols
       sample.height = rows
@@ -90,26 +73,13 @@ export function AsciiReveal({ src }: Props) {
         const g = data[i * 4 + 1]
         const b = data[i * 4 + 2]
         const light = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+        // Fundo escuro: partes claras da foto viram caracteres "cheios".
         chars[i] = RAMP[Math.min(RAMP.length - 1, Math.floor(light * RAMP.length))]
-        // Cor viva: leva o canal mais forte até ~235.
-        const k = Math.min(3, 235 / Math.max(1, r, g, b))
-        colors[i] =
-          `rgb(${Math.min(255, r * k) | 0} ${Math.min(255, g * k) | 0} ${Math.min(255, b * k) | 0})`
+        // Clareia mantendo a cor viva: leva o canal mais forte até ~230.
+        const k = Math.min(3, 230 / Math.max(1, r, g, b))
+        const lift = (c: number) => Math.min(255, Math.round(c * k))
+        colors[i] = `rgb(${lift(r)} ${lift(g)} ${lift(b)})`
       }
-
-      // Textura de fundo: toda a grade, bem apagada. Desenhada uma vez só.
-      bctx.clearRect(0, 0, width, height)
-      bctx.font = font(cell)
-      bctx.textAlign = 'center'
-      bctx.textBaseline = 'middle'
-      bctx.globalAlpha = 0.09
-      for (let i = 0; i < chars.length; i++) {
-        if (chars[i] === ' ') continue
-        bctx.fillStyle = colors[i]
-        bctx.fillText(chars[i], (i % cols) * cell + cell / 2, ((i / cols) | 0) * cell + cell / 2)
-      }
-      ctx.clearRect(0, 0, width, height)
-      ctx.drawImage(base, 0, 0, width, height)
     }
 
     const onPointer = (event: PointerEvent) => {
@@ -122,33 +92,33 @@ export function AsciiReveal({ src }: Props) {
     }
 
     const loop = (now: number) => {
-      frame = window.requestAnimationFrame(loop)
       const dt = Math.min(0.1, (now - last) / 1000)
       last = now
+      frame = window.requestAnimationFrame(loop)
       if (!active || !chars.length) return
-      const t = now / 1000
 
-      // Acende as células ao longo do caminho do ponteiro desde o último quadro.
-      heat *= Math.exp(-dt / 0.7)
+      // Revela as células ao longo do caminho do ponteiro (desde o último quadro),
+      // para o rastro ficar contínuo mesmo com o mouse rápido.
+      // Só revela quando o ponteiro se mexe; parado, o rastro vai sumindo.
       if (pointer && moved) {
         moved = false
-        heat = 1
-        const dist = Math.hypot(pointer.x - pointer.px, pointer.y - pointer.py)
-        const steps = Math.max(1, Math.ceil(dist / (radius / 4)))
+        const steps = Math.max(
+          1,
+          Math.ceil(Math.hypot(pointer.x - pointer.px, pointer.y - pointer.py) / (RADIUS / 3)),
+        )
         for (let s = 1; s <= steps; s++) {
           const x = pointer.px + ((pointer.x - pointer.px) * s) / steps
           const y = pointer.py + ((pointer.y - pointer.py) * s) / steps
-          const c0 = Math.max(0, Math.floor((x - radius) / cell))
-          const c1 = Math.min(cols - 1, Math.floor((x + radius) / cell))
-          const r0 = Math.max(0, Math.floor((y - radius) / cell))
-          const r1 = Math.min(rows - 1, Math.floor((y + radius) / cell))
+          const c0 = Math.max(0, Math.floor((x - RADIUS) / cell))
+          const c1 = Math.min(cols - 1, Math.floor((x + RADIUS) / cell))
+          const r0 = Math.max(0, Math.floor((y - RADIUS) / cell))
+          const r1 = Math.min(rows - 1, Math.floor((y + RADIUS) / cell))
           for (let r = r0; r <= r1; r++) {
             for (let c = c0; c <= c1; c++) {
-              const d = Math.hypot(c * cell + cell / 2 - x, r * cell + cell / 2 - y) / radius
+              const d = Math.hypot(c * cell + cell / 2 - x, r * cell + cell / 2 - y) / RADIUS
               if (d >= 1) continue
               const i = r * cols + c
-              const strength = 1 - d * d * (3 - 2 * d) // curva suave (smoothstep)
-              if (strength > reveal[i] + 0.15) scrambleUntil[i] = t + 0.15 + Math.random() * 0.35
+              const strength = (1 - d) * (1 - d) // suave nas bordas
               reveal[i] = Math.max(reveal[i], strength)
             }
           }
@@ -157,75 +127,45 @@ export function AsciiReveal({ src }: Props) {
         pointer.py = pointer.y
       }
 
-      ctx.clearRect(0, 0, width, height)
-      ctx.drawImage(base, 0, 0, width, height)
-      // Escurece suavemente em volta do ponteiro, para os caracteres saltarem.
-      if (pointer && heat > 0.02) {
-        const shade = ctx.createRadialGradient(
-          pointer.x,
-          pointer.y,
-          0,
-          pointer.x,
-          pointer.y,
-          radius * 1.3,
-        )
-        shade.addColorStop(0, `rgb(6 6 8 / ${0.6 * heat})`)
-        shade.addColorStop(1, 'rgb(6 6 8 / 0)')
-        ctx.fillStyle = shade
-        ctx.fillRect(pointer.x - radius * 1.3, pointer.y - radius * 1.3, radius * 2.6, radius * 2.6)
-      }
+      const rect = canvas.getBoundingClientRect()
+      ctx.clearRect(0, 0, rect.width, rect.height)
+      ctx.font = `600 ${cell + 1}px ui-monospace, SFMono-Regular, Menlo, monospace`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.font = font(cell)
 
-      const decay = Math.exp(-dt / 0.7)
+      const decay = Math.exp(-dt / (FADE_SECONDS / 3))
       let any = false
       for (let i = 0; i < reveal.length; i++) {
         const v = reveal[i]
-        if (v < 0.02) {
-          reveal[i] = 0
-          continue
-        }
+        if (v < 0.01) continue
         any = true
         const c = i % cols
         const r = (i / cols) | 0
-        let x = c * cell + cell / 2
-        let y = r * cell + cell / 2
-
-        // Lente: empurra os caracteres para longe do ponteiro.
-        if (pointer) {
-          const dx = x - pointer.x
-          const dy = y - pointer.y
-          const d = Math.hypot(dx, dy) || 1
-          const push = Math.max(0, 1 - d / radius) * cell * 1.6 * v
-          x += (dx / d) * push
-          y += (dy / d) * push
-        }
-
-        // Embaralha por um instante antes de mostrar o caractere certo.
-        const scrambling = t < scrambleUntil[i]
-        const ch = scrambling
-          ? SCRAMBLE[(Math.random() * SCRAMBLE.length) | 0]
-          : chars[i] === ' '
-            ? '·'
-            : chars[i]
-
-        // Cresce perto do ponteiro (por transformação: trocar a fonte a cada
-        // caractere seria lento).
-        const scale = (1 + v * 0.55) * dpr
-        ctx.setTransform(scale, 0, 0, scale, x * dpr, y * dpr)
-        ctx.globalAlpha = Math.min(1, 0.15 + v * 1.1)
-        ctx.fillStyle = scrambling ? '#ffffff' : colors[i]
-        ctx.fillText(ch, 0, 0)
+        const x = c * cell
+        const y = r * cell
+        // Escurece a célula: o fundo desfocado "vira" grade de caracteres.
+        ctx.globalAlpha = v * 0.85
+        ctx.fillStyle = '#08080a'
+        ctx.fillRect(x, y, cell, cell)
+        // Distorção: perto do ponteiro o caractere embaralha e treme de leve.
+        const glitch = v > 0.6 && Math.random() < (v - 0.6) * 0.5
+        const ch = glitch ? RAMP[(Math.random() * RAMP.length) | 0] : chars[i]
+        const jitter = glitch ? (Math.random() - 0.5) * cell * 0.4 : 0
+        ctx.globalAlpha = Math.min(1, v * 1.8)
+        ctx.fillStyle = colors[i]
+        ctx.fillText(ch, x + cell / 2 + jitter, y + cell / 2)
         reveal[i] = v * decay
       }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.globalAlpha = 1
-      if (!any && heat < 0.02) active = false
+      if (!any) {
+        active = false
+        ctx.clearRect(0, 0, rect.width, rect.height)
+      }
     }
 
     image.onload = build
     image.src = src
+    build()
     const observer = new ResizeObserver(build)
     observer.observe(canvas)
     window.addEventListener('pointermove', onPointer, { passive: true })
