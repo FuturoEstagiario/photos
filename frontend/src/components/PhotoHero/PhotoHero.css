@@ -856,3 +856,10 @@
     display: none;
   }
 }
+
+/* Computador: a lateral direita é do controle de volume. */
+@media (min-width: 900px) and (hover: hover) {
+  .hero__side--right {
+    display: none;
+  }
+}

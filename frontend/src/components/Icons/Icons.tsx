@@ -28,6 +28,13 @@ export const VolumeIcon = ({ size = 18 }: IconProps) => (
   </svg>
 )
 
+export const VolumeLowIcon = ({ size = 18 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M4 9.5h3l4.5-4v13l-4.5-4H4v-5Z" />
+    <path d="M15.5 9a4 4 0 0 1 0 6" />
+  </svg>
+)
+
 export const MutedIcon = ({ size = 18 }: IconProps) => (
   <svg {...base(size)}>
     <path d="M4 9.5h3l4.5-4v13l-4.5-4H4v-5Z" />

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { MusicPlayer } from './components/MusicPlayer/MusicPlayer'
 import { PhotoHero } from './components/PhotoHero/PhotoHero'
 import { Intro } from './components/Intro/Intro'
+import { SideVolume } from './components/SideVolume/SideVolume'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
 import { findTracks, type Track } from './services/itunes'
 import { APPLE_MUSIC_PLAYLIST_URL, PLAYLIST } from './config/playlist'
@@ -99,6 +100,17 @@ function App() {
           </span>
           <span className="now-playing__hint">ouvir no Apple Music</span>
         </a>
+      )}
+
+      {started && (
+        <SideVolume
+          volume={volumeLevel}
+          muted={music.muted}
+          onVolume={(value) => {
+            changeVolume(value)
+            if (music.muted && value > 0) music.setMuted(false)
+          }}
+        />
       )}
 
       {started && tracks && (

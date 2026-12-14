@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Track } from '../../services/itunes'
 import { APPLE_MUSIC_PLAYLIST_URL } from '../../config/playlist'
 import { CloseIcon, MutedIcon, NextIcon, PlaylistIcon, VolumeIcon } from '../Icons/Icons'
+import ElasticSlider from '../ElasticSlider/ElasticSlider'
 import './MusicPlayer.css'
 
 type Props = {
@@ -138,19 +139,22 @@ export function MusicPlayer({
             {muted || volume === 0 ? <MutedIcon /> : <VolumeIcon />}
           </button>
           <span className="music-player__slider">
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={muted ? 0 : volume}
-              onChange={(event) => {
-                onVolume(Number(event.target.value))
+            <ElasticSlider
+              value={muted ? 0 : Math.round(volume * 100)}
+              startingValue={0}
+              maxValue={100}
+              onChange={(v) => {
+                onVolume(v / 100)
                 keepOpen()
               }}
-              onPointerDown={keepOpen}
-              aria-label="Volume"
-              style={{ '--v': `${(muted ? 0 : volume) * 100}%` } as CSSProperties}
+              valuePosition="none"
+              thickness={4}
+              activeThickness={9}
+              restOpacity={0.7}
+              maxStretch={24}
+              trackColor="rgb(255 255 255 / 0.16)"
+              rangeColor="rgb(255 255 255 / 0.85)"
+              ariaLabel="Volume"
             />
           </span>
         </div>
