@@ -27,28 +27,14 @@ function App() {
       .catch(() => setTracks(FALLBACK_TRACKS))
   }, [])
 
-  // Volume escolhido no controle (0 a 1), guardado para a próxima visita. O
-  // ouvido percebe volume de forma logarítmica, então o controle segue uma curva:
-  // no meio dele a música fica num volume confortável de fundo.
-  const [volumeLevel, setVolumeLevel] = useState(() => {
-    try {
-      const saved = Number(localStorage.getItem('photos:volume'))
-      return Number.isFinite(saved) && localStorage.getItem('photos:volume') !== null ? saved : 0.6
-    } catch {
-      return 0.6
-    }
-  })
-  const changeVolume = (value: number) => {
-    setVolumeLevel(value)
-    try {
-      localStorage.setItem('photos:volume', String(value))
-    } catch {
-      // sem armazenamento (aba anônima etc.): só não lembra na próxima visita
-    }
-  }
+  // Volume do controle (0 a 1). Toda visita começa no meio (50%). O ouvido
+  // percebe volume de forma logarítmica, então o controle segue uma curva
+  // (volume²): no meio dele a música fica num volume confortável de fundo.
+  const [volumeLevel, setVolumeLevel] = useState(0.5)
+  const changeVolume = setVolumeLevel
   const music = useBackgroundMusic(tracks, {
     fadeSeconds: 6,
-    volume: volumeLevel * volumeLevel * 0.8,
+    volume: volumeLevel * volumeLevel,
   })
 
   // Galeria: foto atual, com volta ao início depois da última.
