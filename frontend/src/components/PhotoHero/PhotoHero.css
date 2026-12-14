@@ -682,7 +682,7 @@
 .hero__arrow {
   --card-w: min(100vw - 2.5rem, var(--photo-h) * var(--ar, 0.75));
   --size: 40px;
-  --gap: 1.1rem;
+  --gap: 2.6rem;
   position: absolute;
   top: calc((var(--photo-h) + 8px) / 2 - var(--size) / 2);
   z-index: 3;
@@ -797,8 +797,8 @@
 /* Celular: setas um pouco menores, e os textos verticais saem para dar lugar a elas. */
 @media (max-width: 640px) {
   .hero__arrow {
-    --size: 34px;
-    --gap: 0.4rem;
+    --size: 32px;
+    --gap: 0.6rem;
   }
   .hero__side {
     display: none;

@@ -258,9 +258,15 @@ export function PhotoHero({
     return d
   }
 
+  // Sentido do movimento: para a frente (próxima) ou para trás (anterior).
+  const lastPos = useRef(index)
+  const backward = useRef(false)
+
   const layout = (p: number) => {
     const stage = stageRef.current
     if (!stage) return
+    if (Math.abs(p - lastPos.current) > 0.0005) backward.current = p < lastPos.current
+    lastPos.current = p
     for (let i = 0; i < total; i++) {
       const el = slideRefs.current[i]
       if (!el) continue
@@ -275,11 +281,15 @@ export function PhotoHero({
       const tz = d >= 0 ? -DEPTH * d : DEPTH * 1.3 * d
       const rz = d >= 0 ? ROLL * Math.min(1, d) : 7 * d
       const ry = d >= 0 ? -TILT * Math.min(1, d) : 10 * d
-      const opacity = d < 0 ? Math.max(0, 1 + d * 1.7) : back > 1.5 ? 0 : 1
+      // Voltando, a foto da esquerda é a que está chegando: aparece mais cedo.
+      const opacity =
+        d < 0 ? Math.max(0, 1 + d * (backward.current ? 1.15 : 1.7)) : back > 1.5 ? 0 : 1
       el.style.transform = `translate(-50%, -50%) perspective(1400px) translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, ${tz.toFixed(1)}px) rotateY(${ry.toFixed(2)}deg) rotate(${rz.toFixed(2)}deg)`
       el.style.opacity = opacity.toFixed(3)
-      // quem está saindo fica sempre por baixo de quem está chegando
-      el.style.zIndex = String(Math.round(d < 0 ? 50 + d * 10 : 100 - d * 10))
+      // Quem está chegando fica sempre por cima de quem está saindo: indo para a
+      // frente, a da esquerda é a que sai; voltando, é a que chega.
+      const left = backward.current ? 150 : 50
+      el.style.zIndex = String(Math.round(d < 0 ? left + d * 10 : 100 - d * 10))
       // Foto já apagada (saiu pela frente) não pode receber toques.
       el.style.pointerEvents = opacity < 0.05 ? 'none' : ''
       const tint = tintRefs.current[i]
