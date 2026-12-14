@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -215,7 +216,38 @@ export function PhotoHero({
     return () => window.clearTimeout(timer)
   }, [loaded, started])
 
-  const nextFilm = () => setFilm((f) => (f + 1) % FILMS.length)
+  // Troca de filme animada: a foto com o filme antigo fica por cima e é
+  // "varrida" para o lado por um feixe de luz, revelando o filme novo.
+  const [filmSwap, setFilmSwap] = useState<{ id: number; filter: string; dir: 1 | -1 } | null>(null)
+  const filmRef = useRef(film)
+  const swapTimer = useRef(0)
+  const changeFilm = (next: number) => {
+    const current = filmRef.current
+    if (next === current) return
+    filmRef.current = next
+    setFilmSwap({
+      id: performance.now(),
+      filter: FILMS[current].filter,
+      dir: next > current ? 1 : -1,
+    })
+    setFilm(next)
+    window.clearTimeout(swapTimer.current)
+    swapTimer.current = window.setTimeout(() => setFilmSwap(null), 950)
+  }
+  const nextFilm = () => changeFilm((filmRef.current + 1) % FILMS.length)
+
+  // Marcador do filme escolhido: uma pílula que desliza até o botão ativo.
+  const filmsRef = useRef<HTMLDivElement>(null)
+  const [filmThumb, setFilmThumb] = useState<{ x: number; w: number } | null>(null)
+  useLayoutEffect(() => {
+    const measure = () => {
+      const btn = filmsRef.current?.children[film + 1] as HTMLElement | undefined
+      if (btn) setFilmThumb({ x: btn.offsetLeft, w: btn.offsetWidth })
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [film])
 
   // Cores da foto (luz da moldura e paleta). A primeira foto carregada também
   // dá a largada na entrada cinematográfica.
@@ -759,7 +791,7 @@ export function PhotoHero({
   return (
     <section
       ref={heroRef}
-      className={`hero ${loaded && started ? 'is-loaded' : ''} ${entered ? 'is-entered' : ''}`}
+      className={`hero ${loaded && started ? 'is-loaded' : ''} ${entered ? 'is-entered' : ''} ${filmSwap ? 'is-film-swap' : ''}`}
       style={{ '--film': FILMS[film].filter } as CSSProperties}
       onPointerDown={onHeroPointerDown}
     >
@@ -856,6 +888,22 @@ export function PhotoHero({
                     fetchPriority={i === index ? 'high' : 'low'}
                     draggable={false}
                   />
+                  {/* Filme antigo sendo varrido (só durante a troca de filme). */}
+                  {active && filmSwap && (
+                    <span
+                      key={filmSwap.id}
+                      className={`hero__film-wipe ${filmSwap.dir < 0 ? 'is-back' : ''}`}
+                      aria-hidden
+                    >
+                      <img
+                        src={p.src}
+                        alt=""
+                        style={{ filter: filmSwap.filter }}
+                        draggable={false}
+                      />
+                      <span className="hero__film-streak" />
+                    </span>
+                  )}
                   {active && (
                     <>
                       <span className="hero__glow" aria-hidden />
@@ -955,7 +1003,16 @@ export function PhotoHero({
             </span>
           </div>
           <div className="hero__tools">
-            <div className="hero__films" role="radiogroup" aria-label="Filme">
+            <div className="hero__films" role="radiogroup" aria-label="Filme" ref={filmsRef}>
+              <span
+                className="hero__films-thumb"
+                aria-hidden
+                style={
+                  filmThumb
+                    ? { width: filmThumb.w, transform: `translateX(${filmThumb.x}px)` }
+                    : { opacity: 0 }
+                }
+              />
               {FILMS.map((f, i) => (
                 <button
                   key={f.id}
@@ -963,7 +1020,7 @@ export function PhotoHero({
                   role="radio"
                   aria-checked={film === i}
                   className={`hero__film ${film === i ? 'is-active' : ''}`}
-                  onClick={() => setFilm(i)}
+                  onClick={() => changeFilm(i)}
                 >
                   {f.label}
                 </button>
