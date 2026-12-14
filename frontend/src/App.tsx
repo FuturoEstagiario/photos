@@ -49,7 +49,12 @@ function App() {
       </main>
 
       {music.current && music.playing && !music.muted && (
-        <a className="now-playing" href={music.current.trackViewUrl} target="_blank" rel="noreferrer">
+        <a
+          className="now-playing"
+          href={music.current.trackViewUrl}
+          target="_blank"
+          rel="noreferrer"
+        >
           ♪ {music.current.trackName} · {music.current.artistName}
           <span className="now-playing__hint">ouvir no Apple Music</span>
         </a>
@@ -66,6 +71,9 @@ function App() {
           onToggleMute={() => music.setMuted(!music.muted)}
           onSelect={music.select}
           onNext={music.next}
+          // O site não consegue controlar o player da Apple; para não tocarem
+          // duas músicas juntas, abrir a aba dele desliga as prévias.
+          onOpenApple={() => music.setMuted(true)}
         />
       )}
     </>

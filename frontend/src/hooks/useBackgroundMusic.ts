@@ -61,23 +61,39 @@ const randomIndex = (length: number, except: number | null = null) => {
   return i
 }
 
+/** Duração da transição entre uma música e outra (uma some enquanto a outra entra). */
+const CROSSFADE_SECONDS = 3
+
 type Engine = 'element' | 'webaudio'
 
 type Options = {
-  /** Duração do fade-in em segundos. */
+  /** Duração do fade-in inicial em segundos. */
   fadeSeconds?: number
 }
 
+/** Uma faixa tocando no motor Web Audio, com volume próprio para a transição. */
+type Voice = {
+  src: string
+  source: AudioBufferSourceNode
+  gain: GainNode
+  /** ctx.currentTime em que a faixa começou (para saber quando está acabando) */
+  startedAt: number
+  duration: number
+}
+
 /**
- * Player de música de fundo: escolhe uma faixa aleatória, começa na primeira
- * interação com a página com fade-in e, quando a faixa acaba, sorteia outra.
+ * Player de música de fundo: sorteia uma faixa, começa na primeira interação
+ * com a página com fade-in e, perto do fim, emenda outra com uma transição
+ * suave (crossfade). Pular ou escolher uma música também faz a transição.
  *
  * Dois motores — escolhido UM na primeira vez que toca, e usado até o fim:
- * - 'element' (computador/Android): um <audio>, fade via `audio.volume`.
+ * - 'element' (computador/Android): dois <audio> que se alternam; volume via
+ *   `audio.volume`.
  * - 'webaudio' (iPhone/iPad): os arquivos são baixados e tocados pela Web Audio
- *   API, com o fade num GainNode. Um <audio> de silêncio toca junto para o iOS
- *   tratar o site como player de música — sem ele, fica mudo no silencioso.
- *   Se baixar/decodificar falhar, passa para 'element' (sem fade).
+ *   API, cada faixa com seu GainNode, ligados num volume geral (mudo/fade-in).
+ *   Um <audio> de silêncio toca junto para o iOS tratar o site como player de
+ *   música — sem ele, fica mudo no silencioso. Se baixar/decodificar falhar,
+ *   passa para 'element' (no iPhone, aí a troca é seca, sem transição).
  */
 export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: Options = {}) {
   const [volumeControl] = useState(canControlVolume)
@@ -91,23 +107,23 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
   const mutedRef = useRef(false)
   const tracksRef = useRef<Track[] | null>(null)
   const indexRef = useRef<number | null>(null)
-  const loadedSrc = useRef<string | null>(null) // faixa atualmente carregada no motor
   const token = useRef(0) // invalida trocas antigas quando o usuário troca rápido
+  const advancing = useRef(false) // evita disparar a próxima duas vezes
+  const nextRef = useRef<() => void>(() => {})
 
   // Motor 'element'
-  const audioRef = useRef<HTMLAudioElement | null>(null)
-  const fadeFrame = useRef<number | undefined>(undefined)
+  const elements = useRef<HTMLAudioElement[]>([])
+  const currentEl = useRef<HTMLAudioElement | null>(null)
+  const fades = useRef(new Map<HTMLAudioElement, number>())
 
   // Motor 'webaudio'
   const ctxRef = useRef<AudioContext | null>(null)
-  const gainRef = useRef<GainNode | null>(null)
-  const sourceRef = useRef<AudioBufferSourceNode | null>(null)
+  const masterRef = useRef<GainNode | null>(null)
+  const voiceRef = useRef<Voice | null>(null)
   const silentRef = useRef<HTMLAudioElement | null>(null)
   const files = useRef(new Map<string, Promise<ArrayBuffer>>())
   const buffers = useRef(new Map<string, Promise<AudioBuffer>>())
   const pauseTimer = useRef<number | undefined>(undefined)
-
-  const nextRef = useRef<() => void>(() => {})
 
   // Sorteia a primeira faixa quando a lista chega.
   useEffect(() => {
@@ -131,31 +147,24 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
     return file
   }, [])
 
-  // No iPhone, já baixa a primeira faixa para tocar assim que houver um toque.
+  // No iPhone, já baixa a faixa atual para tocar assim que houver um toque.
   useEffect(() => {
     if (volumeControl || index === null || !tracks?.[index]) return
     fetchFile(tracks[index].previewUrl)
   }, [fetchFile, index, tracks, volumeControl])
 
-  // ---------- Motor 'element' ----------
-
-  const getAudio = () => {
-    if (!audioRef.current) {
-      const audio = new Audio()
-      audio.preload = 'auto'
-      audio.addEventListener('playing', () => setPlaying(true))
-      audio.addEventListener('pause', () => setPlaying(false))
-      audio.addEventListener('ended', () => nextRef.current())
-      audioRef.current = audio
-    }
-    return audioRef.current
+  /** Sorteia e toca a próxima — chamado quando a faixa atual está acabando. */
+  const advance = () => {
+    if (advancing.current || mutedRef.current) return
+    advancing.current = true
+    nextRef.current()
   }
 
-  const fadeElement = useCallback(
-    (value: number, seconds: number, onDone?: () => void) => {
-      const audio = audioRef.current
-      if (!audio) return
-      if (fadeFrame.current) window.cancelAnimationFrame(fadeFrame.current)
+  // ---------- Motor 'element' ----------
+
+  const fadeEl = useCallback(
+    (audio: HTMLAudioElement, value: number, seconds: number, onDone?: () => void) => {
+      window.cancelAnimationFrame(fades.current.get(audio) ?? 0)
       if (!volumeControl) {
         onDone?.()
         return
@@ -165,63 +174,98 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
       const step = (now: number) => {
         const t = Math.min(1, (now - startAt) / (seconds * 1000))
         audio.volume = Math.min(1, Math.max(0, from + (value - from) * t))
-        if (t < 1) fadeFrame.current = window.requestAnimationFrame(step)
+        if (t < 1) fades.current.set(audio, window.requestAnimationFrame(step))
         else onDone?.()
       }
-      fadeFrame.current = window.requestAnimationFrame(step)
+      fades.current.set(audio, window.requestAnimationFrame(step))
     },
     [volumeControl],
   )
 
+  const getElements = () => {
+    if (!elements.current.length) {
+      // No computador usamos dois <audio> para uma música entrar enquanto a
+      // outra sai. Sem controle de volume (iPhone sem Web Audio), basta um.
+      elements.current = Array.from({ length: volumeControl ? 2 : 1 }, () => {
+        const audio = new Audio()
+        audio.preload = 'auto'
+        audio.addEventListener('playing', () => {
+          if (audio === currentEl.current) setPlaying(true)
+        })
+        audio.addEventListener('pause', () => {
+          if (audio === currentEl.current) setPlaying(false)
+        })
+        audio.addEventListener('timeupdate', () => {
+          if (audio !== currentEl.current || !volumeControl) return
+          if (audio.duration - audio.currentTime <= CROSSFADE_SECONDS) advance()
+        })
+        audio.addEventListener('ended', () => {
+          if (audio === currentEl.current) advance()
+        })
+        return audio
+      })
+    }
+    return elements.current
+  }
+
   const playElement = useCallback(
     (src: string) => {
-      const audio = getAudio()
-      const begin = () => {
-        if (loadedSrc.current !== src) {
-          audio.src = src
-          loadedSrc.current = src
-          if (volumeControl) audio.volume = 0
+      const els = getElements()
+      const current = currentEl.current
+      const sameTrack = current && current.dataset.src === src
+
+      if (sameTrack) {
+        // Saindo do mudo: continua a mesma música.
+        return current.play().then(() => fadeEl(current, 1, fadeSeconds))
+      }
+
+      // Troca: a nova entra no outro <audio> enquanto a atual sai.
+      const next = els.length > 1 ? els.find((el) => el !== current)! : els[0]
+      next.src = src
+      next.dataset.src = src
+      if (volumeControl) next.volume = 0
+      currentEl.current = next
+      advancing.current = false
+      return next.play().then(() => {
+        if (current && current !== next && !current.paused) {
+          fadeEl(current, 0, CROSSFADE_SECONDS, () => current.pause())
+          fadeEl(next, 1, CROSSFADE_SECONDS)
+        } else {
+          fadeEl(next, 1, started.current ? CROSSFADE_SECONDS : fadeSeconds)
         }
-        return audio.play().then(() => fadeElement(1, fadeSeconds))
-      }
-      // Trocando de faixa com algo tocando: abaixa a atual antes.
-      if (loadedSrc.current && loadedSrc.current !== src && !audio.paused && volumeControl) {
-        return new Promise<void>((resolve, reject) =>
-          fadeElement(0, FADE_OUT_SECONDS, () => begin().then(resolve, reject)),
-        )
-      }
-      return begin()
+      })
     },
-    [fadeElement, fadeSeconds, volumeControl],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fadeEl, fadeSeconds, volumeControl],
   )
 
   const stopElement = useCallback(() => {
-    fadeElement(0, FADE_OUT_SECONDS, () => {
-      if (mutedRef.current) audioRef.current?.pause()
-    })
-  }, [fadeElement])
+    for (const audio of elements.current) {
+      fadeEl(audio, 0, FADE_OUT_SECONDS, () => {
+        if (mutedRef.current || audio !== currentEl.current) audio.pause()
+      })
+    }
+  }, [fadeEl])
 
   // ---------- Motor 'webaudio' ----------
 
-  const rampGain = (value: number, seconds: number) => {
+  const ramp = (param: AudioParam, value: number, seconds: number) => {
     const ctx = ctxRef.current
-    const gain = gainRef.current
-    if (!ctx || !gain) return
+    if (!ctx) return
     const now = ctx.currentTime
-    gain.gain.cancelScheduledValues(now)
-    gain.gain.setValueAtTime(gain.gain.value, now)
-    gain.gain.linearRampToValueAtTime(value, now + seconds)
+    param.cancelScheduledValues(now)
+    param.setValueAtTime(param.value, now)
+    param.linearRampToValueAtTime(value, now + seconds)
   }
 
   const teardownWebAudio = () => {
     silentRef.current?.pause()
     silentRef.current = null
-    sourceRef.current = null
-    gainRef.current = null
+    voiceRef.current = null
+    masterRef.current = null
     ctxRef.current?.close()
     ctxRef.current = null
     buffers.current.clear()
-    loadedSrc.current = null
   }
 
   const getBuffer = (ctx: AudioContext, src: string) => {
@@ -258,11 +302,11 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
         const nav = navigator as Navigator & { audioSession?: { type: string } }
         if (nav.audioSession) nav.audioSession.type = 'playback'
         const ctx = new AudioContext()
-        const gain = ctx.createGain()
-        gain.gain.value = 0
-        gain.connect(ctx.destination)
+        const master = ctx.createGain()
+        master.gain.value = 0
+        master.connect(ctx.destination)
         ctxRef.current = ctx
-        gainRef.current = gain
+        masterRef.current = master
         const silent = new Audio(silentWavUrl())
         silent.loop = true
         silentRef.current = silent
@@ -276,32 +320,40 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
       const running = waitRunning(ctx)
       running
         .then(async () => {
-          // Mesma faixa (ex.: saindo do mudo): só volta o volume.
-          if (loadedSrc.current === src && sourceRef.current) return
+          const old = voiceRef.current
+          if (old?.src === src) return // saindo do mudo: continua a mesma
           const buffer = await getBuffer(ctx, src)
           if (myToken !== token.current || ctxRef.current !== ctx) return
-          const old = sourceRef.current
-          if (old) {
-            rampGain(0, FADE_OUT_SECONDS)
-            await new Promise((r) => window.setTimeout(r, FADE_OUT_SECONDS * 1000))
-            if (myToken !== token.current) return
-            old.onended = null
-            old.stop()
-          }
+
+          const gain = ctx.createGain()
+          gain.connect(masterRef.current!)
           const source = ctx.createBufferSource()
           source.buffer = buffer
-          source.connect(gainRef.current!)
-          source.onended = () => {
-            if (sourceRef.current === source) nextRef.current()
-          }
+          source.connect(gain)
           source.start()
-          sourceRef.current = source
-          loadedSrc.current = src
+          voiceRef.current = {
+            src,
+            source,
+            gain,
+            startedAt: ctx.currentTime,
+            duration: buffer.duration,
+          }
+          advancing.current = false
+
+          if (old) {
+            // Transição: a nova sobe enquanto a antiga desce.
+            gain.gain.value = 0
+            ramp(gain.gain, 1, CROSSFADE_SECONDS)
+            ramp(old.gain.gain, 0, CROSSFADE_SECONDS)
+            old.source.stop(ctx.currentTime + CROSSFADE_SECONDS + 0.1)
+          } else {
+            gain.gain.value = 1
+          }
         })
         .then(() => {
           if (myToken !== token.current || mutedRef.current || ctxRef.current !== ctx) return
           setPlaying(true)
-          rampGain(1, fadeSeconds)
+          ramp(masterRef.current!.gain, 1, started.current ? 1 : fadeSeconds)
         })
         .catch((error) => {
           if (String(error?.message).startsWith('áudio bloqueado')) return
@@ -316,8 +368,22 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
     [fadeSeconds],
   )
 
+  // Perto do fim da faixa, emenda a próxima. (ctx.currentTime para no mudo, então
+  // a contagem também para.)
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const ctx = ctxRef.current
+      const voice = voiceRef.current
+      if (!ctx || !voice || ctx.state !== 'running') return
+      const remaining = voice.duration - (ctx.currentTime - voice.startedAt)
+      if (remaining <= CROSSFADE_SECONDS) advance()
+    }, 250)
+    return () => window.clearInterval(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const stopWebAudio = useCallback(() => {
-    rampGain(0, FADE_OUT_SECONDS)
+    if (masterRef.current) ramp(masterRef.current.gain, 0, FADE_OUT_SECONDS)
     window.clearTimeout(pauseTimer.current)
     pauseTimer.current = window.setTimeout(() => {
       if (!mutedRef.current) return
@@ -325,6 +391,7 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
       silentRef.current?.pause()
       setPlaying(false)
     }, FADE_OUT_SECONDS * 1000)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // ---------- Controle geral ----------
@@ -353,7 +420,7 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
     else if (engine.current === 'element') stopElement()
   }, [stopElement, stopWebAudio])
 
-  /** Escolhe uma faixa: troca, tira do mudo e toca. */
+  /** Escolhe uma faixa: troca (com transição), tira do mudo e toca. */
   const select = useCallback(
     (i: number) => {
       indexRef.current = i
@@ -373,9 +440,7 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
   }, [select])
 
   useEffect(() => {
-    nextRef.current = () => {
-      if (!mutedRef.current) next()
-    }
+    nextRef.current = next
   }, [next])
 
   /** Liga/desliga o som. */
@@ -413,12 +478,12 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
         if (ctx) {
           ctx.suspend()
           silentRef.current?.pause()
-        } else audioRef.current?.pause()
+        } else elements.current.forEach((el) => el.pause())
       } else if (!mutedRef.current) {
         if (ctx) {
           ctx.resume()
           silentRef.current?.play().catch(() => {})
-        } else audioRef.current?.play().catch(() => {})
+        } else currentEl.current?.play().catch(() => {})
       }
     }
     document.addEventListener('visibilitychange', onVisibility)
@@ -427,10 +492,11 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
 
   // Libera recursos ao sair da página.
   useEffect(() => {
+    const fadeFrames = fades.current
     return () => {
-      if (fadeFrame.current) window.cancelAnimationFrame(fadeFrame.current)
+      fadeFrames.forEach((frame) => window.cancelAnimationFrame(frame))
       window.clearTimeout(pauseTimer.current)
-      audioRef.current?.pause()
+      elements.current.forEach((el) => el.pause())
       teardownWebAudio()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
