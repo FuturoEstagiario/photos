@@ -91,7 +91,7 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
 
       // Reforço da batida: entra rápido, some devagar.
       accent = Math.max(accent * Math.exp(-dt / 0.35), beat > 0.35 ? beat : 0)
-      const target = Math.min(1, energy * energy * 0.55 + accent * 0.45)
+      const target = Math.min(1, energy * energy * 0.6 + accent * 0.5)
       glow = ease(glow, target, target > glow ? 0.15 : 0.9, dt)
 
       // Para onde a luz vai: o ponteiro (por 4 s depois do último movimento) ou
@@ -161,6 +161,9 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
       <figure className="hero__figure">
         <div className="hero__card">
           <div ref={frameRef} className="hero__frame" onClick={onTap}>
+            {/* Luz ambiente: a própria foto, bem desfocada, atrás dela — como a luz
+                que uma tela joga na parede. Cresce e clareia com a música. */}
+            <img className="hero__ambient" src={src} alt="" aria-hidden draggable={false} />
             <img
               onLoad={(event) =>
                 frameRef.current?.style.setProperty(
