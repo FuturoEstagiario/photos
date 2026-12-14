@@ -208,8 +208,8 @@
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 4px;
+  gap: 3px;
+  padding: 5px;
   border: 1px solid rgb(255 255 255 / 0.1);
   border-radius: 999px;
   background: rgb(20 20 22 / 0.5);
@@ -221,8 +221,8 @@
 .music-player__button {
   display: grid;
   place-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.9rem;
+  height: 2.9rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -315,16 +315,16 @@
   transition: opacity 0.25s ease;
 }
 
-/* Capa da música, redonda, com o anel de progresso em volta. */
+/* Capa da música (quadrada, cantos arredondados), com o contorno de progresso. */
 .music-player__cover {
   position: relative;
   display: grid;
   place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.9rem;
+  height: 2.9rem;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: 12px;
   background: transparent;
   color: rgb(255 255 255 / 0.7);
   cursor: pointer;
@@ -335,23 +335,12 @@
 .music-player__cover > span {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
   object-fit: cover;
   background: rgb(255 255 255 / 0.08);
-  font-size: 0.8rem;
-}
-
-/* a capa gira devagar enquanto a música toca, como um disco */
-.music-player.is-playing .music-player__cover img {
-  animation: cover-spin 14s linear infinite;
-}
-
-@keyframes cover-spin {
-  to {
-    transform: rotate(360deg);
-  }
+  font-size: 0.85rem;
 }
 
 .music-player__cover svg {
@@ -359,20 +348,33 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  transform: rotate(-90deg);
   fill: none;
   pointer-events: none;
 }
 
 .music-player__ring-track {
   stroke: rgb(255 255 255 / 0.1);
-  stroke-width: 1.5;
+  stroke-width: 1.4;
 }
 
 .music-player__ring {
   stroke: rgb(255 255 255 / 0.75);
-  stroke-width: 1.5;
+  stroke-width: 1.4;
   stroke-linecap: round;
   stroke-dasharray: 1;
   transition: stroke-dashoffset 0.25s linear;
+}
+
+/* Celular: botões um pouco menores, para sobrar espaço para o nome da música. */
+@media (max-width: 640px) {
+  .music-player__button,
+  .music-player__cover {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+  .music-player__cover img,
+  .music-player__cover > span {
+    width: 32px;
+    height: 32px;
+  }
 }

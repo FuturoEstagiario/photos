@@ -147,17 +147,20 @@ export function MusicPlayer({
           title={track ? `${track.trackName} · ${track.artistName}` : undefined}
         >
           {track?.artworkUrl100 ? (
-            <img src={track.artworkUrl100} alt="" width={30} height={30} />
+            <img src={track.artworkUrl100} alt="" width={36} height={36} />
           ) : (
             <span aria-hidden>♪</span>
           )}
-          <svg viewBox="0 0 40 40" aria-hidden>
-            <circle className="music-player__ring-track" cx="20" cy="20" r="18.5" />
-            <circle
+          {/* contorno da capa que vai se preenchendo com o progresso da música */}
+          <svg viewBox="0 0 44 44" aria-hidden>
+            <rect className="music-player__ring-track" x="1" y="1" width="42" height="42" rx="11" />
+            <rect
               className="music-player__ring"
-              cx="20"
-              cy="20"
-              r="18.5"
+              x="1"
+              y="1"
+              width="42"
+              height="42"
+              rx="11"
               pathLength={1}
               style={{ strokeDashoffset: 1 - progress }}
             />
@@ -170,7 +173,7 @@ export function MusicPlayer({
           aria-label="Música anterior"
           title="Anterior"
         >
-          <PrevIcon />
+          <PrevIcon size={20} />
         </button>
         <button
           type="button"
@@ -179,7 +182,7 @@ export function MusicPlayer({
           aria-label="Próxima música"
           title="Próxima"
         >
-          <NextIcon />
+          <NextIcon size={20} />
         </button>
         <div className={`music-player__volume ${volumeOpen ? 'is-open' : ''}`}>
           <button
@@ -190,7 +193,7 @@ export function MusicPlayer({
             aria-label={muted ? 'Ligar música' : 'Desligar música'}
             title={muted ? 'Ligar som' : 'Desligar som'}
           >
-            {muted || volume === 0 ? <MutedIcon /> : <VolumeIcon />}
+            {muted || volume === 0 ? <MutedIcon size={20} /> : <VolumeIcon size={20} />}
           </button>
           <span className="music-player__slider">
             <ElasticSlider
@@ -221,7 +224,7 @@ export function MusicPlayer({
           aria-label={open ? 'Fechar lista de músicas' : 'Abrir lista de músicas'}
           title="Músicas"
         >
-          {open ? <CloseIcon /> : <PlaylistIcon />}
+          {open ? <CloseIcon size={20} /> : <PlaylistIcon size={20} />}
         </button>
       </div>
     </div>
