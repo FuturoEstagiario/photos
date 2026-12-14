@@ -209,8 +209,8 @@
   position: absolute;
   z-index: 2;
   display: block;
-  /* mesmo coração (e mesmo vermelho) do botão de curtir no rodapé */
-  color: #ff3b5c;
+  /* mesmo desenho do botão de curtir, só o contorno, em branco */
+  color: #fff;
   line-height: 0;
   pointer-events: none;
   filter: drop-shadow(0 4px 18px rgb(0 0 0 / 0.35));
