@@ -12,6 +12,3 @@ export const PLAYLIST_SEARCH_TERMS = [
 export const APPLE_MUSIC_PLAYLIST_URL =
   'https://music.apple.com/br/playlist/pl.u-yZyVEjLCdAZ1ode'
 
-/** Player oficial da Apple (embed) com a mesma playlist. */
-export const APPLE_MUSIC_EMBED_URL =
-  'https://embed.music.apple.com/br/playlist/pl.u-yZyVEjLCdAZ1ode?l=en-GB'

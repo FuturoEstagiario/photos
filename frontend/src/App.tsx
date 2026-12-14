@@ -71,9 +71,6 @@ function App() {
           onToggleMute={() => music.setMuted(!music.muted)}
           onSelect={music.select}
           onNext={music.next}
-          // O site não consegue controlar o player da Apple; para não tocarem
-          // duas músicas juntas, abrir a aba dele desliga as prévias.
-          onOpenApple={() => music.setMuted(true)}
         />
       )}
     </>
