@@ -63,6 +63,22 @@ function BurstView({ burst }: { burst: Burst }) {
 
 type Heart = { id: number; x: number; y: number }
 
+/** Hora atual de Curitiba (atualiza a cada 20 s). */
+function useCuritibaTime() {
+  const format = () =>
+    new Intl.DateTimeFormat('pt-BR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'America/Sao_Paulo',
+    }).format(new Date())
+  const [time, setTime] = useState(format)
+  useEffect(() => {
+    const timer = window.setInterval(() => setTime(format()), 20_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  return time
+}
+
 const DOUBLE_TAP_MS = 400
 const DOUBLE_TAP_DISTANCE = 40
 
@@ -105,6 +121,7 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
   const [loaded, setLoaded] = useState(false)
   const photoRef = useRef<HTMLImageElement>(null)
   const { liked, like, toggle } = useLike(id)
+  const time = useCuritibaTime()
 
   // Entrada cinematográfica: só começa quando a foto terminou de carregar.
   const onPhotoLoad = () => {
@@ -295,7 +312,18 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
 
       <header className="hero__header">
         <h1>{title}</h1>
+        <span className="hero__place">
+          Curitiba, PR <span className="hero__dot">·</span> {time}
+        </span>
       </header>
+
+      {/* Textos verticais nas laterais, estilo revista. */}
+      <span className="hero__side hero__side--left" aria-hidden>
+        Curitiba — 2026
+      </span>
+      <span className="hero__side hero__side--right" aria-hidden>
+        Nº 001
+      </span>
 
       <figure className="hero__figure">
         <div className="hero__card">
@@ -346,6 +374,10 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
               ))}
             </button>
           </figcaption>
+          <div className="hero__meta">
+            <span>iPhone · 24 mm · f/1.8 · 1/500 s · dez 2026</span>
+            <span>01 / 01</span>
+          </div>
         </div>
       </figure>
     </section>

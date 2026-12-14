@@ -379,3 +379,95 @@
 .hero__like {
   position: relative;
 }
+
+/* ---------- Layout editorial (teste) ---------- */
+.hero__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.hero__place {
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero__dot {
+  margin: 0 0.35em;
+}
+
+.hero__side {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  font-size: 0.62rem;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  opacity: 0;
+  writing-mode: vertical-rl;
+  pointer-events: none;
+}
+
+.hero__side--left {
+  left: 1.1rem;
+  transform: translateY(-50%) rotate(180deg);
+}
+
+.hero__side--right {
+  right: 1.1rem;
+  transform: translateY(-50%);
+}
+
+.hero.is-loaded .hero__side {
+  animation: side-in 1.4s ease 2.6s forwards;
+}
+
+@keyframes side-in {
+  to {
+    opacity: 0.4;
+  }
+}
+
+/* No celular as laterais ficam bem mais apagadas, para não competir com a foto. */
+@media (max-width: 640px) {
+  .hero__side {
+    font-size: 0.5rem;
+    letter-spacing: 0.35em;
+  }
+  .hero__side--left {
+    left: 0.35rem;
+  }
+  .hero__side--right {
+    right: 0.35rem;
+  }
+  @keyframes side-in {
+    to {
+      opacity: 0.22;
+    }
+  }
+}
+
+.hero__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: -0.4rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  opacity: 0;
+}
+
+.hero.is-loaded .hero__meta {
+  animation: meta-in 1.4s ease 2.8s forwards;
+}
+
+@keyframes meta-in {
+  to {
+    opacity: 0.45;
+  }
+}
