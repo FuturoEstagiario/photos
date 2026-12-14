@@ -37,7 +37,6 @@ function App() {
           />
           <div className="hero__text">
             <h1>photos</h1>
-            <p>Curitiba por outros ângulos.</p>
           </div>
         </section>
 
