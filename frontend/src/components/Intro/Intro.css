@@ -1,0 +1,114 @@
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: block;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  background: #0c0d0b;
+  color: #eef0ea;
+  cursor: pointer;
+  /* o dedo mexe no fluido em vez de rolar/dar zoom */
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  animation: intro-in 1.4s ease both;
+}
+
+.intro:focus-visible {
+  outline: none;
+}
+
+.intro__fluid {
+  position: absolute;
+  inset: 0;
+}
+
+.intro__words {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.1rem;
+  pointer-events: none;
+  /* contorno escuro bem suave para o texto não sumir sobre o fluido claro */
+  text-shadow: 0 0 24px rgb(11 11 13 / 0.6);
+}
+
+.intro__title {
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0.6em;
+  margin-right: -0.6em;
+  text-transform: uppercase;
+  animation: words-in 2s ease 0.6s both;
+}
+
+.intro__hint {
+  font-size: 0.6rem;
+  letter-spacing: 0.5em;
+  margin-right: -0.5em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  animation:
+    words-in 2s ease 1.2s both,
+    hint-pulse 3s ease-in-out 3.2s infinite;
+}
+
+/* ---------- Abrindo: o fluido se dissolve por cima da foto que chega ---------- */
+.intro.is-opening {
+  pointer-events: none;
+  animation: dissolve 2.1s cubic-bezier(0.45, 0, 0.25, 1) forwards;
+}
+
+.intro.is-opening :is(.intro__title, .intro__hint) {
+  animation: words-out 0.9s ease forwards;
+}
+
+@keyframes intro-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes words-in {
+  from {
+    opacity: 0;
+    letter-spacing: 1em;
+    filter: blur(6px);
+  }
+}
+
+@keyframes hint-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes words-out {
+  to {
+    opacity: 0;
+    letter-spacing: 1.1em;
+    filter: blur(8px);
+  }
+}
+
+/* Um único fundido suave: fluido e fundo somem juntos, sem saltos. */
+@keyframes dissolve {
+  0% {
+    opacity: 1;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro.is-opening {
+    animation-duration: 0.6s;
+  }
+}

@@ -3,6 +3,8 @@ import './SoundLine.css'
 
 type Props = {
   getSpectrum: (out: Float32Array) => boolean
+  /** Música tocando? Sem música, a linha assenta reta e o desenho para. */
+  active: boolean
 }
 
 const POINTS = 48
@@ -11,7 +13,7 @@ const POINTS = 48
  * Linha fina que ondula com a música: cada ponto da linha é uma faixa de
  * frequência (graves à esquerda, agudos à direita). Sem som, fica reta.
  */
-export function SoundLine({ getSpectrum }: Props) {
+export function SoundLine({ getSpectrum, active }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -34,11 +36,16 @@ export function SoundLine({ getSpectrum }: Props) {
     const observer = new ResizeObserver(resize)
     observer.observe(canvas)
 
+    let lastDraw = 0
+    const minFrameMs = window.matchMedia('(pointer: coarse)').matches ? 32 : 0
     const loop = (now: number) => {
       frame = window.requestAnimationFrame(loop)
+      if (minFrameMs && now - lastDraw < minFrameMs) return
+      lastDraw = now
       const dt = Math.min(0.1, (now - last) / 1000)
       last = now
-      getSpectrum(raw)
+      if (active) getSpectrum(raw)
+      else raw.fill(0)
       // Sobe rápido, desce devagar: movimento orgânico, sem tremer.
       for (let i = 0; i < POINTS; i++) {
         const tau = raw[i] > smooth[i] ? 0.06 : 0.35
@@ -68,13 +75,15 @@ export function SoundLine({ getSpectrum }: Props) {
       }
       ctx.quadraticCurveTo(px, py, width, mid)
       ctx.stroke()
+      // Sem música e já reta: para de desenhar (volta quando a música voltar).
+      if (!active && smooth.every((v) => v < 0.002)) window.cancelAnimationFrame(frame)
     }
     frame = window.requestAnimationFrame(loop)
     return () => {
       window.cancelAnimationFrame(frame)
       observer.disconnect()
     }
-  }, [getSpectrum])
+  }, [getSpectrum, active])
 
   return <canvas ref={canvasRef} className="sound-line" aria-hidden />
 }

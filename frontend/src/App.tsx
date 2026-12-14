@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { MusicPlayer } from './components/MusicPlayer/MusicPlayer'
 import { PhotoHero } from './components/PhotoHero/PhotoHero'
+import { Intro } from './components/Intro/Intro'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
 import { findTracks, type Track } from './services/itunes'
-import { APPLE_MUSIC_PLAYLIST_URL, PLAYLIST_SEARCH_TERMS } from './config/playlist'
+import { APPLE_MUSIC_PLAYLIST_URL, PLAYLIST } from './config/playlist'
+import { PHOTOS } from './config/photos'
 import './App.css'
 
 // Usada se a busca na iTunes API falhar.
@@ -20,14 +22,28 @@ function App() {
   const [tracks, setTracks] = useState<Track[] | null>(null)
 
   useEffect(() => {
-    findTracks(PLAYLIST_SEARCH_TERMS)
+    findTracks(PLAYLIST)
       .then((found) => setTracks(found.length ? found : FALLBACK_TRACKS))
       .catch(() => setTracks(FALLBACK_TRACKS))
   }, [])
 
   const music = useBackgroundMusic(tracks, { fadeSeconds: 6 })
 
-  // Atalhos de teclado: espaço ou M liga/desliga o som, → ou N pula a música.
+  // Galeria: foto atual, com volta ao início depois da última.
+  const [photoIndex, setPhotoIndex] = useState(0)
+  // Tela de abertura: o site só faz a entrada depois do primeiro toque.
+  const [started, setStarted] = useState(false)
+
+  // Pré-carrega as fotos para a troca ser imediata.
+  useEffect(() => {
+    PHOTOS.forEach((p) => {
+      const img = new Image()
+      img.src = p.src
+    })
+  }, [])
+
+  // Atalhos de teclado: espaço ou M liga/desliga o som, N pula a música.
+  // (← e → trocam de foto: ficam com a própria galeria.)
   const { muted, playing, setMuted, next } = music
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -40,7 +56,7 @@ function App() {
         if (!playing && !muted) return
         setMuted(!muted)
       }
-      if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'n') next()
+      if (event.key.toLowerCase() === 'n') next()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -50,23 +66,20 @@ function App() {
     <>
       <main>
         <PhotoHero
-          id="parque"
-          src="/photos/parque.webp"
-          alt="Árvores fazendo sombra sobre a grama de uma praça em Curitiba, com prédios ao fundo"
-          width={1179}
-          height={1562}
+          photos={PHOTOS}
+          index={photoIndex}
+          onSelect={setPhotoIndex}
+          musicOn={music.playing && !music.muted}
           title="photos"
-          caption="Curitiba"
           getMusicPulse={music.getMusicPulse}
           getSpectrum={music.getSpectrum}
+          started={started}
         />
-
-        <section className="intro">
-          <p>Mais fotos em breve.</p>
-        </section>
       </main>
 
-      {music.current && music.playing && !music.muted && (
+      <Intro onOpen={() => setStarted(true)} />
+
+      {started && music.current && music.playing && !music.muted && (
         <a
           className="now-playing"
           href={music.current.trackViewUrl}
@@ -80,7 +93,7 @@ function App() {
         </a>
       )}
 
-      {tracks && (
+      {started && tracks && (
         <MusicPlayer
           tracks={tracks}
           index={music.index}

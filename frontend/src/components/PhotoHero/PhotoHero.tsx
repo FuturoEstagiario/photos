@@ -10,20 +10,25 @@ import { useLike } from '../../hooks/useLike'
 import { HeartIcon } from '../Icons/Icons'
 import { Palette } from '../Palette/Palette'
 import { SoundLine } from '../SoundLine/SoundLine'
+import type { Photo } from '../../config/photos'
 import './PhotoHero.css'
 
 type Props = {
-  id: string
-  src: string
-  alt: string
-  width: number
-  height: number
+  /** Todas as fotos da galeria, na ordem do carrossel. */
+  photos: Photo[]
+  /** Foto atual (posição na galeria: 0, 1, 2...). */
+  index: number
+  /** A foto atual mudou (arrastando, setas, miniaturas ou teclado). */
+  onSelect: (index: number) => void
+  /** A música está tocando (com som)? Sem música, as animações descansam. */
+  musicOn: boolean
   title: string
-  caption: string
   /** Leitura dos graves da música agora (energia e batida, 0 a 1). */
   getMusicPulse: () => { energy: number; beat: number }
   /** Espectro da música, para a linha de som. */
   getSpectrum: (out: Float32Array) => boolean
+  /** A pessoa já passou pela tela de abertura? A entrada só começa depois disso. */
+  started: boolean
 }
 
 type Particle = { dx: number; dy: number; size: number; delay: number; duration: number }
@@ -105,7 +110,7 @@ function dominantColors(img: HTMLImageElement, count = 5) {
 
 /** "Filmes": jeitos de revelar a foto, só com filtros de cor. */
 const FILMS = [
-  { id: 'original', label: 'Original', filter: 'saturate(1)' },
+  { id: 'original', label: 'Original', filter: 'none' },
   {
     id: 'portra',
     label: 'Portra',
@@ -138,7 +143,7 @@ function useCuritibaTime() {
   return time
 }
 
-const DOUBLE_TAP_MS = 400
+const DOUBLE_TAP_MS = 450
 const DOUBLE_TAP_DISTANCE = 40
 
 /** Cor média da foto, para a luz da moldura combinar com ela. */
@@ -168,17 +173,24 @@ function averageColor(img: HTMLImageElement) {
 
 type Ripple = { id: number; x: number; y: number }
 
+const AUTO_MS = 10_000
+
+/** Versões já desfocadas da foto (geradas de antemão: desfocar na hora pesa no celular). */
+const blurred = (src: string, kind: 'bg' | 'amb') =>
+  src.replace('/photos/', '/photos/blur/').replace(/\.\w+$/, `-${kind}.webp`)
+
 export function PhotoHero({
-  id,
-  src,
-  alt,
-  width,
-  height,
+  photos,
+  index,
+  onSelect,
+  musicOn,
   title,
-  caption,
   getMusicPulse,
   getSpectrum,
+  started,
 }: Props) {
+  const total = photos.length
+  const { id, caption, meta } = photos[index]
   const heroRef = useRef<HTMLElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const lastTap = useRef<{ time: number; x: number; y: number } | null>(null)
@@ -188,7 +200,7 @@ export function PhotoHero({
   const [bursts, setBursts] = useState<Burst[]>([])
   const [buttonBursts, setButtonBursts] = useState<Burst[]>([])
   const [loaded, setLoaded] = useState(false)
-  const photoRef = useRef<HTMLImageElement>(null)
+  const photoRefs = useRef<(HTMLImageElement | null)[]>([])
   const { liked, like, toggle } = useLike(id)
   const time = useCuritibaTime()
   const [entered, setEntered] = useState(false)
@@ -198,25 +210,263 @@ export function PhotoHero({
 
   // Depois da entrada, as animações saem e os efeitos (filme, luz) assumem.
   useEffect(() => {
-    if (!loaded) return
+    if (!loaded || !started) return
     const timer = window.setTimeout(() => setEntered(true), 4300)
     return () => window.clearTimeout(timer)
-  }, [loaded])
+  }, [loaded, started])
 
   const nextFilm = () => setFilm((f) => (f + 1) % FILMS.length)
 
-  // Entrada cinematográfica: só começa quando a foto terminou de carregar.
-  const onPhotoLoad = () => {
-    const img = photoRef.current
-    if (!img) return
+  // Cores da foto (luz da moldura e paleta). A primeira foto carregada também
+  // dá a largada na entrada cinematográfica.
+  const readColors = (img: HTMLImageElement | null | undefined) => {
+    if (!img?.complete || !img.naturalWidth) return
     heroRef.current?.style.setProperty('--glow-color', averageColor(img))
     setPalette(dominantColors(img))
     setLoaded(true)
   }
+  // ---------- Carrossel em profundidade ----------
+  // Inspirado no Depth Carousel do React Bits: as fotos ficam em fila, uma atrás
+  // da outra. A da frente fica no centro; a próxima espera atrás e à direita,
+  // menor, mais escura e levemente girada. Ao passar, a da frente sai para a
+  // esquerda se apagando e a de trás vem para a frente. Dá a volta (3 → 1).
+  // Tudo é calculado a partir de uma posição contínua `pos` (0, 1, 2… e frações
+  // durante o arraste), então dedo, setas, miniaturas e troca automática usam o
+  // mesmo movimento.
+  const stageRef = useRef<HTMLDivElement>(null)
+  const slideRefs = useRef<(HTMLDivElement | null)[]>([])
+  const tintRefs = useRef<(HTMLSpanElement | null)[]>([])
+  const [settled, setSettled] = useState(index)
+  const indexRef = useRef(index)
   useEffect(() => {
-    // Foto já em cache: o evento de carregamento pode ter passado antes do React.
-    if (photoRef.current?.complete && photoRef.current.naturalWidth) onPhotoLoad()
+    indexRef.current = index
+  }, [index])
+  const pos = useRef(index)
+  const tween = useRef(0)
+
+  const DEPTH = 220 // px de profundidade por foto
+  const SPREAD = 0.08 // deslocamento para o lado, em larguras de foto (só uma beiradinha aparece)
+  const TILT = 6 // graus de giro (em profundidade) da foto de trás
+  const ROLL = 6 // graus de inclinação da foto de trás, como numa pilha de fotos
+  const FALLOFF = 0.5 // quanto escurece a cada foto para trás
+
+  /** Distância (com volta) da foto i até a posição atual: 0 = na frente. */
+  const offsetOf = (i: number, p: number) => {
+    let d = i - p
+    d = ((d % total) + total) % total
+    if (d > total / 2) d -= total
+    return d
+  }
+
+  // Sentido do movimento: para a frente (próxima) ou para trás (anterior).
+  const lastPos = useRef(index)
+  const backward = useRef(false)
+
+  const layout = (p: number) => {
+    const stage = stageRef.current
+    if (!stage) return
+    if (Math.abs(p - lastPos.current) > 0.0005) backward.current = p < lastPos.current
+    lastPos.current = p
+    for (let i = 0; i < total; i++) {
+      const el = slideRefs.current[i]
+      if (!el) continue
+      const d = offsetOf(i, p)
+      const back = Math.max(0, d)
+      const w = el.offsetWidth || 300
+      // Atrás (d > 0): quase toda escondida atrás da principal, menor, escura e
+      // inclinada como uma foto solta numa pilha. Ao vir para a frente, endireita.
+      // Saindo (d < 0): desliza para a esquerda girando de leve, afunda e some.
+      const tx = d >= 0 ? SPREAD * w * d : 0.95 * w * d
+      const ty = d >= 0 ? -0.02 * w * Math.min(1, d) : 0
+      const tz = d >= 0 ? -DEPTH * d : DEPTH * 1.3 * d
+      const rz = d >= 0 ? ROLL * Math.min(1, d) : 7 * d
+      const ry = d >= 0 ? -TILT * Math.min(1, d) : 10 * d
+      // Voltando, a foto da esquerda é a que está chegando: aparece mais cedo.
+      const opacity =
+        d < 0 ? Math.max(0, 1 + d * (backward.current ? 1.15 : 1.7)) : back > 1.5 ? 0 : 1
+      el.style.transform = `translate(-50%, -50%) perspective(1400px) translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, ${tz.toFixed(1)}px) rotateY(${ry.toFixed(2)}deg) rotate(${rz.toFixed(2)}deg)`
+      el.style.opacity = opacity.toFixed(3)
+      // Quem está chegando fica sempre por cima de quem está saindo: indo para a
+      // frente, a da esquerda é a que sai; voltando, é a que chega.
+      const left = backward.current ? 150 : 50
+      el.style.zIndex = String(Math.round(d < 0 ? left + d * 10 : 100 - d * 10))
+      // Foto já apagada (saiu pela frente) não pode receber toques.
+      el.style.pointerEvents = opacity < 0.05 ? 'none' : ''
+      const tint = tintRefs.current[i]
+      if (tint) tint.style.opacity = Math.min(0.85, back * FALLOFF * 1.6).toFixed(3)
+    }
+  }
+
+  const focusOf = (p: number) => ((Math.round(p) % total) + total) % total
+
+  const notify = (i: number) => {
+    if (i !== indexRef.current) {
+      indexRef.current = i
+      onSelect(i)
+    }
+  }
+
+  /** Anima a posição até `target` (desacelerando no fim, como "power3.out"). */
+  const tweenTo = (target: number, ms = 750) => {
+    window.cancelAnimationFrame(tween.current)
+    heroRef.current?.classList.add('is-scrolling')
+    const from = pos.current
+    const start = performance.now()
+    const ease = (t: number) => 1 - (1 - t) ** 3
+    notify(focusOf(target))
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / ms)
+      pos.current = from + (target - from) * ease(t)
+      layout(pos.current)
+      if (t < 1) {
+        tween.current = window.requestAnimationFrame(step)
+        return
+      }
+      pos.current = ((target % total) + total) % total
+      layout(pos.current)
+      heroRef.current?.classList.remove('is-scrolling')
+      setSettled(focusOf(target))
+    }
+    tween.current = window.requestAnimationFrame(step)
+  }
+
+  /** Vai até a foto i pelo caminho mais curto (dando a volta se for o caso). */
+  const goTo = (i: number) => {
+    const target = ((i % total) + total) % total
+    let delta = target - pos.current
+    delta = ((delta % total) + total) % total
+    if (delta > total / 2) delta -= total
+    if (Math.abs(delta) < 0.001) return
+    tweenTo(pos.current + delta)
+  }
+  const goNext = () => tweenTo(Math.round(pos.current) + 1)
+  const goPrev = () => tweenTo(Math.round(pos.current) - 1)
+
+  // Posição inicial e quando a tela muda de tamanho.
+  useEffect(() => {
+    layout(pos.current)
+    const onResize = () => layout(pos.current)
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('resize', onResize)
+      window.cancelAnimationFrame(tween.current)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Foto parou no centro: luz e paleta passam a seguir as cores dela.
+  useEffect(() => {
+    readColors(photoRefs.current[settled])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled])
+
+  // Arrastar (dedo ou mouse): a fila acompanha; ao soltar, segue o embalo e
+  // assenta na foto mais próxima.
+  const drag = useRef<{
+    x: number
+    y: number
+    start: number
+    lastX: number
+    lastT: number
+    v: number
+    on: boolean
+  } | null>(null)
+  const dragged = useRef(false) // houve arraste: o clique seguinte não é toque
+  const stepPx = () => {
+    const el = slideRefs.current[indexRef.current]
+    return Math.max(60, (el?.offsetWidth ?? 300) * 0.7)
+  }
+  const onStagePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    dragged.current = false
+    if (total < 2 || (event.pointerType === 'mouse' && event.button !== 0)) return
+    drag.current = {
+      x: event.clientX,
+      y: event.clientY,
+      start: pos.current,
+      lastX: event.clientX,
+      lastT: performance.now(),
+      v: 0,
+      on: false,
+    }
+  }
+  const onStagePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current
+    if (!d) return
+    const dx = event.clientX - d.x
+    const dy = event.clientY - d.y
+    if (!d.on) {
+      if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return
+      d.on = true
+      window.cancelAnimationFrame(tween.current)
+      d.start = pos.current
+      d.x = event.clientX
+      event.currentTarget.setPointerCapture(event.pointerId)
+      heroRef.current?.classList.add('is-scrolling')
+    }
+    const now = performance.now()
+    d.v = (event.clientX - d.lastX) / Math.max(1, now - d.lastT)
+    d.lastX = event.clientX
+    d.lastT = now
+    pos.current = d.start - (event.clientX - d.x) / stepPx()
+    layout(pos.current)
+    notify(focusOf(pos.current))
+  }
+  const onStagePointerUp = () => {
+    const d = drag.current
+    drag.current = null
+    if (!d?.on) return
+    dragged.current = true
+    // Embalo: projeta para onde a fila iria com a velocidade do dedo.
+    const projected = pos.current - (d.v * 180) / stepPx()
+    let target = Math.round(projected)
+    // no máximo uma foto por gesto
+    target = Math.max(Math.round(d.start) - 1, Math.min(Math.round(d.start) + 1, target))
+    tweenTo(target, 650)
+  }
+
+  // Atalhos ← e → trocam de foto.
+  const navRef = useRef({ goNext, goPrev })
+  useEffect(() => {
+    navRef.current = { goNext, goPrev }
+  })
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.key === 'ArrowRight') navRef.current.goNext()
+      if (event.key === 'ArrowLeft') navRef.current.goPrev()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // ---------- Passagem automática ----------
+  // A cada 10 s vai para a próxima foto. Qualquer toque, arraste ou tecla
+  // reinicia a contagem; com a aba escondida ou "reduzir movimento", não passa.
+  const [cycle, setCycle] = useState(0)
+  const [pageVisible, setPageVisible] = useState(() => !document.hidden)
+  const restartAuto = () => setCycle((c) => c + 1)
+  const autoOn =
+    started &&
+    pageVisible &&
+    total > 1 &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  useEffect(() => {
+    const onVisibility = () => setPageVisible(!document.hidden)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+  useEffect(() => {
+    if (!autoOn) return
+    const timer = window.setTimeout(() => navRef.current.goNext(), AUTO_MS)
+    return () => window.clearTimeout(timer)
+  }, [settled, cycle, autoOn])
+  useEffect(() => {
+    window.addEventListener('pointerdown', restartAuto, { passive: true })
+    window.addEventListener('keydown', restartAuto)
+    return () => {
+      window.removeEventListener('pointerdown', restartAuto)
+      window.removeEventListener('keydown', restartAuto)
+    }
   }, [])
 
   const addBurst = (
@@ -257,95 +507,205 @@ export function PhotoHero({
     likeRef.current = onLikeButton
   })
 
-  // Tudo que se mexe na tela, num só laço por quadro (fluido e leve):
-  // - Luz: respira com o grave da música e ganha um reforço nas batidas e nos toques.
-  // - Foto: inclina levemente na direção do mouse/dedo (efeito 3D), com um reflexo
-  //   que acompanha; solta, volta devagar ao centro.
-  // - Fundo: desliza um pouco no sentido oposto (profundidade).
-  // - Borda: um ponto de luz passeia devagar em volta da foto.
+  // Tudo que se mexe na tela, num só laço por quadro (inspirado no Holo Card do
+  // React Bits): a foto é um cartão físico, com molas de verdade.
+  // - Inclinação: segue o mouse/dedo sobre a foto, devagar e sem quicar (mola
+  //   bem amortecida); sem ninguém tocando, balança sozinha, quase imperceptível.
+  // - Luz: a borda acende do lado da luz (a foto em si fica sem filtro nenhum).
+  // - Levanta um pouco (escala) quando o mouse/dedo está em cima, com a sombra
+  //   embaixo se afastando.
+  // - Halo: respira com o grave da música.
+  // Para poupar bateria: 30 quadros por segundo no celular, só transform/opacity,
+  // e nada se mexe enquanto as fotos estão passando no carrossel.
+  const wakeRef = useRef<() => void>(() => {})
+  // A luz da moldura acende forte junto com a abertura.
+  useEffect(() => {
+    if (!started) return
+    boost.current = 1
+    wakeRef.current()
+  }, [started])
+  const musicOnRef = useRef(musicOn)
+  useEffect(() => {
+    musicOnRef.current = musicOn
+    wakeRef.current()
+  }, [musicOn])
+
   useEffect(() => {
     const heroEl = heroRef.current
-    const frameEl = frameRef.current
-    if (!heroEl || !frameEl) return
+    const backdropEl = heroEl?.querySelector<HTMLElement>('.hero__backdrop')
+    if (!heroEl || !backdropEl) return
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const minFrameMs = window.matchMedia('(pointer: coarse)').matches ? 32 : 0
+    const TILT_MAX = 4 // graus (bem sutil)
 
     let frame = 0
+    let running = false
     let last = performance.now()
+    let lastDraw = 0
     let glow = 0
     let accent = 0
-    let orbit = 0
-    // Valores atuais (suavizados)
-    const cur = { lx: 0.5, ly: 0, rx: 0, ry: 0, px: 0, py: 0 }
-    let pointer: { x: number; y: number; time: number } | null = null
-
-    const onPointer = (event: PointerEvent) => {
-      pointer = { x: event.clientX, y: event.clientY, time: performance.now() }
+    let clock = Math.random() * 40
+    // Estado com velocidade (molas)
+    const st = {
+      rx: 0,
+      vrx: 0,
+      ry: 0,
+      vry: 0,
+      lx: 0.36,
+      vlx: 0,
+      ly: 0.26,
+      vly: 0,
+      lift: 1,
+      vlift: 0,
     }
-    window.addEventListener('pointermove', onPointer, { passive: true })
-    window.addEventListener('pointerdown', onPointer, { passive: true })
+    const par = { x: 0, y: 0 } // profundidade do fundo (só mouse)
+    // Ponteiro sobre a foto (0–1), ou null se não há ninguém em cima dela.
+    let over: { x: number; y: number } | null = null
+    let screen: { x: number; y: number } | null = null
+    const clamp1 = (v: number) => Math.max(-1, Math.min(1, v))
 
-    // Suavização independente da taxa de quadros (constante de tempo `tau`, em s).
+    const locate = (event: PointerEvent) => {
+      const frameEl = frameRef.current
+      if (!frameEl) return null
+      const f = frameEl.getBoundingClientRect()
+      const x = (event.clientX - f.left) / f.width
+      const y = (event.clientY - f.top) / f.height
+      return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null
+    }
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType === 'mouse') {
+        over = locate(event)
+        screen = {
+          x: clamp1((event.clientX - innerWidth / 2) / (innerWidth / 2)),
+          y: clamp1((event.clientY - innerHeight / 2) / (innerHeight / 2)),
+        }
+      } else if (event.buttons) {
+        // Dedo pressionado em cima da foto: o cartão segue o dedo.
+        over = locate(event)
+      }
+      wake()
+    }
+    const onDown = (event: PointerEvent) => {
+      over = locate(event)
+      wake()
+    }
+    const onUp = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') over = null
+      wake()
+    }
+    const onLeave = () => {
+      over = null
+      screen = null
+    }
+
+    // Mola: aceleração proporcional à distância do alvo, freada pela velocidade.
+    const spring = (v: number, vel: number, target: number, k: number, d: number, dt: number) => {
+      const next = vel + ((target - v) * k - vel * d) * dt
+      return [v + next * dt, next]
+    }
     const ease = (value: number, target: number, tau: number, dt: number) =>
       value + (target - value) * (1 - Math.exp(-dt / tau))
-    const clamp = (v: number) => Math.max(-1, Math.min(1, v))
 
     const loop = (now: number) => {
-      const dt = Math.min(0.1, (now - last) / 1000)
+      if (minFrameMs && now - lastDraw < minFrameMs) {
+        frame = window.requestAnimationFrame(loop)
+        return
+      }
+      lastDraw = now
+      const dt = Math.min(1 / 20, Math.max(1 / 240, (now - last) / 1000))
       last = now
 
-      // Luz
+      // Halo com a música
       const { energy, beat } = getMusicPulse()
       accent = Math.max(accent * Math.exp(-dt / 0.35), beat > 0.35 ? beat : 0)
       boost.current *= Math.exp(-dt / 0.5)
       const target = Math.min(1, energy * energy * 0.5 + accent * 0.35 + boost.current)
       glow = ease(glow, target, target > glow ? 0.12 : 0.9, dt)
 
-      const frameRect = frameEl.getBoundingClientRect()
-      const heroRect = heroEl.getBoundingClientRect()
-      const active = pointer && now - pointer.time < 2500
-
-      // Posição do ponteiro em relação à foto (0–1) e ao centro da tela (-1 a 1)
-      let fx = 0.5
-      let fy = 0.5
-      let vx = 0
-      let vy = 0
-      if (pointer) {
-        fx = (pointer.x - frameRect.left) / frameRect.width
-        fy = (pointer.y - frameRect.top) / frameRect.height
-        vx = clamp((pointer.x - heroRect.width / 2) / (heroRect.width / 2))
-        vy = clamp((pointer.y - heroRect.height / 2) / (heroRect.height / 2))
+      // Alvos do cartão
+      let tx = 0
+      let ty = 0
+      let lx = 0.36
+      let ly = 0.26
+      let lift = 1
+      if (!reduceMotion && over) {
+        tx = (0.5 - over.y) * 2 * TILT_MAX
+        ty = (over.x - 0.5) * 2 * TILT_MAX
+        lx = over.x
+        ly = over.y
+        lift = 1.01
+      } else if (!reduceMotion) {
+        clock += dt
+        // balanço quase imperceptível, bem lento
+        tx = Math.sin(clock * 0.35) * TILT_MAX * 0.2
+        ty = Math.sin(clock * 0.27 + 1.2) * TILT_MAX * 0.28
+        lx = 0.5 + Math.sin(clock * 0.2) * 0.42
+        ly = 0.38 + Math.sin(clock * 0.16 + 0.6) * 0.3
       }
+      const steps = Math.ceil(dt / (1 / 240))
+      const h = dt / steps
+      for (let i = 0; i < steps; i++) {
+        ;[st.rx, st.vrx] = spring(st.rx, st.vrx, tx, 40, 13, h)
+        ;[st.ry, st.vry] = spring(st.ry, st.vry, ty, 40, 13, h)
+        ;[st.lx, st.vlx] = spring(st.lx, st.vlx, lx, 220, 30, h)
+        ;[st.ly, st.vly] = spring(st.ly, st.vly, ly, 220, 30, h)
+        ;[st.lift, st.vlift] = spring(st.lift, st.vlift, lift, 60, 16, h)
+      }
+      par.x = ease(par.x, reduceMotion || !screen ? 0 : screen.x, 0.6, dt)
+      par.y = ease(par.y, reduceMotion || !screen ? 0 : screen.y, 0.6, dt)
 
-      // Borda: o ponto de luz passeia devagar em volta da foto (mais rápido
-      // quando a música está forte).
-      orbit += dt * (0.12 + glow * 0.25)
-      const tx = 0.5 + Math.cos(orbit) * 0.7
-      const ty = 0.5 + Math.sin(orbit) * 0.7
-      cur.lx = ease(cur.lx, tx, 0.3, dt)
-      cur.ly = ease(cur.ly, ty, 0.3, dt)
+      // Enquanto as fotos passam no carrossel, nada se mexe.
+      const frameEl = frameRef.current
+      if (frameEl && !heroEl.classList.contains('is-scrolling')) {
+        frameEl.style.transform = `perspective(1100px) scale(${st.lift.toFixed(4)}) rotateX(${st.rx.toFixed(2)}deg) rotateY(${st.ry.toFixed(2)}deg)`
+        frameEl.style.setProperty('--glow', glow.toFixed(3))
+        frameEl.style.setProperty('--lx', `${(st.lx * 100).toFixed(1)}%`)
+        frameEl.style.setProperty('--ly', `${(st.ly * 100).toFixed(1)}%`)
+        // Quanto mais inclinado, mais a borda acende do lado da luz.
+        const tilt = Math.min(1, Math.hypot(st.rx, st.ry) / TILT_MAX)
+        frameEl.style.setProperty('--tilt', tilt.toFixed(3))
+        const shadow = frameEl.querySelector<HTMLElement>('.hero__shadow')
+        if (shadow)
+          shadow.style.transform = `translate(${(-st.ry * 0.9).toFixed(1)}px, ${(st.rx * 0.9 + (st.lift - 1) * 260).toFixed(1)}px) scale(${(0.94 + (st.lift - 1) * 1.6).toFixed(3)})`
+      }
+      backdropEl.style.transform = `translate3d(${(par.x * -14).toFixed(1)}px, ${(par.y * -14).toFixed(1)}px, 0) scale(1.12)`
 
-      // Inclinação da foto e profundidade do fundo
-      const tiltX = active && !reduceMotion ? clamp((fx - 0.5) * 2) : 0
-      const tiltY = active && !reduceMotion ? clamp((fy - 0.5) * 2) : 0
-      cur.ry = ease(cur.ry, tiltX * 4, active ? 0.25 : 0.8, dt)
-      cur.rx = ease(cur.rx, -tiltY * 3, active ? 0.25 : 0.8, dt)
-      cur.px = ease(cur.px, reduceMotion ? 0 : vx, 0.6, dt)
-      cur.py = ease(cur.py, reduceMotion ? 0 : vy, 0.6, dt)
-
-      heroEl.style.setProperty('--glow', glow.toFixed(3))
-      heroEl.style.setProperty('--px', cur.px.toFixed(3))
-      heroEl.style.setProperty('--py', cur.py.toFixed(3))
-      frameEl.style.setProperty('--lx', `${(cur.lx * 100).toFixed(1)}%`)
-      frameEl.style.setProperty('--ly', `${(cur.ly * 100).toFixed(1)}%`)
-      frameEl.style.setProperty('--rx', `${cur.rx.toFixed(2)}deg`)
-      frameEl.style.setProperty('--ry', `${cur.ry.toFixed(2)}deg`)
+      // Com "reduzir movimento", dorme quando tudo assentou.
+      const settled =
+        reduceMotion &&
+        !musicOnRef.current &&
+        glow < 0.01 &&
+        Math.abs(st.vrx) + Math.abs(st.vry) < 0.01
+      if (settled) {
+        running = false
+        return
+      }
       frame = window.requestAnimationFrame(loop)
     }
-    frame = window.requestAnimationFrame(loop)
+
+    const wake = () => {
+      if (running) return
+      running = true
+      last = performance.now()
+      frame = window.requestAnimationFrame(loop)
+    }
+    wakeRef.current = wake
+
+    window.addEventListener('pointermove', onMove, { passive: true })
+    window.addEventListener('pointerdown', onDown, { passive: true })
+    window.addEventListener('pointerup', onUp, { passive: true })
+    window.addEventListener('pointercancel', onUp, { passive: true })
+    document.documentElement.addEventListener('pointerleave', onLeave)
+    wake()
     return () => {
+      running = false
+      wakeRef.current = () => {}
       window.cancelAnimationFrame(frame)
-      window.removeEventListener('pointermove', onPointer)
-      window.removeEventListener('pointerdown', onPointer)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+      document.documentElement.removeEventListener('pointerleave', onLeave)
     }
   }, [getMusicPulse])
 
@@ -353,6 +713,8 @@ export function PhotoHero({
   // da moldura dá um brilho extra.
   const onHeroPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if ((event.target as HTMLElement).closest('button, a')) return
+    // No celular, o toque costuma ser para passar as fotos: sem onda de luz por cima.
+    if (event.pointerType !== 'mouse') return
     const rect = event.currentTarget.getBoundingClientRect()
     const ripple = {
       id: performance.now(),
@@ -362,12 +724,14 @@ export function PhotoHero({
     setRipples((list) => [...list.slice(-4), ripple])
     window.setTimeout(() => setRipples((list) => list.filter((r) => r.id !== ripple.id)), 1300)
     boost.current = Math.min(0.4, boost.current + 0.2)
+    wakeRef.current()
   }
 
   // Usa o evento de clique (cada toque no celular gera um): é o mais confiável
   // no iPhone. Dois cliques próximos, em menos de 400 ms, contam como toque duplo.
 
   const onTap = (event: MouseEvent<HTMLElement>) => {
+    if (dragged.current) return
     const rect = event.currentTarget.getBoundingClientRect()
     const x = event.clientX - rect.left
     const y = event.clientY - rect.top
@@ -395,12 +759,20 @@ export function PhotoHero({
   return (
     <section
       ref={heroRef}
-      className={`hero ${loaded ? 'is-loaded' : ''} ${entered ? 'is-entered' : ''}`}
+      className={`hero ${loaded && started ? 'is-loaded' : ''} ${entered ? 'is-entered' : ''}`}
       style={{ '--film': FILMS[film].filter } as CSSProperties}
       onPointerDown={onHeroPointerDown}
     >
       {/* Fundo: a própria foto, desfocada e escurecida, para a moldura combinar com ela. */}
-      <div className="hero__backdrop" style={{ backgroundImage: `url(${src})` }} aria-hidden />
+      <div className="hero__backdrop" aria-hidden>
+        {photos.map((p, i) => (
+          <div
+            key={p.id}
+            className={`hero__backdrop-layer ${i === index ? 'is-active' : ''}`}
+            style={{ backgroundImage: `url(${blurred(p.src, 'bg')})` }}
+          />
+        ))}
+      </div>
       {ripples.map((ripple) => (
         <span
           key={ripple.id}
@@ -422,44 +794,142 @@ export function PhotoHero({
         Curitiba — 2026
       </span>
       <span className="hero__side hero__side--right" aria-hidden>
-        Nº 001
+        Nº {String(index + 1).padStart(3, '0')}
       </span>
 
-      <figure className="hero__figure">
-        <div className="hero__card">
-          <div ref={frameRef} className="hero__frame" onClick={onTap}>
-            {/* Luz ambiente: a própria foto, bem desfocada, atrás dela — como a luz
-                que uma tela joga na parede. Cresce e clareia com a música. */}
-            <img className="hero__ambient" src={src} alt="" aria-hidden draggable={false} />
-            <img
-              ref={photoRef}
-              onLoad={onPhotoLoad}
-              className="hero__photo"
-              src={src}
-              alt={alt}
-              width={width}
-              height={height}
-              draggable={false}
-            />
-            <span className="hero__glow" aria-hidden />
-            <span className="hero__edge" aria-hidden />
-            <span className="hero__sheen" aria-hidden />
-            {hearts.map((heart) => (
-              <span
-                key={heart.id}
-                className="hero__heart"
-                style={{ left: heart.x, top: heart.y }}
-                aria-hidden
+      <figure
+        className="hero__figure"
+        style={{ '--ar': photos[index].width / photos[index].height } as CSSProperties}
+      >
+        <div
+          ref={stageRef}
+          className="hero__carousel"
+          onPointerDown={onStagePointerDown}
+          onPointerMove={onStagePointerMove}
+          onPointerUp={onStagePointerUp}
+          onPointerCancel={onStagePointerUp}
+        >
+          {photos.map((p, i) => {
+            const active = i === settled
+            return (
+              <div
+                key={p.id}
+                ref={(el) => {
+                  slideRefs.current[i] = el
+                }}
+                className={`hero__slide ${active ? 'is-active' : ''}`}
+                aria-hidden={i !== index}
+                // tocar na foto de trás traz ela para a frente
+                onClick={i !== index ? () => !dragged.current && goTo(i) : undefined}
               >
-                <HeartIcon size={88} strokeWidth={1} />
-              </span>
-            ))}
-            {bursts.map((burst) => (
-              <BurstView key={burst.id} burst={burst} />
-            ))}
-          </div>
+                <div
+                  ref={active ? frameRef : undefined}
+                  className="hero__frame"
+                  onClick={active ? onTap : undefined}
+                >
+                  {/* Luz ambiente: a própria foto, bem desfocada, atrás dela — como a
+                    luz que uma tela joga na parede. Só na foto parada no centro. */}
+                  {active && <span className="hero__shadow" aria-hidden />}
+                  {active && (
+                    <img
+                      className="hero__ambient"
+                      src={blurred(p.src, 'amb')}
+                      alt=""
+                      aria-hidden
+                      draggable={false}
+                    />
+                  )}
+                  <img
+                    ref={(el) => {
+                      photoRefs.current[i] = el
+                    }}
+                    onLoad={(e) => {
+                      if (i === settled) readColors(e.currentTarget)
+                      layout(pos.current) // agora a foto tem tamanho: reposiciona a fila
+                    }}
+                    className="hero__photo"
+                    src={p.src}
+                    alt={p.alt}
+                    width={p.width}
+                    height={p.height}
+                    // a primeira aparece logo; as outras carregam logo em seguida
+                    fetchPriority={i === index ? 'high' : 'low'}
+                    draggable={false}
+                  />
+                  {active && (
+                    <>
+                      <span className="hero__glow" aria-hidden />
+                      <span className="hero__edge" aria-hidden />
+                      {hearts.map((heart) => (
+                        <span
+                          key={heart.id}
+                          className="hero__heart"
+                          style={{ left: heart.x, top: heart.y }}
+                          aria-hidden
+                        >
+                          <HeartIcon size={88} strokeWidth={1} />
+                        </span>
+                      ))}
+                      {bursts.map((burst) => (
+                        <BurstView key={burst.id} burst={burst} />
+                      ))}
+                    </>
+                  )}
+                </div>
+                {/* Escurece as fotos que estão atrás na fila. */}
+                <span
+                  className="hero__tint"
+                  ref={(el) => {
+                    tintRefs.current[i] = el
+                  }}
+                  aria-hidden
+                />
+              </div>
+            )
+          })}
+        </div>
 
-          <SoundLine getSpectrum={getSpectrum} />
+        {/* Setas discretas dos lados da foto. A da direita tem um anel fino que
+            vai se fechando até a troca automática. */}
+        {total > 1 && (
+          <>
+            <button
+              type="button"
+              className="hero__arrow hero__arrow--prev"
+              onClick={goPrev}
+              aria-label="Foto anterior"
+            >
+              <svg viewBox="0 0 40 40" aria-hidden>
+                <path d="M23 13 L16 20 L23 27" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className="hero__arrow hero__arrow--next"
+              onClick={goNext}
+              aria-label="Próxima foto"
+            >
+              <svg viewBox="0 0 40 40" aria-hidden>
+                <circle className="hero__arrow-track" cx="20" cy="20" r="18.5" />
+                {autoOn && (
+                  <circle
+                    key={`${settled}-${cycle}`}
+                    className="hero__arrow-progress"
+                    cx="20"
+                    cy="20"
+                    r="18.5"
+                    pathLength={1}
+                    style={{ animationDuration: `${AUTO_MS}ms` }}
+                  />
+                )}
+                <path d="M17 13 L24 20 L17 27" />
+              </svg>
+            </button>
+          </>
+        )}
+
+        <div className="hero__card">
+          <SoundLine getSpectrum={getSpectrum} active={musicOn} />
 
           <figcaption className="hero__caption">
             <span>{caption}</span>
@@ -479,8 +949,10 @@ export function PhotoHero({
             </button>
           </figcaption>
           <div className="hero__meta">
-            <span>iPhone · 24mm · f/1.8 · 1/500s · dez 2026</span>
-            <span>01 / 01</span>
+            <span>{meta}</span>
+            <span className="hero__nav">
+              {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
+            </span>
           </div>
           <div className="hero__tools">
             <div className="hero__films" role="radiogroup" aria-label="Filme">
