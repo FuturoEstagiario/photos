@@ -30,6 +30,14 @@ export function MusicPlayer({
   onNext,
 }: Props) {
   const [open, setOpen] = useState(false)
+  const listRef = useRef<HTMLUListElement>(null)
+
+  // Ao abrir a lista, a música que está tocando aparece no meio dela.
+  useEffect(() => {
+    if (!open) return
+    const current = listRef.current?.querySelector<HTMLElement>('.is-current')
+    current?.scrollIntoView({ block: 'center' })
+  }, [open])
 
   // Volume: no computador o controle aparece ao passar o mouse; no celular, o
   // primeiro toque no alto-falante abre o controle (o segundo liga/desliga o som)
@@ -58,7 +66,13 @@ export function MusicPlayer({
   return (
     <div className={`music-player ${open ? 'is-open' : ''}`}>
       <div className="music-player__panel" aria-hidden={!open}>
-        <ul className="music-player__list">
+        <div className="music-player__head">
+          <span>Playlist</span>
+          <span className="music-player__count">
+            {tracks.length} {tracks.length === 1 ? 'música' : 'músicas'}
+          </span>
+        </div>
+        <ul className="music-player__list" ref={listRef}>
           {tracks.map((track, i) => {
             const current = i === index
             return (
@@ -70,7 +84,7 @@ export function MusicPlayer({
                   aria-current={current}
                 >
                   {track.artworkUrl100 ? (
-                    <img src={track.artworkUrl100} alt="" width={44} height={44} />
+                    <img src={track.artworkUrl100} alt="" width={40} height={40} />
                   ) : (
                     <span className="music-player__art" aria-hidden>
                       ♪
