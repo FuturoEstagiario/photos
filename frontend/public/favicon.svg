@@ -1,7 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Ícone do photos: uma moldura de foto com o sol e uma onda (a música). -->
+  <!-- Ícone do photos: uma câmera fotográfica em linha, sobre o fundo escuro do site. -->
   <rect width="64" height="64" rx="14" fill="#0e0e10"/>
-  <rect x="14" y="12" width="36" height="40" rx="3" fill="none" stroke="#f2f2f2" stroke-width="3"/>
-  <circle cx="40" cy="22" r="4" fill="#f2f2f2"/>
-  <path d="M19 41c3-4 6-4 9 0s6 4 9 0 6-4 9 0" fill="none" stroke="#f2f2f2" stroke-width="3" stroke-linecap="round"/>
+  <g fill="none" stroke="#f2f2f2" stroke-width="3" stroke-linejoin="round">
+    <path d="M12 24a4 4 0 0 1 4-4h6l3-5h14l3 5h6a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4Z"/>
+    <circle cx="32" cy="33" r="8.5"/>
+  </g>
+  <circle cx="45" cy="26" r="2" fill="#f2f2f2"/>
 </svg>
