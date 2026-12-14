@@ -1,60 +1,108 @@
 import { useState } from 'react'
+import type { Track } from '../../services/itunes'
+import { APPLE_MUSIC_PLAYLIST_URL } from '../../config/playlist'
+import { CloseIcon, MutedIcon, NextIcon, PlaylistIcon, VolumeIcon } from '../Icons/Icons'
 import './MusicPlayer.css'
 
-const PLAYLIST_EMBED_URL =
-  'https://embed.music.apple.com/br/playlist/pl.u-yZyVEjLCdAZ1ode?l=en-GB'
-
 type Props = {
-  /** Música de fundo está desligada? */
-  soundMuted: boolean
-  onToggleSound: () => void
-  /** Avisa quando o painel da playlist abre/fecha (para abaixar a música de fundo). */
-  onOpenChange?: (open: boolean) => void
+  tracks: Track[]
+  /** Faixa atual */
+  index: number | null
+  playing: boolean
+  muted: boolean
+  onToggleMute: () => void
+  onSelect: (index: number) => void
+  onNext: () => void
 }
 
-export function MusicPlayer({ soundMuted, onToggleSound, onOpenChange }: Props) {
+export function MusicPlayer({
+  tracks,
+  index,
+  playing,
+  muted,
+  onToggleMute,
+  onSelect,
+  onNext,
+}: Props) {
   const [open, setOpen] = useState(false)
-
-  const toggle = () => {
-    const next = !open
-    setOpen(next)
-    onOpenChange?.(next)
-  }
 
   return (
     <div className={`music-player ${open ? 'is-open' : ''}`}>
-      {/* O iframe fica sempre montado: esconder com CSS em vez de desmontar
-          faz a música continuar tocando quando o painel fecha. */}
       <div className="music-player__panel" aria-hidden={!open}>
-        <iframe
-          title="Playlist no Apple Music"
-          src={PLAYLIST_EMBED_URL}
-          height={450}
-          allow="autoplay *; encrypted-media *; fullscreen *; clipboard-write"
-          sandbox="allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation allow-top-navigation-by-user-activation"
-          loading="lazy"
-        />
+        <ul className="music-player__list">
+          {tracks.map((track, i) => {
+            const current = i === index
+            return (
+              <li key={track.previewUrl}>
+                <button
+                  type="button"
+                  className={`music-player__track ${current ? 'is-current' : ''}`}
+                  onClick={() => onSelect(i)}
+                  aria-current={current}
+                >
+                  {track.artworkUrl100 ? (
+                    <img src={track.artworkUrl100} alt="" width={44} height={44} />
+                  ) : (
+                    <span className="music-player__art" aria-hidden>
+                      ♪
+                    </span>
+                  )}
+                  <span className="music-player__meta">
+                    <span className="music-player__name">{track.trackName}</span>
+                    <span className="music-player__artist">{track.artistName}</span>
+                  </span>
+                  {current && playing && !muted && (
+                    <span className="music-player__eq" aria-label="tocando">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                  )}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        <a
+          className="music-player__apple"
+          href={APPLE_MUSIC_PLAYLIST_URL}
+          target="_blank"
+          rel="noreferrer"
+        >
+          Ouvir a playlist completa no Apple Music ↗
+        </a>
       </div>
 
       <div className="music-player__buttons">
         <button
           type="button"
-          className="music-player__button music-player__button--small"
-          onClick={onToggleSound}
-          aria-pressed={soundMuted}
-          aria-label={soundMuted ? 'Ligar música de fundo' : 'Desligar música de fundo'}
+          className="music-player__button"
+          onClick={onNext}
+          aria-label="Próxima música"
+          title="Próxima"
         >
-          {soundMuted ? '🔇' : '🔊'}
+          <NextIcon />
         </button>
-
         <button
           type="button"
           className="music-player__button"
-          onClick={toggle}
-          aria-expanded={open}
-          aria-label={open ? 'Fechar playlist' : 'Abrir playlist'}
+          onClick={onToggleMute}
+          aria-pressed={muted}
+          aria-label={muted ? 'Ligar música' : 'Desligar música'}
+          title={muted ? 'Ligar som' : 'Desligar som'}
         >
-          {open ? '✕' : '🎧'}
+          {muted ? <MutedIcon /> : <VolumeIcon />}
+        </button>
+        <span className="music-player__divider" aria-hidden />
+        <button
+          type="button"
+          className={`music-player__button ${open ? 'is-active' : ''}`}
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          aria-label={open ? 'Fechar lista de músicas' : 'Abrir lista de músicas'}
+          title="Músicas"
+        >
+          {open ? <CloseIcon /> : <PlaylistIcon />}
         </button>
       </div>
     </div>
