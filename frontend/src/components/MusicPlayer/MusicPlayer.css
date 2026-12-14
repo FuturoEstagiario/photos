@@ -196,3 +196,15 @@
   margin: 0 3px;
   background: rgb(255 255 255 / 0.14);
 }
+
+/* Aparece com calma depois da abertura, junto com o resto do site. */
+.music-player {
+  animation: player-in 1.2s ease 2.2s both;
+}
+
+@keyframes player-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

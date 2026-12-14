@@ -27,6 +27,8 @@ type Props = {
   getMusicPulse: () => { energy: number; beat: number }
   /** Espectro da música, para a linha de som. */
   getSpectrum: (out: Float32Array) => boolean
+  /** A pessoa já passou pela tela de abertura? A entrada só começa depois disso. */
+  started: boolean
 }
 
 type Particle = { dx: number; dy: number; size: number; delay: number; duration: number }
@@ -185,6 +187,7 @@ export function PhotoHero({
   title,
   getMusicPulse,
   getSpectrum,
+  started,
 }: Props) {
   const total = photos.length
   const { id, caption, meta } = photos[index]
@@ -207,10 +210,10 @@ export function PhotoHero({
 
   // Depois da entrada, as animações saem e os efeitos (filme, luz) assumem.
   useEffect(() => {
-    if (!loaded) return
+    if (!loaded || !started) return
     const timer = window.setTimeout(() => setEntered(true), 4300)
     return () => window.clearTimeout(timer)
-  }, [loaded])
+  }, [loaded, started])
 
   const nextFilm = () => setFilm((f) => (f + 1) % FILMS.length)
 
@@ -389,7 +392,10 @@ export function PhotoHero({
   const [pageVisible, setPageVisible] = useState(() => !document.hidden)
   const restartAuto = () => setCycle((c) => c + 1)
   const autoOn =
-    pageVisible && total > 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    started &&
+    pageVisible &&
+    total > 1 &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
   useEffect(() => {
     const onVisibility = () => setPageVisible(!document.hidden)
     document.addEventListener('visibilitychange', onVisibility)
@@ -626,7 +632,7 @@ export function PhotoHero({
   return (
     <section
       ref={heroRef}
-      className={`hero ${loaded ? 'is-loaded' : ''} ${entered ? 'is-entered' : ''} ${''}`}
+      className={`hero ${loaded && started ? 'is-loaded' : ''} ${entered ? 'is-entered' : ''}`}
       style={{ '--film': FILMS[film].filter } as CSSProperties}
       onPointerDown={onHeroPointerDown}
     >

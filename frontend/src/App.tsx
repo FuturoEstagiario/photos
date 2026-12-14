@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { MusicPlayer } from './components/MusicPlayer/MusicPlayer'
 import { PhotoHero } from './components/PhotoHero/PhotoHero'
+import { Intro } from './components/Intro/Intro'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
 import { findTracks, type Track } from './services/itunes'
 import { APPLE_MUSIC_PLAYLIST_URL, PLAYLIST_SEARCH_TERMS } from './config/playlist'
@@ -30,6 +31,8 @@ function App() {
 
   // Galeria: foto atual, com volta ao início depois da última.
   const [photoIndex, setPhotoIndex] = useState(0)
+  // Tela de abertura: o site só faz a entrada depois do primeiro toque.
+  const [started, setStarted] = useState(false)
 
   // Pré-carrega as fotos para a troca ser imediata.
   useEffect(() => {
@@ -70,10 +73,13 @@ function App() {
           title="photos"
           getMusicPulse={music.getMusicPulse}
           getSpectrum={music.getSpectrum}
+          started={started}
         />
       </main>
 
-      {music.current && music.playing && !music.muted && (
+      <Intro onOpen={() => setStarted(true)} />
+
+      {started && music.current && music.playing && !music.muted && (
         <a
           className="now-playing"
           href={music.current.trackViewUrl}
@@ -87,7 +93,7 @@ function App() {
         </a>
       )}
 
-      {tracks && (
+      {started && tracks && (
         <MusicPlayer
           tracks={tracks}
           index={music.index}
