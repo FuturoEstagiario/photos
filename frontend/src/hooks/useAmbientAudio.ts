@@ -6,10 +6,19 @@ type Options = {
   fadeSeconds?: number
 }
 
-// Eventos que os navegadores aceitam como "interação do usuário" para liberar áudio.
-// Rolagem pura (roda do mouse / scroll) não libera som em nenhum navegador,
-// mas o toque que inicia a rolagem no celular normalmente libera.
-const UNLOCK_EVENTS = ['pointerdown', 'touchend', 'keydown', 'click'] as const
+// Eventos em que tentamos começar a música. Toque, clique e tecla liberam o som
+// em todos os navegadores. Rolagem (scroll/wheel/touchstart) só libera em alguns:
+// no iPhone o WebKit costuma recusar, e aí a tentativa falha em silêncio e a
+// música começa no próximo toque.
+const UNLOCK_EVENTS = [
+  'pointerdown',
+  'touchstart',
+  'touchend',
+  'click',
+  'keydown',
+  'wheel',
+  'scroll',
+] as const
 
 export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
   const audioRef = useRef<HTMLAudioElement | null>(null)

@@ -7,10 +7,26 @@ function App() {
 
   return (
     <>
-      <main className="page">
-        <h1>photos</h1>
-        <p>Curitiba por outros ângulos. Em breve.</p>
+      <main>
+        <section className="hero">
+          <img
+            className="hero__photo"
+            src="/photos/parque.webp"
+            alt="Árvores fazendo sombra sobre a grama de uma praça em Curitiba, com prédios ao fundo"
+            width={1179}
+            height={1562}
+          />
+          <div className="hero__text">
+            <h1>photos</h1>
+            <p>Curitiba por outros ângulos.</p>
+          </div>
+        </section>
+
+        <section className="intro">
+          <p>Mais fotos em breve.</p>
+        </section>
       </main>
+
       <MusicPlayer
         soundMuted={ambient.muted}
         onToggleSound={() => ambient.setMuted(!ambient.muted)}
