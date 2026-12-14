@@ -102,7 +102,10 @@ type Voice = {
  * - 'element' (reserva): dois <audio> que se alternam; volume via `audio.volume`
  *   (no iPhone o volume não muda, então a troca é seca).
  */
-export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4, volume = 0.3 }: Options = {}) {
+export function useBackgroundMusic(
+  tracks: Track[] | null,
+  { fadeSeconds = 4, volume = 0.3 }: Options = {},
+) {
   const [volumeControl] = useState(canControlVolume)
   const [index, setIndex] = useState<number | null>(null)
   const [muted, setMutedState] = useState(false)
@@ -565,5 +568,44 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4, vo
     return out
   }, [])
 
-  return { current, index, playing, muted, setMuted, select, next, debug, getMusicPulse }
+  /**
+   * Espectro da música em `out.length` faixas (0 a 1), espaçadas como o ouvido
+   * percebe (mais detalhe nos graves). Devolve false se não houver som.
+   */
+  const getSpectrum = useCallback((out: Float32Array) => {
+    const analyser = analyserRef.current
+    const data = freqData.current
+    const ctx = ctxRef.current
+    if (!analyser || !data || !ctx || ctx.state !== 'running') {
+      out.fill(0)
+      return false
+    }
+    analyser.getByteFrequencyData(data)
+    const binHz = ctx.sampleRate / analyser.fftSize
+    const minHz = 40
+    const maxHz = 12000
+    for (let k = 0; k < out.length; k++) {
+      const f0 = minHz * Math.pow(maxHz / minHz, k / out.length)
+      const f1 = minHz * Math.pow(maxHz / minHz, (k + 1) / out.length)
+      const b0 = Math.max(1, Math.floor(f0 / binHz))
+      const b1 = Math.max(b0, Math.min(data.length - 1, Math.ceil(f1 / binHz)))
+      let max = 0
+      for (let b = b0; b <= b1; b++) max = Math.max(max, data[b])
+      out[k] = max / 255
+    }
+    return true
+  }, [])
+
+  return {
+    current,
+    index,
+    playing,
+    muted,
+    setMuted,
+    select,
+    next,
+    debug,
+    getMusicPulse,
+    getSpectrum,
+  }
 }

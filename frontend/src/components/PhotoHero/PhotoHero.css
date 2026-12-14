@@ -19,7 +19,8 @@
   z-index: -1;
   background-position: center;
   background-size: cover;
-  filter: blur(48px) brightness(calc(0.22 + var(--glow) * 0.06)) saturate(1.15);
+  filter: blur(48px) brightness(calc(0.22 + var(--glow) * 0.06)) saturate(1.15) var(--film);
+  transition: filter 0.9s ease;
   /* Profundidade: o fundo desliza de leve no sentido oposto ao mouse/dedo. */
   transform: translate(calc(var(--px) * -14px), calc(var(--py) * -14px))
     scale(calc(1.12 + var(--glow) * 0.02));
@@ -76,12 +77,20 @@
   margin: 0;
 }
 
-/* Cartão com a largura exata da foto, para a legenda alinhar com ela. */
+/* Cartão com a largura exata da foto: legenda, ficha e ferramentas se ajustam
+   a ela (e quebram linha se precisar), nunca o contrário. */
 .hero__card {
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
+  width: fit-content;
   max-width: 100%;
+}
+
+/* Só a foto define a largura do cartão; o resto ocupa 100% dela. */
+.hero__card > :not(.hero__frame) {
+  width: 0;
+  min-width: 100%;
 }
 
 .hero__frame {
@@ -89,7 +98,6 @@
   position: relative;
   /* Inclinação 3D na direção do mouse/dedo (valores vêm do JavaScript). */
   transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transform-style: preserve-3d;
   display: flex;
   min-height: 0;
   max-height: 100%;
@@ -106,8 +114,13 @@
 .hero__photo {
   position: relative;
   display: block;
+  /* "Filme" escolhido (troca com transição suave). */
+  filter: var(--film);
+  transition: filter 0.9s ease;
   max-width: 100%;
-  max-height: calc(100svh - env(safe-area-inset-top) - 11rem);
+  /* Altura que sobra depois do topo, da linha de som, legenda, ficha técnica,
+     ferramentas e do espaço dos controles de música embaixo. */
+  max-height: calc(100svh - env(safe-area-inset-top) - 20rem);
   width: auto;
   height: auto;
   object-fit: contain;
@@ -126,7 +139,8 @@
   height: 100%;
   object-fit: cover;
   pointer-events: none;
-  filter: blur(42px) saturate(1.7) brightness(1.15);
+  filter: blur(42px) saturate(1.7) brightness(1.15) var(--film);
+  transition: filter 0.9s ease;
   opacity: calc(0.22 + var(--glow) * 0.35);
   transform: scale(calc(1.03 + var(--glow) * 0.05));
 }
@@ -184,6 +198,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.75rem;
   width: 100%;
   max-width: 100%;
   font-size: 0.8rem;
@@ -209,11 +224,12 @@
 .hero__heart {
   position: absolute;
   z-index: 2;
+  display: block;
+  /* mesmo desenho do botão de curtir, só o contorno, em branco */
   color: #fff;
-  font-size: 5rem;
-  line-height: 1;
+  line-height: 0;
   pointer-events: none;
-  text-shadow: 0 4px 24px rgb(0 0 0 / 0.35);
+  filter: drop-shadow(0 4px 18px rgb(0 0 0 / 0.35));
   transform: translate(-50%, -50%) scale(0);
   animation: heart-burst 0.9s ease forwards;
 }
@@ -239,5 +255,337 @@
 @keyframes like-pop {
   50% {
     transform: scale(1.3);
+  }
+}
+
+/* ---------- Entrada cinematográfica ----------
+   A foto surge do escuro, desfocada, e o foco vai se ajustando até ficar nítida.
+   Depois entram a luz em volta, o título e a legenda. Terminada a entrada
+   (.is-entered), as animações saem e cada parte volta ao seu estilo normal. */
+.hero:not(.is-entered) :is(
+    .hero__photo,
+    .hero__ambient,
+    .hero__glow,
+    .hero__edge,
+    .hero__header,
+    .hero__caption,
+    .hero__backdrop,
+    .hero__tools,
+    .sound-line
+  ) {
+  opacity: 0;
+}
+
+.hero.is-loaded:not(.is-entered) .hero__backdrop {
+  animation: fade-in 2.4s ease forwards;
+}
+
+.hero.is-loaded:not(.is-entered) .hero__photo {
+  animation: focus-in 3.6s cubic-bezier(0.22, 0.61, 0.2, 1) forwards;
+}
+
+.hero.is-loaded:not(.is-entered) :is(.hero__glow, .hero__edge) {
+  animation: fade-in 2s ease 1.6s forwards;
+}
+
+.hero.is-loaded:not(.is-entered) .hero__ambient {
+  animation: ambient-in 2s ease 1.6s forwards;
+}
+
+.hero.is-loaded:not(.is-entered) .hero__header {
+  animation: rise-in 1.4s ease 2s forwards;
+}
+
+.hero.is-loaded:not(.is-entered) :is(.hero__caption, .sound-line, .hero__tools) {
+  animation: rise-in 1.4s ease 2.4s forwards;
+}
+
+@keyframes ambient-in {
+  to {
+    opacity: calc(0.22 + var(--glow) * 0.35);
+  }
+}
+
+@keyframes focus-in {
+  0% {
+    opacity: 0;
+    filter: blur(22px) brightness(0.15);
+    transform: scale(1.05);
+  }
+  35% {
+    opacity: 1;
+    filter: blur(12px) brightness(0.5);
+  }
+  70% {
+    filter: blur(2.5px) brightness(0.9);
+  }
+  /* "procura" o foco: passa um pouquinho e volta, como uma lente */
+  85% {
+    filter: blur(0.6px) brightness(1.03);
+  }
+  100% {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Quem pediu menos movimento: só um fade simples. */
+@media (prefers-reduced-motion: reduce) {
+  .hero.is-loaded:not(.is-entered) .hero__photo {
+    animation: fade-in 1.2s ease forwards;
+  }
+  .hero.is-loaded:not(.is-entered) :is(.hero__header, .hero__caption) {
+    animation: fade-in 1s ease 0.4s forwards;
+  }
+}
+
+/* ---------- Partículas de luz da curtida ---------- */
+.burst {
+  position: absolute;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.burst i {
+  position: absolute;
+  left: calc(var(--size) / -2);
+  top: calc(var(--size) / -2);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  /* miolo claro com brilho na cor da foto */
+  background: radial-gradient(circle, #fff 0 35%, rgb(var(--glow-color)) 70%);
+  box-shadow:
+    0 0 8px 1px rgb(var(--glow-color) / 0.95),
+    0 0 18px 2px rgb(var(--glow-color) / 0.55);
+  opacity: 0;
+  animation-name: particle;
+  animation-timing-function: cubic-bezier(0.2, 0.65, 0.3, 1);
+  animation-fill-mode: forwards;
+}
+
+@keyframes particle {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.4);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * 0.25), calc(var(--dy) * 0.25)) scale(1.15);
+  }
+  65% {
+    opacity: 0.9;
+    transform: translate(calc(var(--dx) * 0.85), calc(var(--dy) * 0.85)) scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(0.3);
+  }
+}
+
+
+.hero__like {
+  position: relative;
+}
+
+/* ---------- Layout editorial (teste) ---------- */
+.hero__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.hero__place {
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero__dot {
+  margin: 0 0.35em;
+}
+
+.hero__side {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  font-size: 0.62rem;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  opacity: 0;
+  writing-mode: vertical-rl;
+  pointer-events: none;
+}
+
+.hero__side--left {
+  left: 1.1rem;
+  transform: translateY(-50%) rotate(180deg);
+}
+
+.hero__side--right {
+  right: 1.1rem;
+  transform: translateY(-50%);
+}
+
+.hero.is-loaded .hero__side {
+  animation: side-in 1.4s ease 2.6s forwards;
+}
+
+.hero.is-entered .hero__side {
+  animation: none;
+  opacity: 0.4;
+}
+
+@keyframes side-in {
+  to {
+    opacity: 0.4;
+  }
+}
+
+/* No celular as laterais ficam bem mais apagadas, para não competir com a foto. */
+@media (max-width: 640px) {
+  .hero.is-entered .hero__side {
+    opacity: 0.22;
+  }
+  .hero__side {
+    font-size: 0.5rem;
+    letter-spacing: 0.35em;
+  }
+  .hero__side--left {
+    left: 0.35rem;
+  }
+  .hero__side--right {
+    right: 0.35rem;
+  }
+  @keyframes side-in {
+    to {
+      opacity: 0.22;
+    }
+  }
+}
+
+.hero__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: -0.4rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  opacity: 0;
+}
+
+.hero.is-loaded .hero__meta {
+  animation: meta-in 1.4s ease 2.8s forwards;
+}
+
+.hero.is-entered .hero__meta {
+  animation: none;
+  opacity: 0.45;
+}
+
+@keyframes meta-in {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* ---------- Ferramentas: paleta e filmes ---------- */
+.hero__tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  margin-top: 0.1rem;
+}
+
+.hero__films {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.04);
+}
+
+.hero__film {
+  padding: 0.28rem 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(255 255 255 / 0.55);
+  font: inherit;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.hero__film:hover {
+  color: #fff;
+}
+
+.hero__film.is-active {
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+
+/* No celular as ferramentas quebram em duas linhas: um pouco menos de foto. */
+@media (max-width: 640px) {
+  .hero__photo {
+    max-height: calc(100svh - env(safe-area-inset-top) - 21rem);
+  }
+}
+
+.hero__meta > span {
+  white-space: nowrap;
+}
+
+.hero__meta > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Computador: os controles de música ficam nos cantos, longe da foto centralizada,
+   então dá para usar quase toda a altura da tela. */
+@media (min-width: 900px) {
+  .hero {
+    padding-bottom: 1.5rem;
+  }
+  .hero__card {
+    gap: 0.65rem;
+  }
+  .hero__photo {
+    max-height: calc(100svh - env(safe-area-inset-top) - 13.5rem);
+  }
+  .sound-line {
+    height: 16px;
   }
 }
