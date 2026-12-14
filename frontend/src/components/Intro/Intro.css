@@ -1,8 +1,9 @@
 .intro {
   --ivory: 236 228 212;
+  --amber: 196 160 108;
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 100;
   display: block;
   overflow: hidden;
   border: 0;
@@ -18,88 +19,109 @@
   outline: none;
 }
 
-/* ---------- Pálpebras ---------- */
-/* Duas metades negras com a borda levemente curva; fechadas, se sobrepõem no meio. */
-.intro__lid {
+/* ---------- O olho por dentro ---------- */
+.intro__eye {
   position: absolute;
-  left: -30%;
-  width: 160%;
-  height: 56%;
-  background: #09090b;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+}
+
+/* A íris: um disco com fibras finas e um anel escuro na borda. O centro é
+   transparente (a pupila), e a sombra larga em volta faz o "branco" do olho,
+   aqui quase preto. Dilatar = escalar o disco inteiro. */
+.intro__iris {
+  position: relative;
+  width: 21vmin;
+  height: 21vmin;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    transparent 0 30%,
+    rgb(8 7 6) 31.5%,
+    rgb(var(--amber) / 0.55) 34%,
+    rgb(var(--amber) / 0.28) 52%,
+    rgb(90 70 48 / 0.9) 68%,
+    rgb(12 11 10) 72%
+  );
+  box-shadow:
+    0 0 0 45vmax rgb(17 16 15),
+    0 0 24px 4px rgb(var(--amber) / 0.25) inset;
   will-change: transform;
 }
 
-.intro__lid--top {
-  top: 0;
-  border-radius: 0 0 50% 50% / 0 0 18% 18%;
-  background: radial-gradient(ellipse 60% 90% at 50% 100%, #141417, #09090b 70%);
-  /* um fio de luz na borda, como reflexo em cílios */
-  box-shadow:
-    0 1px 0 rgb(var(--ivory) / 0.18),
-    0 12px 50px rgb(var(--ivory) / 0.05);
+/* Fibras da íris, girando de leve. */
+.intro__iris::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    rgb(var(--ivory) / 0.18) 0 1.2deg,
+    transparent 1.2deg 4.5deg
+  );
+  -webkit-mask: radial-gradient(circle, transparent 0 33%, #000 38% 62%, transparent 70%);
+  mask: radial-gradient(circle, transparent 0 33%, #000 38% 62%, transparent 70%);
 }
 
-.intro__lid--bottom {
-  bottom: 0;
-  border-radius: 50% 50% 0 0 / 18% 18% 0 0;
-  background: radial-gradient(ellipse 60% 90% at 50% 0%, #131316, #09090b 70%);
-  box-shadow:
-    0 -1px 0 rgb(var(--ivory) / 0.14),
-    0 -12px 50px rgb(var(--ivory) / 0.04);
+/* Brilho (reflexo de luz no olho). */
+.intro__iris::after {
+  content: '';
+  position: absolute;
+  left: 58%;
+  top: 22%;
+  width: 11%;
+  height: 11%;
+  border-radius: 50%;
+  background: rgb(var(--ivory) / 0.85);
+  filter: blur(1px);
 }
 
-/* Linha de luz entre as pálpebras: respira, como alguém dormindo. */
+/* ---------- Pálpebras ---------- */
+.intro__lids {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 70% 45% at 50% 50%, #131315, #08080a 75%);
+}
+
+.intro__lids.is-fallback {
+  animation: fade-out 1.2s ease 0.8s forwards;
+}
+
+/* Linha de luz do olho fechado: respira, como alguém dormindo. */
 .intro__horizon {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(68vw, 420px);
+  width: min(84vw, 520px);
   height: 1px;
-  margin-left: calc(min(68vw, 420px) / -2);
+  margin-left: calc(min(84vw, 520px) / -2);
   background: linear-gradient(
     90deg,
     transparent,
-    rgb(var(--ivory) / 0.85) 35%,
+    rgb(var(--ivory) / 0.7) 30%,
     rgb(var(--ivory)) 50%,
-    rgb(var(--ivory) / 0.85) 65%,
+    rgb(var(--ivory) / 0.7) 70%,
     transparent
   );
   box-shadow: 0 0 18px rgb(var(--ivory) / 0.35);
   animation: horizon-breathe 4.2s ease-in-out infinite;
 }
 
-/* ---------- Palavras ---------- */
-.intro__words {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-rows: 1fr auto auto 1fr;
-  justify-items: center;
-  pointer-events: none;
-}
-
-.intro__phrase {
-  grid-row: 2;
-  margin-bottom: 2.2rem;
-  font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
-  font-size: clamp(1.05rem, 4.4vw, 1.45rem);
-  font-style: italic;
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  opacity: 0.9;
-  animation: phrase-in 2.8s ease 0.5s both;
-}
-
 .intro__hint {
-  grid-row: 3;
-  margin-top: 2.2rem;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% + 3.2rem);
   font-size: 0.6rem;
   letter-spacing: 0.5em;
+  text-align: center;
   text-transform: uppercase;
-  opacity: 0.45;
+  opacity: 0.4;
   animation:
-    hint-in 2s ease 1.8s both,
-    hint-pulse 3.2s ease-in-out 3.8s infinite;
+    hint-in 2s ease 1.2s both,
+    hint-pulse 3.2s ease-in-out 3.2s infinite;
 }
 
 /* ---------- Grão de filme ---------- */
@@ -117,30 +139,31 @@
   pointer-events: none;
 }
 
-.intro.is-opening .intro__lid--top {
-  animation: lid-top 3s cubic-bezier(0.6, 0, 0.2, 1) forwards;
+.intro.is-opening .intro__eye {
+  opacity: 1;
 }
 
-.intro.is-opening .intro__lid--bottom {
-  animation: lid-bottom 3s cubic-bezier(0.6, 0, 0.2, 1) forwards;
+/* Olha em volta (gira de leve, encolhe a pupila com a luz)... e dilata. */
+.intro.is-opening .intro__iris {
+  animation: iris-look 3.3s cubic-bezier(0.65, 0, 0.25, 1) forwards;
+}
+
+.intro.is-opening .intro__iris::before {
+  animation: fibers 3.3s ease-in-out forwards;
 }
 
 .intro.is-opening .intro__horizon {
-  animation: horizon-out 1.2s ease forwards;
-}
-
-.intro.is-opening .intro__phrase {
-  animation: words-out 1.4s ease forwards;
+  animation: horizon-out 0.6s ease forwards;
 }
 
 .intro.is-opening .intro__hint {
-  animation: words-out 0.8s ease forwards;
+  animation: hint-out 0.6s ease forwards;
 }
 
 .intro.is-opening .intro__grain {
   animation:
     grain 0.9s steps(6) infinite,
-    fade-out 1.2s ease 1.9s forwards;
+    fade-out 1s ease 2.4s forwards;
 }
 
 /* ---------- Animações ---------- */
@@ -152,16 +175,8 @@
 
 @keyframes horizon-breathe {
   50% {
-    transform: scaleX(0.72);
-    opacity: 0.6;
-  }
-}
-
-@keyframes phrase-in {
-  from {
-    opacity: 0;
-    filter: blur(8px);
-    letter-spacing: 0.2em;
+    transform: scaleX(0.7);
+    opacity: 0.55;
   }
 }
 
@@ -173,7 +188,7 @@
 
 @keyframes hint-pulse {
   50% {
-    opacity: 0.2;
+    opacity: 0.18;
   }
 }
 
@@ -198,56 +213,44 @@
   }
 }
 
-/* Entreabre devagar... pisca (fecha de novo)... e abre de vez. */
-@keyframes lid-top {
+@keyframes iris-look {
   0% {
-    transform: translateY(0);
+    transform: translateX(-8%) scale(1.04);
   }
-  16% {
-    transform: translateY(-9vh);
+  24% {
+    transform: translateX(-8%) scale(1.04);
   }
-  30% {
-    transform: translateY(-1vh);
-  }
+  /* acorda: olha para o centro e a pupila fecha com a luz */
   38% {
-    transform: translateY(-1vh);
+    transform: translateX(0) scale(0.92);
   }
+  50% {
+    transform: translateX(0) scale(0.95);
+  }
+  /* e então se abre por inteiro: a pupila vira a tela */
   100% {
-    transform: translateY(-75vh);
+    transform: scale(26);
   }
 }
 
-@keyframes lid-bottom {
-  0% {
-    transform: translateY(0);
-  }
-  16% {
-    transform: translateY(9vh);
-  }
-  30% {
-    transform: translateY(1vh);
-  }
-  38% {
-    transform: translateY(1vh);
-  }
-  100% {
-    transform: translateY(75vh);
+@keyframes fibers {
+  to {
+    transform: rotate(40deg);
   }
 }
 
 @keyframes horizon-out {
   to {
-    transform: scaleX(2.4);
+    transform: scaleX(0.2);
     opacity: 0;
   }
 }
 
-/* As palavras se desfazem como fumaça: desfocam e se espalham. */
-@keyframes words-out {
+@keyframes hint-out {
   to {
     opacity: 0;
-    filter: blur(10px);
-    letter-spacing: 0.6em;
+    letter-spacing: 0.9em;
+    filter: blur(6px);
   }
 }
 
@@ -259,7 +262,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .intro__horizon,
-  .intro__phrase,
   .intro__hint,
   .intro__grain {
     animation: none;
@@ -267,7 +269,7 @@
   .intro.is-opening {
     animation: fade-out 0.8s ease forwards;
   }
-  .intro.is-opening :is(.intro__lid--top, .intro__lid--bottom) {
+  .intro.is-opening .intro__iris {
     animation: none;
   }
 }
