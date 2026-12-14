@@ -208,11 +208,12 @@
 .hero__heart {
   position: absolute;
   z-index: 2;
-  color: #fff;
-  font-size: 5rem;
-  line-height: 1;
+  display: block;
+  /* mesmo coração (e mesmo vermelho) do botão de curtir no rodapé */
+  color: #ff3b5c;
+  line-height: 0;
   pointer-events: none;
-  text-shadow: 0 4px 24px rgb(0 0 0 / 0.35);
+  filter: drop-shadow(0 4px 18px rgb(0 0 0 / 0.35));
   transform: translate(-50%, -50%) scale(0);
   animation: heart-burst 0.9s ease forwards;
 }

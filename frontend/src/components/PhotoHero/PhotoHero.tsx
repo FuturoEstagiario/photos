@@ -323,7 +323,7 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
                 style={{ left: heart.x, top: heart.y }}
                 aria-hidden
               >
-                ♥
+                <HeartIcon size={84} filled />
               </span>
             ))}
             {bursts.map((burst) => (
