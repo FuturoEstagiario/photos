@@ -9,7 +9,7 @@
   gap: 0.15rem;
   max-width: calc(100vw - 13rem);
   color: #fff;
-  font-size: 0.8rem;
+  font-size: 0.88rem;
   text-decoration: none;
   animation: now-playing-in 0.6s ease;
 }
@@ -22,7 +22,7 @@
 }
 
 .now-playing__hint {
-  font-size: 0.7rem;
+  font-size: 0.76rem;
   opacity: 0.55;
 }
 
