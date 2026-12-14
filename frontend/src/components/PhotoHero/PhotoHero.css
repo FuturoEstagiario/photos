@@ -4,6 +4,7 @@
   grid-template-rows: auto 1fr;
   height: 100svh;
   overflow: hidden;
+  touch-action: manipulation;
   padding: calc(env(safe-area-inset-top) + 1.25rem) 1.25rem 5.5rem;
 }
 
@@ -53,6 +54,8 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  cursor: pointer;
 }
 
 /* A foto aparece inteira, sem cortes, do maior tamanho que couber na tela. */

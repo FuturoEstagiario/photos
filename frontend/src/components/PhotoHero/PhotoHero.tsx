@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent } from 'react'
+import { useRef, useState, type MouseEvent } from 'react'
 import { useLike } from '../../hooks/useLike'
 import './PhotoHero.css'
 
@@ -14,7 +14,7 @@ type Props = {
 
 type Heart = { id: number; x: number; y: number }
 
-const DOUBLE_TAP_MS = 300
+const DOUBLE_TAP_MS = 400
 const DOUBLE_TAP_DISTANCE = 40
 
 export function PhotoHero({ id, src, alt, width, height, title, caption }: Props) {
@@ -22,26 +22,29 @@ export function PhotoHero({ id, src, alt, width, height, title, caption }: Props
   const [hearts, setHearts] = useState<Heart[]>([])
   const { liked, like, toggle } = useLike(id)
 
-  const onPointerUp = (event: PointerEvent<HTMLElement>) => {
+  // Usa o evento de clique (cada toque no celular gera um): é o mais confiável
+  // no iPhone. Dois cliques próximos, em menos de 400 ms, contam como toque duplo.
+  const onTap = (event: MouseEvent<HTMLElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
     const x = event.clientX - rect.left
     const y = event.clientY - rect.top
+    const now = performance.now()
 
     const previous = lastTap.current
     const isDoubleTap =
       previous &&
-      event.timeStamp - previous.time < DOUBLE_TAP_MS &&
+      now - previous.time < DOUBLE_TAP_MS &&
       Math.hypot(x - previous.x, y - previous.y) < DOUBLE_TAP_DISTANCE
 
     if (isDoubleTap) {
       // Igual ao Instagram: dois toques só curtem, nunca descurtem.
       like()
-      const heart = { id: event.timeStamp, x, y }
+      const heart = { id: now, x, y }
       setHearts((list) => [...list, heart])
       window.setTimeout(() => setHearts((list) => list.filter((h) => h.id !== heart.id)), 900)
       lastTap.current = null
     } else {
-      lastTap.current = { time: event.timeStamp, x, y }
+      lastTap.current = { time: now, x, y }
     }
   }
 
@@ -56,7 +59,7 @@ export function PhotoHero({ id, src, alt, width, height, title, caption }: Props
 
       <figure className="hero__figure">
         <div className="hero__card">
-          <div className="hero__frame" onPointerUp={onPointerUp}>
+          <div className="hero__frame" onClick={onTap}>
             <img
               className="hero__photo"
               src={src}
