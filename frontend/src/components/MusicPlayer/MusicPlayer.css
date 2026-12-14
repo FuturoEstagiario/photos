@@ -28,7 +28,10 @@
   transform: translateY(12px);
   pointer-events: none;
   visibility: hidden;
-  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    visibility 0.2s;
 }
 
 .music-player.is-open .music-player__panel {
@@ -207,4 +210,107 @@
     opacity: 0;
     transform: translateY(8px);
   }
+}
+
+/* ---------- Volume ---------- */
+.music-player__volume {
+  display: flex;
+  align-items: center;
+}
+
+/* Controle deslizante escondido (largura zero) até abrir. */
+.music-player__slider {
+  display: flex;
+  align-items: center;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.25s ease;
+}
+
+.music-player__volume.is-open .music-player__slider {
+  width: 92px;
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .music-player__volume:hover .music-player__slider,
+  .music-player__volume:focus-within .music-player__slider {
+    width: 92px;
+    opacity: 1;
+  }
+}
+
+.music-player__slider input {
+  --v: 50%;
+  width: 80px;
+  height: 24px;
+  margin: 0 8px 0 4px;
+  background: transparent;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  touch-action: none;
+}
+
+/* Trilho fino: parte cheia em branco, o resto translúcido. */
+.music-player__slider input::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0.85) var(--v),
+    rgb(255 255 255 / 0.18) var(--v)
+  );
+}
+
+.music-player__slider input::-moz-range-track {
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    rgb(255 255 255 / 0.85) var(--v),
+    rgb(255 255 255 / 0.18) var(--v)
+  );
+}
+
+.music-player__slider input::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgb(255 255 255 / 0.08);
+  -webkit-appearance: none;
+  appearance: none;
+  transition: transform 0.15s ease;
+}
+
+.music-player__slider input::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.music-player__slider input:active::-webkit-slider-thumb {
+  transform: scale(1.25);
+}
+
+.music-player__slider input:focus-visible {
+  outline: none;
+}
+
+/* No celular, com o volume aberto, o "tocando agora" sai para dar espaço. */
+:root[data-volume-open] .now-playing {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.now-playing {
+  transition: opacity 0.25s ease;
 }

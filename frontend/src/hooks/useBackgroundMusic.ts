@@ -478,6 +478,17 @@ export function useBackgroundMusic(
     [playTrack, stop],
   )
 
+  // Volume mudou (controle deslizante): aplica na hora, com uma rampa curta.
+  useEffect(() => {
+    if (!started.current || mutedRef.current) return
+    if (engine.current === 'webaudio' && masterRef.current) {
+      ramp(masterRef.current.gain, volume, 0.12)
+    } else if (engine.current === 'element' && volumeControl && currentEl.current) {
+      currentEl.current.volume = Math.min(1, Math.max(0, volume))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [volume])
+
   // Começa a tocar na primeira interação com a página. Cada interação tenta de
   // novo até o navegador liberar o som; a faixa só é criada uma vez.
   useEffect(() => {
