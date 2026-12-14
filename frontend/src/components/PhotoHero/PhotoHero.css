@@ -89,7 +89,6 @@
   position: relative;
   /* Inclinação 3D na direção do mouse/dedo (valores vêm do JavaScript). */
   transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transform-style: preserve-3d;
   display: flex;
   min-height: 0;
   max-height: 100%;
@@ -240,4 +239,142 @@
   50% {
     transform: scale(1.3);
   }
+}
+
+/* ---------- Entrada cinematográfica ----------
+   A foto surge do escuro, desfocada, e o foco vai se ajustando até ficar nítida.
+   Depois entram a luz em volta, o título e a legenda. */
+.hero__photo,
+.hero__ambient,
+.hero__glow,
+.hero__edge,
+.hero__header,
+.hero__caption,
+.hero__backdrop {
+  opacity: 0;
+}
+
+.hero.is-loaded .hero__backdrop {
+  animation: fade-in 2.4s ease forwards;
+}
+
+.hero.is-loaded .hero__photo {
+  animation: focus-in 3.6s cubic-bezier(0.22, 0.61, 0.2, 1) forwards;
+}
+
+.hero.is-loaded .hero__ambient,
+.hero.is-loaded .hero__glow,
+.hero.is-loaded .hero__edge {
+  animation: fade-in 2s ease 1.6s forwards;
+}
+
+.hero.is-loaded .hero__header {
+  animation: rise-in 1.4s ease 2s forwards;
+}
+
+.hero.is-loaded .hero__caption {
+  animation: rise-in 1.4s ease 2.4s forwards;
+}
+
+@keyframes focus-in {
+  0% {
+    opacity: 0;
+    filter: blur(22px) brightness(0.15);
+    transform: scale(1.05);
+  }
+  35% {
+    opacity: 1;
+    filter: blur(12px) brightness(0.5);
+  }
+  70% {
+    filter: blur(2.5px) brightness(0.9);
+  }
+  /* "procura" o foco: passa um pouquinho e volta, como uma lente */
+  85% {
+    filter: blur(0.6px) brightness(1.03);
+  }
+  100% {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Quem pediu menos movimento: só um fade simples. */
+@media (prefers-reduced-motion: reduce) {
+  .hero.is-loaded .hero__photo {
+    animation: fade-in 1.2s ease forwards;
+  }
+  .hero.is-loaded .hero__header,
+  .hero.is-loaded .hero__caption {
+    animation: fade-in 1s ease 0.4s forwards;
+  }
+}
+
+/* ---------- Partículas de luz da curtida ---------- */
+.burst {
+  position: absolute;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.burst i {
+  position: absolute;
+  left: calc(var(--size) / -2);
+  top: calc(var(--size) / -2);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  /* miolo claro com brilho na cor da foto */
+  background: radial-gradient(circle, #fff 0 35%, rgb(var(--glow-color)) 70%);
+  box-shadow:
+    0 0 8px 1px rgb(var(--glow-color) / 0.95),
+    0 0 18px 2px rgb(var(--glow-color) / 0.55);
+  opacity: 0;
+  animation-name: particle;
+  animation-timing-function: cubic-bezier(0.2, 0.65, 0.3, 1);
+  animation-fill-mode: forwards;
+}
+
+@keyframes particle {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.4);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(calc(var(--dx) * 0.25), calc(var(--dy) * 0.25)) scale(1.15);
+  }
+  65% {
+    opacity: 0.9;
+    transform: translate(calc(var(--dx) * 0.85), calc(var(--dy) * 0.85)) scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(0.3);
+  }
+}
+
+
+.hero__like {
+  position: relative;
 }

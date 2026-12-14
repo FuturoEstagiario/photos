@@ -2,6 +2,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type MouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
@@ -19,6 +20,45 @@ type Props = {
   caption: string
   /** Leitura dos graves da música agora (energia e batida, 0 a 1). */
   getMusicPulse: () => { energy: number; beat: number }
+}
+
+type Particle = { dx: number; dy: number; size: number; delay: number; duration: number }
+type Burst = { id: number; x: number | string; y: number | string; particles: Particle[] }
+
+/** Partículas de luz que se espalham em todas as direções a partir de um ponto. */
+function makeParticles(count: number, distance: number): Particle[] {
+  return Array.from({ length: count }, (_, i) => {
+    const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.6
+    const d = distance * (0.55 + Math.random() * 0.6)
+    return {
+      dx: Math.cos(angle) * d,
+      dy: Math.sin(angle) * d - distance * 0.15, // leve tendência para cima
+      size: 4 + Math.random() * 5,
+      delay: Math.random() * 0.08,
+      duration: 0.8 + Math.random() * 0.5,
+    }
+  })
+}
+
+function BurstView({ burst }: { burst: Burst }) {
+  return (
+    <span className="burst" style={{ left: burst.x, top: burst.y }} aria-hidden>
+      {burst.particles.map((p, i) => (
+        <i
+          key={i}
+          style={
+            {
+              '--dx': `${p.dx}px`,
+              '--dy': `${p.dy}px`,
+              '--size': `${p.size}px`,
+              animationDelay: `${p.delay}s`,
+              animationDuration: `${p.duration}s`,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </span>
+  )
 }
 
 type Heart = { id: number; x: number; y: number }
@@ -60,7 +100,46 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
   const boost = useRef(0) // brilho extra quando a pessoa toca na tela
   const [hearts, setHearts] = useState<Heart[]>([])
   const [ripples, setRipples] = useState<Ripple[]>([])
+  const [bursts, setBursts] = useState<Burst[]>([])
+  const [buttonBursts, setButtonBursts] = useState<Burst[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const photoRef = useRef<HTMLImageElement>(null)
   const { liked, like, toggle } = useLike(id)
+
+  // Entrada cinematográfica: só começa quando a foto terminou de carregar.
+  const onPhotoLoad = () => {
+    const img = photoRef.current
+    if (!img) return
+    heroRef.current?.style.setProperty('--glow-color', averageColor(img))
+    setLoaded(true)
+  }
+  useEffect(() => {
+    // Foto já em cache: o evento de carregamento pode ter passado antes do React.
+    if (photoRef.current?.complete && photoRef.current.naturalWidth) onPhotoLoad()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const addBurst = (
+    setter: typeof setBursts,
+    x: number | string,
+    y: number | string,
+    count: number,
+    distance: number,
+  ) => {
+    const burst = {
+      id: performance.now() + Math.random(),
+      x,
+      y,
+      particles: makeParticles(count, distance),
+    }
+    setter((list) => [...list, burst])
+    window.setTimeout(() => setter((list) => list.filter((b) => b.id !== burst.id)), 1500)
+  }
+
+  const onLikeButton = () => {
+    if (!liked) addBurst(setButtonBursts, '50%', '50%', 10, 34)
+    toggle()
+  }
 
   // Tudo que se mexe na tela, num só laço por quadro (fluido e leve):
   // - Luz: respira com o grave da música e ganha um reforço nas batidas e nos toques.
@@ -190,6 +269,7 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
       const heart = { id: now, x, y }
       setHearts((list) => [...list, heart])
       window.setTimeout(() => setHearts((list) => list.filter((h) => h.id !== heart.id)), 900)
+      addBurst(setBursts, x, y, 22, 110)
       lastTap.current = null
     } else {
       lastTap.current = { time: now, x, y }
@@ -197,7 +277,11 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
   }
 
   return (
-    <section ref={heroRef} className="hero" onPointerDown={onHeroPointerDown}>
+    <section
+      ref={heroRef}
+      className={`hero ${loaded ? 'is-loaded' : ''}`}
+      onPointerDown={onHeroPointerDown}
+    >
       {/* Fundo: a própria foto, desfocada e escurecida, para a moldura combinar com ela. */}
       <div className="hero__backdrop" style={{ backgroundImage: `url(${src})` }} aria-hidden />
       {ripples.map((ripple) => (
@@ -220,12 +304,8 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
                 que uma tela joga na parede. Cresce e clareia com a música. */}
             <img className="hero__ambient" src={src} alt="" aria-hidden draggable={false} />
             <img
-              onLoad={(event) =>
-                heroRef.current?.style.setProperty(
-                  '--glow-color',
-                  averageColor(event.currentTarget),
-                )
-              }
+              ref={photoRef}
+              onLoad={onPhotoLoad}
               className="hero__photo"
               src={src}
               alt={alt}
@@ -246,6 +326,9 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
                 ♥
               </span>
             ))}
+            {bursts.map((burst) => (
+              <BurstView key={burst.id} burst={burst} />
+            ))}
           </div>
 
           <figcaption className="hero__caption">
@@ -253,11 +336,14 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
             <button
               type="button"
               className={`hero__like ${liked ? 'is-liked' : ''}`}
-              onClick={toggle}
+              onClick={onLikeButton}
               aria-pressed={liked}
               aria-label={liked ? 'Descurtir foto' : 'Curtir foto'}
             >
               <HeartIcon filled={liked} />
+              {buttonBursts.map((burst) => (
+                <BurstView key={burst.id} burst={burst} />
+              ))}
             </button>
           </figcaption>
         </div>
