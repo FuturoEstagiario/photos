@@ -857,9 +857,3 @@
   }
 }
 
-/* Telas largas: a lateral direita é do player de música. */
-@media (min-width: 1200px) and (hover: hover) {
-  .hero__side--right {
-    display: none;
-  }
-}

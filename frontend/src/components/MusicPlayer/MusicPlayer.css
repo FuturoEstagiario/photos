@@ -340,11 +340,10 @@
 @media (min-width: 1200px) and (hover: hover) {
   .music-dock {
     position: fixed;
-    right: 2rem;
-    top: 50%;
+    right: 1.5rem;
+    bottom: 1.25rem;
     z-index: 90;
     display: block;
-    transform: translateY(-50%);
     animation: music-dock-in 1.2s ease 2.2s both;
   }
   /* com o player na lateral, a pílula de baixo e o "tocando agora" saem */
@@ -357,6 +356,6 @@
 @keyframes music-dock-in {
   from {
     opacity: 0;
-    transform: translate(12px, -50%);
+    transform: translateY(10px);
   }
 }

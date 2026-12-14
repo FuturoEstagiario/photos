@@ -8,6 +8,7 @@ import {
   PauseIcon,
   PlayIcon,
   PlaylistIcon,
+  ExternalIcon,
   PrevIcon,
   VolumeIcon,
   VolumeLowIcon,
@@ -89,119 +90,7 @@ export function MusicCard({
 
   return (
     <div className={`music-card ${listOpen ? 'is-list-open' : ''} ${className}`}>
-      <div className="music-card__top">
-        {track?.artworkUrl100 ? (
-          <img className="music-card__art" src={artwork(track.artworkUrl100)} alt="" />
-        ) : (
-          <span className="music-card__art music-card__art--empty" aria-hidden>
-            ♪
-          </span>
-        )}
-        <div className="music-card__meta">
-          <strong>{track?.trackName ?? 'Carregando…'}</strong>
-          <span>{track?.artistName ?? ''}</span>
-        </div>
-        <div className="music-card__transport">
-          <button
-            type="button"
-            className="music-card__icon"
-            onClick={onPrevious}
-            aria-label="Música anterior"
-          >
-            <PrevIcon size={18} />
-          </button>
-          <button
-            type="button"
-            className="music-card__icon music-card__icon--raised"
-            onClick={onPlayPause}
-            aria-label={isPlaying ? 'Pausar' : 'Tocar'}
-          >
-            {isPlaying ? <PauseIcon size={18} /> : <PlayIcon size={18} />}
-          </button>
-          <button
-            type="button"
-            className="music-card__icon"
-            onClick={onNext}
-            aria-label="Próxima música"
-          >
-            <NextIcon size={18} />
-          </button>
-        </div>
-      </div>
-
-      <div className="music-card__seek">
-        <span className="music-card__time">{clock(position)}</span>
-        <ElasticSlider
-          value={position}
-          startingValue={0}
-          maxValue={duration}
-          onChange={(v) => {
-            seeking.current = true
-            setSeekValue(v)
-          }}
-          onChangeEnd={(v) => {
-            onSeek(v)
-            seeking.current = false
-            setSeekValue(null)
-            setProgress((p) => ({ ...p, position: v }))
-          }}
-          valuePosition="none"
-          leftIcon={null}
-          rightIcon={null}
-          thickness={5}
-          activeThickness={9}
-          maxStretch={30}
-          trackColor="rgb(255 255 255 / 0.16)"
-          rangeColor="rgb(255 255 255 / 0.9)"
-          style={{ width: '100%' }}
-          ariaLabel="Posição da música"
-        />
-        <span className="music-card__time">−{clock(duration - position)}</span>
-      </div>
-
-      <div className="music-card__foot">
-        <div className="music-card__volume">
-          <ElasticSlider
-            value={muted ? 0 : Math.round(volume * 100)}
-            startingValue={0}
-            maxValue={100}
-            onChange={(v) => onVolume(v / 100)}
-            valuePosition="none"
-            leftIcon={muted || volume === 0 ? <MutedIcon size={16} /> : <VolumeLowIcon size={16} />}
-            rightIcon={<VolumeIcon size={16} />}
-            thickness={5}
-            activeThickness={9}
-            maxStretch={30}
-            wheel
-            trackColor="rgb(255 255 255 / 0.16)"
-            rangeColor="rgb(255 255 255 / 0.9)"
-            iconColor="rgb(255 255 255 / 0.58)"
-            style={{ width: '100%' }}
-            ariaLabel="Volume"
-          />
-        </div>
-        <button
-          type="button"
-          className={`music-card__list-toggle ${listOpen ? 'is-active' : ''}`}
-          onClick={() => setListOpen((v) => !v)}
-          aria-expanded={listOpen}
-          aria-label={listOpen ? 'Fechar lista de músicas' : 'Abrir lista de músicas'}
-          title="Playlist"
-        >
-          <PlaylistIcon size={16} />
-          <span>{tracks.length}</span>
-        </button>
-        <a
-          href={APPLE_MUSIC_PLAYLIST_URL}
-          target="_blank"
-          rel="noreferrer"
-          aria-label="Ouvir a playlist no Apple Music"
-          title="Ouvir no Apple Music"
-        >
-          ↗
-        </a>
-      </div>
-
+      {/* Lista de músicas: abre para cima, por cima do player. */}
       <div className="music-card__list-wrap" aria-hidden={!listOpen}>
         <ul className="music-card__list" ref={listRef}>
           {tracks.map((t, i) => (
@@ -232,6 +121,124 @@ export function MusicCard({
             </li>
           ))}
         </ul>
+      </div>
+
+      {/* Linha 1: capa, nome e artista; à direita, lista e Apple Music. */}
+      <div className="music-card__top">
+        {track?.artworkUrl100 ? (
+          <img className="music-card__art" src={artwork(track.artworkUrl100)} alt="" />
+        ) : (
+          <span className="music-card__art music-card__art--empty" aria-hidden>
+            ♪
+          </span>
+        )}
+        <div className="music-card__meta">
+          <strong>{track?.trackName ?? 'Carregando…'}</strong>
+          <span>{track?.artistName ?? ''}</span>
+        </div>
+        <button
+          type="button"
+          className={`music-card__icon music-card__icon--small ${listOpen ? 'is-active' : ''}`}
+          onClick={() => setListOpen((v) => !v)}
+          aria-expanded={listOpen}
+          aria-label={listOpen ? 'Fechar lista de músicas' : 'Abrir lista de músicas'}
+          title="Playlist"
+        >
+          <PlaylistIcon size={17} />
+        </button>
+        <a
+          className="music-card__icon music-card__icon--small"
+          href={APPLE_MUSIC_PLAYLIST_URL}
+          target="_blank"
+          rel="noreferrer"
+          aria-label="Ouvir a playlist no Apple Music"
+          title="Ouvir no Apple Music"
+        >
+          <ExternalIcon size={16} />
+        </a>
+      </div>
+
+      {/* Linhas 2 e 3: progresso, com os tempos embaixo. */}
+      <div className="music-card__seek">
+        <ElasticSlider
+          value={position}
+          startingValue={0}
+          maxValue={duration}
+          onChange={(v) => {
+            seeking.current = true
+            setSeekValue(v)
+          }}
+          onChangeEnd={(v) => {
+            onSeek(v)
+            seeking.current = false
+            setSeekValue(null)
+            setProgress((p) => ({ ...p, position: v }))
+          }}
+          valuePosition="none"
+          leftIcon={null}
+          rightIcon={null}
+          thickness={5}
+          activeThickness={9}
+          maxStretch={30}
+          trackColor="rgb(255 255 255 / 0.16)"
+          rangeColor="rgb(255 255 255 / 0.9)"
+          style={{ width: '100%' }}
+          ariaLabel="Posição da música"
+        />
+        <div className="music-card__times">
+          <span>{clock(position)}</span>
+          <span>−{clock(duration - position)}</span>
+        </div>
+      </div>
+
+      {/* Linha 4: volume à esquerda, controles à direita. */}
+      <div className="music-card__bottom">
+        <div className="music-card__volume">
+          <ElasticSlider
+            value={muted ? 0 : Math.round(volume * 100)}
+            startingValue={0}
+            maxValue={100}
+            onChange={(v) => onVolume(v / 100)}
+            valuePosition="none"
+            leftIcon={muted || volume === 0 ? <MutedIcon size={16} /> : <VolumeLowIcon size={16} />}
+            rightIcon={<VolumeIcon size={16} />}
+            thickness={5}
+            activeThickness={9}
+            maxStretch={24}
+            wheel
+            trackColor="rgb(255 255 255 / 0.16)"
+            rangeColor="rgb(255 255 255 / 0.9)"
+            iconColor="rgb(255 255 255 / 0.58)"
+            style={{ width: '100%' }}
+            ariaLabel="Volume"
+          />
+        </div>
+        <div className="music-card__transport">
+          <button
+            type="button"
+            className="music-card__icon"
+            onClick={onPrevious}
+            aria-label="Música anterior"
+          >
+            <PrevIcon size={19} />
+          </button>
+          <button
+            type="button"
+            className="music-card__icon music-card__icon--raised"
+            onClick={onPlayPause}
+            aria-label={isPlaying ? 'Pausar' : 'Tocar'}
+          >
+            {isPlaying ? <PauseIcon size={20} /> : <PlayIcon size={20} />}
+          </button>
+          <button
+            type="button"
+            className="music-card__icon"
+            onClick={onNext}
+            aria-label="Próxima música"
+          >
+            <NextIcon size={19} />
+          </button>
+        </div>
       </div>
     </div>
   )

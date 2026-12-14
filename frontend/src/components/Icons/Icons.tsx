@@ -28,6 +28,14 @@ export const VolumeIcon = ({ size = 18 }: IconProps) => (
   </svg>
 )
 
+export const ExternalIcon = ({ size = 18 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M14 5h5v5" />
+    <path d="M19 5 10.5 13.5" />
+    <path d="M17 14v4a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 18V8.5A1.5 1.5 0 0 1 6.5 7h4" />
+  </svg>
+)
+
 export const PrevIcon = ({ size = 18 }: IconProps) => (
   <svg {...base(size)}>
     <path d="M19 5.5v13l-9.5-6.5L19 5.5Z" fill="currentColor" stroke="none" />
