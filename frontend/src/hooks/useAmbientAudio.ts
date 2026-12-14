@@ -159,7 +159,7 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
     fadeElement(0, FADE_OUT_SECONDS, () => {
       if (mutedRef.current) audioRef.current?.pause()
     })
-  }, [fadeElement, fadeSeconds])
+  }, [fadeElement])
 
   // ---------- Motor 'webaudio' ----------
 
@@ -239,7 +239,7 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
       silentRef.current?.pause()
       setPlaying(false)
     }, seconds * 1000)
-  }, [fadeSeconds])
+  }, [])
 
   // ---------- Controle geral ----------
 
