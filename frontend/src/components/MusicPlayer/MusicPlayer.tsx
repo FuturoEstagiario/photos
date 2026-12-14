@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Track } from '../../services/itunes'
 import { APPLE_MUSIC_PLAYLIST_URL } from '../../config/playlist'
 import { CloseIcon, MutedIcon, NextIcon, PlaylistIcon, VolumeIcon } from '../Icons/Icons'
@@ -11,6 +11,9 @@ type Props = {
   playing: boolean
   muted: boolean
   onToggleMute: () => void
+  /** Volume do controle deslizante (0 a 1). */
+  volume: number
+  onVolume: (value: number) => void
   onSelect: (index: number) => void
   onNext: () => void
 }
@@ -21,10 +24,36 @@ export function MusicPlayer({
   playing,
   muted,
   onToggleMute,
+  volume,
+  onVolume,
   onSelect,
   onNext,
 }: Props) {
   const [open, setOpen] = useState(false)
+
+  // Volume: no computador o controle aparece ao passar o mouse; no celular, o
+  // primeiro toque no alto-falante abre o controle (o segundo liga/desliga o som)
+  // e ele fecha sozinho depois de alguns segundos parado.
+  const [volumeOpen, setVolumeOpen] = useState(false)
+  const closeTimer = useRef(0)
+  const keepOpen = () => {
+    window.clearTimeout(closeTimer.current)
+    closeTimer.current = window.setTimeout(() => setVolumeOpen(false), 3500)
+  }
+  useEffect(() => () => window.clearTimeout(closeTimer.current), [])
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-volume-open', volumeOpen)
+  }, [volumeOpen])
+  const onSpeaker = () => {
+    const touch = !window.matchMedia('(hover: hover)').matches
+    if (touch && !volumeOpen) {
+      setVolumeOpen(true)
+      keepOpen()
+      return
+    }
+    if (touch) keepOpen()
+    onToggleMute()
+  }
 
   return (
     <div className={`music-player ${open ? 'is-open' : ''}`}>
@@ -83,16 +112,34 @@ export function MusicPlayer({
         >
           <NextIcon />
         </button>
-        <button
-          type="button"
-          className="music-player__button"
-          onClick={onToggleMute}
-          aria-pressed={muted}
-          aria-label={muted ? 'Ligar música' : 'Desligar música'}
-          title={muted ? 'Ligar som' : 'Desligar som'}
-        >
-          {muted ? <MutedIcon /> : <VolumeIcon />}
-        </button>
+        <div className={`music-player__volume ${volumeOpen ? 'is-open' : ''}`}>
+          <button
+            type="button"
+            className="music-player__button"
+            onClick={onSpeaker}
+            aria-pressed={muted}
+            aria-label={muted ? 'Ligar música' : 'Desligar música'}
+            title={muted ? 'Ligar som' : 'Desligar som'}
+          >
+            {muted || volume === 0 ? <MutedIcon /> : <VolumeIcon />}
+          </button>
+          <span className="music-player__slider">
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={muted ? 0 : volume}
+              onChange={(event) => {
+                onVolume(Number(event.target.value))
+                keepOpen()
+              }}
+              onPointerDown={keepOpen}
+              aria-label="Volume"
+              style={{ '--v': `${(muted ? 0 : volume) * 100}%` } as CSSProperties}
+            />
+          </span>
+        </div>
         <span className="music-player__divider" aria-hidden />
         <button
           type="button"
