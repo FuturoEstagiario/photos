@@ -4,8 +4,22 @@ import './MusicPlayer.css'
 const PLAYLIST_EMBED_URL =
   'https://embed.music.apple.com/br/playlist/pl.u-yZyVEjLCdAZ1ode?l=en-GB'
 
-export function MusicPlayer() {
+type Props = {
+  /** Música de fundo está desligada? */
+  soundMuted: boolean
+  onToggleSound: () => void
+  /** Avisa quando o painel da playlist abre/fecha (para abaixar a música de fundo). */
+  onOpenChange?: (open: boolean) => void
+}
+
+export function MusicPlayer({ soundMuted, onToggleSound, onOpenChange }: Props) {
   const [open, setOpen] = useState(false)
+
+  const toggle = () => {
+    const next = !open
+    setOpen(next)
+    onOpenChange?.(next)
+  }
 
   return (
     <div className={`music-player ${open ? 'is-open' : ''}`}>
@@ -22,15 +36,27 @@ export function MusicPlayer() {
         />
       </div>
 
-      <button
-        type="button"
-        className="music-player__toggle"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        aria-label={open ? 'Fechar playlist' : 'Abrir playlist'}
-      >
-        {open ? '✕' : '🎧'}
-      </button>
+      <div className="music-player__buttons">
+        <button
+          type="button"
+          className="music-player__button music-player__button--small"
+          onClick={onToggleSound}
+          aria-pressed={soundMuted}
+          aria-label={soundMuted ? 'Ligar música de fundo' : 'Desligar música de fundo'}
+        >
+          {soundMuted ? '🔇' : '🔊'}
+        </button>
+
+        <button
+          type="button"
+          className="music-player__button"
+          onClick={toggle}
+          aria-expanded={open}
+          aria-label={open ? 'Fechar playlist' : 'Abrir playlist'}
+        >
+          {open ? '✕' : '🎧'}
+        </button>
+      </div>
     </div>
   )
 }

@@ -34,7 +34,13 @@
   border: 0;
 }
 
-.music-player__toggle {
+.music-player__buttons {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.music-player__button {
   width: 3.25rem;
   height: 3.25rem;
   border: 0;
@@ -47,6 +53,12 @@
   transition: transform 0.15s ease;
 }
 
-.music-player__toggle:hover {
+.music-player__button:hover {
   transform: scale(1.06);
+}
+
+.music-player__button--small {
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: 1.05rem;
 }
