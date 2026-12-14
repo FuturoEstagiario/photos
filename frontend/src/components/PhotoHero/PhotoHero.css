@@ -77,12 +77,20 @@
   margin: 0;
 }
 
-/* Cartão com a largura exata da foto, para a legenda alinhar com ela. */
+/* Cartão com a largura exata da foto: legenda, ficha e ferramentas se ajustam
+   a ela (e quebram linha se precisar), nunca o contrário. */
 .hero__card {
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
+  width: fit-content;
   max-width: 100%;
+}
+
+/* Só a foto define a largura do cartão; o resto ocupa 100% dela. */
+.hero__card > :not(.hero__frame) {
+  width: 0;
+  min-width: 100%;
 }
 
 .hero__frame {
@@ -110,7 +118,9 @@
   filter: var(--film);
   transition: filter 0.9s ease;
   max-width: 100%;
-  max-height: calc(100svh - env(safe-area-inset-top) - 11rem);
+  /* Altura que sobra depois do topo, da linha de som, legenda, ficha técnica,
+     ferramentas e do espaço dos controles de música embaixo. */
+  max-height: calc(100svh - env(safe-area-inset-top) - 20rem);
   width: auto;
   height: auto;
   object-fit: contain;
@@ -188,6 +198,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.75rem;
   width: 100%;
   max-width: 100%;
   font-size: 0.8rem;
@@ -506,7 +517,7 @@
 .hero__tools {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   flex-wrap: wrap;
   gap: 0.6rem 1rem;
   margin-top: 0.1rem;
@@ -522,13 +533,13 @@
 }
 
 .hero__film {
-  padding: 0.3rem 0.6rem;
+  padding: 0.28rem 0.5rem;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: rgb(255 255 255 / 0.55);
   font: inherit;
-  font-size: 0.66rem;
+  font-size: 0.62rem;
   letter-spacing: 0.06em;
   cursor: pointer;
   transition:
@@ -543,4 +554,21 @@
 .hero__film.is-active {
   background: rgb(255 255 255 / 0.12);
   color: #fff;
+}
+
+/* No celular as ferramentas quebram em duas linhas: um pouco menos de foto. */
+@media (max-width: 640px) {
+  .hero__photo {
+    max-height: calc(100svh - env(safe-area-inset-top) - 21rem);
+  }
+}
+
+.hero__meta > span {
+  white-space: nowrap;
+}
+
+.hero__meta > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

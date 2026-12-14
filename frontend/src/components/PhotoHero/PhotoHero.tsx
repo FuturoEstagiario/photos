@@ -463,6 +463,7 @@ export function PhotoHero({
 
           <figcaption className="hero__caption">
             <span>{caption}</span>
+            <Palette colors={palette} />
             <button
               type="button"
               ref={likeButtonRef}
@@ -478,11 +479,10 @@ export function PhotoHero({
             </button>
           </figcaption>
           <div className="hero__meta">
-            <span>iPhone · 24 mm · f/1.8 · 1/500 s · dez 2026</span>
+            <span>iPhone · 24mm · f/1.8 · 1/500s · dez 2026</span>
             <span>01 / 01</span>
           </div>
           <div className="hero__tools">
-            <Palette colors={palette} />
             <div className="hero__films" role="radiogroup" aria-label="Filme">
               {FILMS.map((f, i) => (
                 <button

@@ -1,13 +1,14 @@
 .palette {
   position: relative;
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
 .palette__swatch {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   padding: 0;
   border: 1px solid rgb(255 255 255 / 0.25);
   border-radius: 50%;
@@ -25,7 +26,7 @@
 
 .palette__toast {
   position: absolute;
-  left: 0;
+  right: 0;
   bottom: calc(100% + 6px);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.62rem;
