@@ -34,3 +34,11 @@
   }
 }
 
+
+/* Celular: o player ocupa a largura de baixo; a capa já mostra a música
+   (e a lista mostra o nome), então o "tocando agora" sai. */
+@media (max-width: 640px) {
+  .now-playing {
+    display: none;
+  }
+}

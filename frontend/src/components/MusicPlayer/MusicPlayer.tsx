@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Track } from '../../services/itunes'
 import { APPLE_MUSIC_PLAYLIST_URL } from '../../config/playlist'
-import { CloseIcon, MutedIcon, NextIcon, PlaylistIcon, PrevIcon, VolumeIcon } from '../Icons/Icons'
+import {
+  CloseIcon,
+  MutedIcon,
+  NextIcon,
+  PauseIcon,
+  PlayIcon,
+  PlaylistIcon,
+  PrevIcon,
+  VolumeIcon,
+} from '../Icons/Icons'
 import ElasticSlider from '../ElasticSlider/ElasticSlider'
 import './MusicPlayer.css'
 
@@ -18,6 +27,7 @@ type Props = {
   onSelect: (index: number) => void
   onNext: () => void
   onPrevious: () => void
+  onPlayPause: () => void
   /** Onde a música está (para o anel de progresso em volta da capa). */
   getProgress: () => { position: number; duration: number }
 }
@@ -33,6 +43,7 @@ export function MusicPlayer({
   onSelect,
   onNext,
   onPrevious,
+  onPlayPause,
   getProgress,
 }: Props) {
   const [open, setOpen] = useState(false)
@@ -68,9 +79,6 @@ export function MusicPlayer({
     closeTimer.current = window.setTimeout(() => setVolumeOpen(false), 3500)
   }
   useEffect(() => () => window.clearTimeout(closeTimer.current), [])
-  useEffect(() => {
-    document.documentElement.toggleAttribute('data-volume-open', volumeOpen)
-  }, [volumeOpen])
   const onSpeaker = () => {
     const touch = !window.matchMedia('(hover: hover)').matches
     if (touch && !volumeOpen) {
@@ -105,7 +113,7 @@ export function MusicPlayer({
                   aria-current={current}
                 >
                   {track.artworkUrl100 ? (
-                    <img src={track.artworkUrl100} alt="" width={40} height={40} />
+                    <img src={track.artworkUrl100} alt="" width={46} height={46} />
                   ) : (
                     <span className="music-player__art" aria-hidden>
                       ♪
@@ -147,7 +155,7 @@ export function MusicPlayer({
           title={track ? `${track.trackName} · ${track.artistName}` : undefined}
         >
           {track?.artworkUrl100 ? (
-            <img src={track.artworkUrl100} alt="" width={40} height={40} />
+            <img src={track.artworkUrl100} alt="" width={46} height={46} />
           ) : (
             <span aria-hidden>♪</span>
           )}
@@ -178,6 +186,15 @@ export function MusicPlayer({
         <button
           type="button"
           className="music-player__button"
+          onClick={onPlayPause}
+          aria-label={playing && !muted ? 'Pausar' : 'Tocar'}
+          title={playing && !muted ? 'Pausar' : 'Tocar'}
+        >
+          {playing && !muted ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
+        </button>
+        <button
+          type="button"
+          className="music-player__button"
           onClick={onNext}
           aria-label="Próxima música"
           title="Próxima"
@@ -197,6 +214,7 @@ export function MusicPlayer({
           </button>
           <span className="music-player__slider">
             <ElasticSlider
+              orientation="vertical"
               value={muted ? 0 : Math.round(volume * 100)}
               startingValue={0}
               maxValue={100}
@@ -205,10 +223,11 @@ export function MusicPlayer({
                 keepOpen()
               }}
               valuePosition="none"
-              thickness={4}
-              activeThickness={9}
-              restOpacity={0.7}
+              thickness={5}
+              activeThickness={10}
+              restOpacity={0.75}
               maxStretch={24}
+              wheel
               trackColor="rgb(255 255 255 / 0.16)"
               rangeColor="rgb(255 255 255 / 0.85)"
               ariaLabel="Volume"

@@ -118,6 +118,7 @@ function App() {
           onSelect={music.select}
           onNext={music.next}
           onPrevious={music.previous}
+          onPlayPause={() => music.setMuted(music.playing && !music.muted)}
           getProgress={music.getProgress}
         />
       )}
