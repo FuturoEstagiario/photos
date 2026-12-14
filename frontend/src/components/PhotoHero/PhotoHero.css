@@ -572,3 +572,20 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Computador: os controles de música ficam nos cantos, longe da foto centralizada,
+   então dá para usar quase toda a altura da tela. */
+@media (min-width: 900px) {
+  .hero {
+    padding-bottom: 1.5rem;
+  }
+  .hero__card {
+    gap: 0.65rem;
+  }
+  .hero__photo {
+    max-height: calc(100svh - env(safe-area-inset-top) - 13.5rem);
+  }
+  .sound-line {
+    height: 16px;
+  }
+}
