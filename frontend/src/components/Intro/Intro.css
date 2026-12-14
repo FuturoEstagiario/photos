@@ -1,169 +1,146 @@
 .intro {
+  --ivory: 236 228 212;
   position: fixed;
   inset: 0;
   z-index: 50;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 1.6rem;
+  display: block;
   overflow: hidden;
   border: 0;
   padding: 0;
-  background: radial-gradient(circle at 50% 46%, #17171b 0%, #0b0b0d 70%);
-  color: #ece8df;
+  background: transparent;
+  color: rgb(var(--ivory));
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  animation: intro-in 1.2s ease both;
+  animation: intro-in 1.6s ease both;
 }
 
 .intro:focus-visible {
   outline: none;
 }
 
-/* ---------- Íris (com duas sombras coloridas) ---------- */
-.intro__mark {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  width: 92px;
-  height: 92px;
-  animation: iris-breathe 3.2s ease-in-out infinite;
+/* ---------- Pálpebras ---------- */
+/* Duas metades negras com a borda levemente curva; fechadas, se sobrepõem no meio. */
+.intro__lid {
+  position: absolute;
+  left: -30%;
+  width: 160%;
+  height: 56%;
+  background: #09090b;
+  will-change: transform;
 }
 
-.intro__iris {
-  grid-area: 1 / 1;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.intro__lid--top {
+  top: 0;
+  border-radius: 0 0 50% 50% / 0 0 18% 18%;
+  background: radial-gradient(ellipse 60% 90% at 50% 100%, #141417, #09090b 70%);
+  /* um fio de luz na borda, como reflexo em cílios */
+  box-shadow:
+    0 1px 0 rgb(var(--ivory) / 0.18),
+    0 12px 50px rgb(var(--ivory) / 0.05);
 }
 
-.intro__blades {
-  transform-origin: 32px 32px;
-  animation: blades-idle 12s linear infinite;
+.intro__lid--bottom {
+  bottom: 0;
+  border-radius: 50% 50% 0 0 / 18% 18% 0 0;
+  background: radial-gradient(ellipse 60% 90% at 50% 0%, #131316, #09090b 70%);
+  box-shadow:
+    0 -1px 0 rgb(var(--ivory) / 0.14),
+    0 -12px 50px rgb(var(--ivory) / 0.04);
 }
 
-/* Sombras: magenta e ciano, levemente descoladas, somando luz (como um 3D antigo). */
-.intro__iris--ghost-a,
-.intro__iris--ghost-b {
-  mix-blend-mode: screen;
-  opacity: 0.55;
-}
-
-.intro__iris--ghost-a {
-  color: #ff3db8;
-  animation: ghost-drift-a 5s ease-in-out infinite;
-}
-
-.intro__iris--ghost-b {
-  color: #2ef2ff;
-  animation: ghost-drift-b 5s ease-in-out infinite;
-}
-
-/* ---------- Convite ---------- */
-.intro__hint {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  font-size: 0.68rem;
-  letter-spacing: 0.42em;
-  text-transform: uppercase;
-  opacity: 0.55;
-  animation: hint-pulse 2.4s ease-in-out 1s infinite;
-}
-
-.intro__hint > span {
-  display: inline-block;
-}
-
-/* ---------- Túnel e redemoinho (escondidos até o toque) ---------- */
-.intro__tunnel,
-.intro__swirl {
+/* Linha de luz entre as pálpebras: respira, como alguém dormindo. */
+.intro__horizon {
   position: absolute;
   left: 50%;
-  top: 46%;
-  width: 160vmax;
-  height: 160vmax;
-  margin: -80vmax 0 0 -80vmax;
-  border-radius: 50%;
+  top: 50%;
+  width: min(68vw, 420px);
+  height: 1px;
+  margin-left: calc(min(68vw, 420px) / -2);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(var(--ivory) / 0.85) 35%,
+    rgb(var(--ivory)) 50%,
+    rgb(var(--ivory) / 0.85) 65%,
+    transparent
+  );
+  box-shadow: 0 0 18px rgb(var(--ivory) / 0.35);
+  animation: horizon-breathe 4.2s ease-in-out infinite;
+}
+
+/* ---------- Palavras ---------- */
+.intro__words {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 1fr auto auto 1fr;
+  justify-items: center;
   pointer-events: none;
-  opacity: 0;
 }
 
-/* Anéis finos e coloridos: um túnel hipnótico. */
-.intro__tunnel {
-  background: repeating-radial-gradient(
-    circle,
-    transparent 0 14px,
-    rgb(255 61 184 / 0.5) 15px,
-    transparent 17px 30px,
-    rgb(46 242 255 / 0.45) 31px,
-    transparent 33px 46px,
-    rgb(255 230 120 / 0.4) 47px,
-    transparent 49px 62px
-  );
-  -webkit-mask: radial-gradient(circle, #000 0 20%, transparent 62%);
-  mask: radial-gradient(circle, #000 0 20%, transparent 62%);
+.intro__phrase {
+  grid-row: 2;
+  margin-bottom: 2.2rem;
+  font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  font-size: clamp(1.05rem, 4.4vw, 1.45rem);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  opacity: 0.9;
+  animation: phrase-in 2.8s ease 0.5s both;
 }
 
-/* Redemoinho de cores girando, com o centro vazio (o "outro lado"). */
-.intro__swirl {
-  background: conic-gradient(
-    from 0deg,
-    #ff3db8,
-    #7a5cff,
-    #2ef2ff,
-    #6dffa8,
-    #ffe66d,
-    #ff8a3d,
-    #ff3db8
-  );
-  -webkit-mask: radial-gradient(circle, transparent 0 8%, #000 22%, transparent 58%);
-  mask: radial-gradient(circle, transparent 0 8%, #000 22%, transparent 58%);
-  mix-blend-mode: screen;
+.intro__hint {
+  grid-row: 3;
+  margin-top: 2.2rem;
+  font-size: 0.6rem;
+  letter-spacing: 0.5em;
+  text-transform: uppercase;
+  opacity: 0.45;
+  animation:
+    hint-in 2s ease 1.8s both,
+    hint-pulse 3.2s ease-in-out 3.8s infinite;
 }
 
-/* ---------- A travessia ---------- */
+/* ---------- Grão de filme ---------- */
+.intro__grain {
+  position: absolute;
+  inset: -50%;
+  pointer-events: none;
+  opacity: 0.09;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain 0.9s steps(6) infinite;
+}
+
+/* ---------- Despertar ---------- */
 .intro.is-opening {
   pointer-events: none;
-  animation: intro-dissolve 1.5s ease 0.45s forwards;
 }
 
-.intro.is-opening .intro__mark {
-  animation: mark-fall 2s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+.intro.is-opening .intro__lid--top {
+  animation: lid-top 3s cubic-bezier(0.6, 0, 0.2, 1) forwards;
 }
 
-.intro.is-opening .intro__blades {
-  animation: blades-unwind 2s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+.intro.is-opening .intro__lid--bottom {
+  animation: lid-bottom 3s cubic-bezier(0.6, 0, 0.2, 1) forwards;
 }
 
-.intro.is-opening .intro__iris--ghost-a {
-  animation: ghost-split-a 2s cubic-bezier(0.5, 0, 0.3, 1) forwards;
+.intro.is-opening .intro__horizon {
+  animation: horizon-out 1.2s ease forwards;
 }
 
-.intro.is-opening .intro__iris--ghost-b {
-  animation: ghost-split-b 2s cubic-bezier(0.5, 0, 0.3, 1) forwards;
+.intro.is-opening .intro__phrase {
+  animation: words-out 1.4s ease forwards;
 }
 
 .intro.is-opening .intro__hint {
-  animation: none;
-  opacity: 0.55;
+  animation: words-out 0.8s ease forwards;
 }
 
-.intro.is-opening .intro__hint > span {
-  animation: letter-float 1.6s cubic-bezier(0.3, 0, 0.3, 1) var(--delay) forwards;
-}
-
-.intro.is-opening .intro__tunnel {
-  animation: tunnel 2.4s cubic-bezier(0.4, 0, 0.2, 1) 0.15s forwards;
-}
-
-.intro.is-opening .intro__swirl {
-  animation: swirl 2.4s cubic-bezier(0.45, 0, 0.25, 1) 0.1s forwards;
+.intro.is-opening .intro__grain {
+  animation:
+    grain 0.9s steps(6) infinite,
+    fade-out 1.2s ease 1.9s forwards;
 }
 
 /* ---------- Animações ---------- */
@@ -173,136 +150,124 @@
   }
 }
 
-@keyframes iris-breathe {
+@keyframes horizon-breathe {
   50% {
-    transform: scale(1.05);
+    transform: scaleX(0.72);
+    opacity: 0.6;
   }
 }
 
-@keyframes blades-idle {
-  to {
-    transform: rotate(360deg);
+@keyframes phrase-in {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    letter-spacing: 0.2em;
   }
 }
 
-@keyframes ghost-drift-a {
-  50% {
-    transform: translate(-2.5px, 1.5px) rotate(-3deg);
-  }
-}
-
-@keyframes ghost-drift-b {
-  50% {
-    transform: translate(2.5px, -1.5px) rotate(3deg);
+@keyframes hint-in {
+  from {
+    opacity: 0;
   }
 }
 
 @keyframes hint-pulse {
   50% {
-    opacity: 0.25;
+    opacity: 0.2;
   }
 }
 
-/* A íris afunda para dentro de si mesma enquanto as sombras se soltam. */
-@keyframes mark-fall {
+@keyframes grain {
   0% {
-    transform: none;
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-6%, 4%);
+  }
+  40% {
+    transform: translate(5%, -7%);
+  }
+  60% {
+    transform: translate(-3%, 8%);
+  }
+  80% {
+    transform: translate(7%, 2%);
+  }
+  100% {
+    transform: translate(-4%, -5%);
+  }
+}
+
+/* Entreabre devagar... pisca (fecha de novo)... e abre de vez. */
+@keyframes lid-top {
+  0% {
+    transform: translateY(0);
+  }
+  16% {
+    transform: translateY(-9vh);
   }
   30% {
-    transform: scale(0.85) rotate(-20deg);
+    transform: translateY(-1vh);
+  }
+  38% {
+    transform: translateY(-1vh);
   }
   100% {
-    transform: scale(9) rotate(200deg);
-    opacity: 0;
+    transform: translateY(-75vh);
   }
 }
 
-@keyframes blades-unwind {
-  to {
-    transform: rotate(-540deg) scale(0.4);
-  }
-}
-
-@keyframes ghost-split-a {
+@keyframes lid-bottom {
   0% {
-    opacity: 0.55;
+    transform: translateY(0);
   }
-  35% {
-    opacity: 1;
-    transform: translate(-26px, 10px) rotate(-40deg) scale(1.3);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-120px, 60px) rotate(-160deg) scale(6);
-  }
-}
-
-@keyframes ghost-split-b {
-  0% {
-    opacity: 0.55;
-  }
-  35% {
-    opacity: 1;
-    transform: translate(26px, -10px) rotate(40deg) scale(1.3);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(120px, -60px) rotate(160deg) scale(6);
-  }
-}
-
-/* Letras perdem o peso e sobem girando, se desfazendo. */
-@keyframes letter-float {
-  to {
-    transform: translate(var(--x), var(--y)) rotate(var(--rot)) scale(1.6);
-    opacity: 0;
-  }
-}
-
-@keyframes tunnel {
-  0% {
-    opacity: 0;
-    transform: scale(0.05) rotate(0deg);
+  16% {
+    transform: translateY(9vh);
   }
   30% {
-    opacity: 1;
+    transform: translateY(1vh);
+  }
+  38% {
+    transform: translateY(1vh);
   }
   100% {
-    opacity: 0;
-    transform: scale(1.6) rotate(-120deg);
+    transform: translateY(75vh);
   }
 }
 
-@keyframes swirl {
-  0% {
+@keyframes horizon-out {
+  to {
+    transform: scaleX(2.4);
     opacity: 0;
-    transform: scale(0.1) rotate(0deg);
-  }
-  35% {
-    opacity: 0.75;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(2) rotate(420deg);
   }
 }
 
-@keyframes intro-dissolve {
+/* As palavras se desfazem como fumaça: desfocam e se espalham. */
+@keyframes words-out {
   to {
     opacity: 0;
-    background-color: transparent;
+    filter: blur(10px);
+    letter-spacing: 0.6em;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .intro__mark,
-  .intro__blades,
-  .intro__iris--ghost-a,
-  .intro__iris--ghost-b,
-  .intro__hint {
+  .intro__horizon,
+  .intro__phrase,
+  .intro__hint,
+  .intro__grain {
     animation: none;
   }
-  .intro.is-opening :is(.intro__mark, .intro__tunnel, .intro__swirl, .intro__hint > span) {
+  .intro.is-opening {
+    animation: fade-out 0.8s ease forwards;
+  }
+  .intro.is-opening :is(.intro__lid--top, .intro__lid--bottom) {
     animation: none;
   }
 }
