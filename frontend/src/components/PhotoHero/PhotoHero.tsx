@@ -457,8 +457,7 @@ export function PhotoHero({
   // React Bits): a foto é um cartão físico, com molas de verdade.
   // - Inclinação: segue o mouse/dedo sobre a foto com uma mola (passa um pouco e
   //   assenta); sem ninguém tocando, balança sozinha, bem devagar.
-  // - Luz: um reflexo e um brilho de lâmina holográfica correm pela foto conforme
-  //   ela inclina, e a borda acende do lado da luz.
+  // - Luz: a borda acende do lado da luz (a foto em si fica sem filtro nenhum).
   // - Levanta um pouco (escala) quando o mouse/dedo está em cima, com a sombra
   //   embaixo se afastando.
   // - Halo: respira com o grave da música.
@@ -607,15 +606,9 @@ export function PhotoHero({
         frameEl.style.setProperty('--glow', glow.toFixed(3))
         frameEl.style.setProperty('--lx', `${(st.lx * 100).toFixed(1)}%`)
         frameEl.style.setProperty('--ly', `${(st.ly * 100).toFixed(1)}%`)
-        // Quanto mais inclinado, mais aparece o brilho holográfico.
+        // Quanto mais inclinado, mais a borda acende do lado da luz.
         const tilt = Math.min(1, Math.hypot(st.rx, st.ry) / TILT_MAX)
         frameEl.style.setProperty('--tilt', tilt.toFixed(3))
-        const glare = frameEl.querySelector<HTMLElement>('.hero__glare-light')
-        if (glare)
-          glare.style.transform = `translate(${((st.lx - 0.5) * 100).toFixed(1)}%, ${((st.ly - 0.5) * 100).toFixed(1)}%)`
-        const holo = frameEl.querySelector<HTMLElement>('.hero__holo-band')
-        if (holo)
-          holo.style.transform = `translate(${(-st.ry * 2.2 - (st.lx - 0.5) * 30).toFixed(1)}%, ${(st.rx * 1.2).toFixed(1)}%) rotate(18deg)`
         const shadow = frameEl.querySelector<HTMLElement>('.hero__shadow')
         if (shadow)
           shadow.style.transform = `translate(${(-st.ry * 0.9).toFixed(1)}px, ${(st.rx * 0.9 + (st.lift - 1) * 260).toFixed(1)}px) scale(${(0.94 + (st.lift - 1) * 1.6).toFixed(3)})`
@@ -806,14 +799,6 @@ export function PhotoHero({
                     <>
                       <span className="hero__glow" aria-hidden />
                       <span className="hero__edge" aria-hidden />
-                      <span className="hero__sheen" aria-hidden />
-                      {/* Reflexo que corre pela foto e brilho de lâmina holográfica. */}
-                      <span className="hero__glare" aria-hidden>
-                        <span className="hero__glare-light" />
-                      </span>
-                      <span className="hero__holo" aria-hidden>
-                        <span className="hero__holo-band" />
-                      </span>
                       {hearts.map((heart) => (
                         <span
                           key={heart.id}
