@@ -7,9 +7,9 @@ type Props = {
   onOpen: () => void
 }
 
-const OPEN_MS = 2300
-/** Quando a foto começa a surgir (logo depois do respingo do toque). */
-const REVEAL_AT = 600
+const OPEN_MS = 2400
+/** Quando a foto começa a surgir por baixo do fluido (quase junto com o toque). */
+const REVEAL_AT = 150
 
 /**
  * Tela de abertura: um fluido de luz (Liquid Ether, do React Bits) que se mexe
@@ -55,7 +55,9 @@ export function Intro({ onOpen }: Props) {
     >
       <span className="intro__fluid" aria-hidden>
         <LiquidEther
-          colors={['#5227FF', '#FF9FFC', '#B497CF']}
+          // Cores tiradas das fotos: musgo das árvores, pedra/verde-acinzentado,
+          // azul do céu de fim de tarde e a luz clara do céu.
+          colors={['#2f4420', '#5f6f52', '#6c80a0', '#cfd8e0']}
           mouseForce={20}
           cursorSize={100}
           resolution={0.5}
@@ -63,7 +65,7 @@ export function Intro({ onOpen }: Props) {
           autoSpeed={0.5}
           autoIntensity={2.2}
           clickBurst
-          backgroundColor="#0b0b0d"
+          backgroundColor="#0c0d0b"
         />
       </span>
 

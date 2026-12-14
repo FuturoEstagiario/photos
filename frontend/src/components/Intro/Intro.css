@@ -6,8 +6,8 @@
   overflow: hidden;
   border: 0;
   padding: 0;
-  background: #0b0b0d;
-  color: #f3efff;
+  background: #0c0d0b;
+  color: #eef0ea;
   cursor: pointer;
   /* o dedo mexe no fluido em vez de rolar/dar zoom */
   touch-action: none;
@@ -56,18 +56,14 @@
     hint-pulse 3s ease-in-out 3.2s infinite;
 }
 
-/* ---------- Abrindo: o fluido respinga e se dissolve ---------- */
+/* ---------- Abrindo: o fluido se dissolve por cima da foto que chega ---------- */
 .intro.is-opening {
   pointer-events: none;
-  animation: dissolve 1.5s cubic-bezier(0.4, 0, 0.2, 1) 0.5s forwards;
-}
-
-.intro.is-opening .intro__fluid {
-  animation: fluid-out 2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: dissolve 2.1s cubic-bezier(0.45, 0, 0.25, 1) forwards;
 }
 
 .intro.is-opening :is(.intro__title, .intro__hint) {
-  animation: words-out 0.7s ease forwards;
+  animation: words-out 0.9s ease forwards;
 }
 
 @keyframes intro-in {
@@ -98,28 +94,21 @@
   }
 }
 
-/* O fundo escuro some antes, deixando o fluido sobre a foto por um instante. */
+/* Um único fundido suave: fluido e fundo somem juntos, sem saltos. */
 @keyframes dissolve {
-  to {
-    background-color: transparent;
-  }
-}
-
-@keyframes fluid-out {
-  /* segura um instante para o respingo do toque aparecer */
-  35% {
+  0% {
     opacity: 1;
-    transform: scale(1.02);
+  }
+  15% {
+    opacity: 1;
   }
   100% {
     opacity: 0;
-    transform: scale(1.12);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .intro.is-opening .intro__fluid {
-    animation: none;
-    opacity: 0;
+  .intro.is-opening {
+    animation-duration: 0.6s;
   }
 }

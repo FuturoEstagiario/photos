@@ -355,27 +355,27 @@
 }
 
 .hero.is-loaded:not(.is-entered) .hero__backdrop {
-  animation: fade-in 2.4s ease forwards;
+  animation: fade-in 2s ease forwards;
 }
 
 .hero.is-loaded:not(.is-entered) .hero__photo {
-  animation: focus-in 4.2s cubic-bezier(0.22, 0.61, 0.2, 1) forwards;
+  animation: focus-in 2.6s cubic-bezier(0.25, 0.1, 0.25, 1) forwards;
 }
 
 .hero.is-loaded:not(.is-entered) :is(.hero__glow, .hero__edge) {
-  animation: fade-in 2s ease 1.6s forwards;
+  animation: fade-in 1.8s ease 1s forwards;
 }
 
 .hero.is-loaded:not(.is-entered) .hero__ambient {
-  animation: ambient-in 2s ease 1.6s forwards;
+  animation: ambient-in 1.8s ease 0.8s forwards;
 }
 
 .hero.is-loaded:not(.is-entered) .hero__header {
-  animation: rise-in 1.4s ease 2s forwards;
+  animation: rise-in 1.4s ease 1.3s forwards;
 }
 
 .hero.is-loaded:not(.is-entered) :is(.hero__caption, .sound-line, .hero__tools) {
-  animation: rise-in 1.4s ease 2.4s forwards;
+  animation: rise-in 1.4s ease 1.6s forwards;
 }
 
 @keyframes ambient-in {
@@ -384,24 +384,17 @@
   }
 }
 
-/* A foto aparece como um sonho se tornando real: sem cor, desfocada e um pouco
-   longe; o foco chega primeiro e a cor vai "sangrando" para dentro dela. */
+/* A foto aparece de forma natural: vem chegando do desfoque, um pouco mais
+   perto e escura, enquanto o fluido da abertura se dissolve por cima dela. */
 @keyframes focus-in {
   0% {
     opacity: 0;
-    filter: blur(18px) grayscale(1) brightness(0.55) contrast(1.15);
-    transform: scale(1.14);
+    filter: blur(14px) brightness(0.8);
+    transform: scale(1.05);
   }
-  25% {
+  40% {
     opacity: 1;
-    filter: blur(9px) grayscale(1) brightness(0.8) contrast(1.15);
-  }
-  55% {
-    filter: blur(1.5px) grayscale(0.9) brightness(0.95) contrast(1.08);
-    transform: scale(1.02);
-  }
-  80% {
-    filter: blur(0) grayscale(0.35) brightness(1);
+    filter: blur(5px) brightness(0.92);
   }
   100% {
     opacity: 1;
