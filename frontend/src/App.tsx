@@ -25,7 +25,7 @@ function App() {
       .catch(() => setTracks(FALLBACK_TRACKS))
   }, [])
 
-  const music = useBackgroundMusic(tracks, { fadeSeconds: 4 })
+  const music = useBackgroundMusic(tracks, { fadeSeconds: 6 })
 
   return (
     <>
