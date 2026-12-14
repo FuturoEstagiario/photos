@@ -3,6 +3,10 @@
   right: 1rem;
   bottom: 1rem;
   z-index: 100;
+  /* O painel fechado continua ocupando espaço; sem isto, essa área invisível
+     ficava por cima da foto e engolia os toques. Só os botões e o painel aberto
+     recebem toque. */
+  pointer-events: none;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -139,6 +143,7 @@
 }
 
 .music-player__buttons {
+  pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 0.5rem;
