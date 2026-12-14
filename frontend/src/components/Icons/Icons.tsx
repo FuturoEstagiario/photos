@@ -28,6 +28,45 @@ export const VolumeIcon = ({ size = 18 }: IconProps) => (
   </svg>
 )
 
+export const ExternalIcon = ({ size = 18 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M14 5h5v5" />
+    <path d="M19 5 10.5 13.5" />
+    <path d="M17 14v4a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 5 18V8.5A1.5 1.5 0 0 1 6.5 7h4" />
+  </svg>
+)
+
+export const PrevIcon = ({ size = 18 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M19 5.5v13l-9.5-6.5L19 5.5Z" fill="currentColor" stroke="none" />
+    <path d="M5.5 5.5v13" />
+  </svg>
+)
+
+export const PlayIcon = ({ size = 18 }: IconProps) => (
+  <svg {...base(size)}>
+    <path
+      d="M7 4.8v14.4a.8.8 0 0 0 1.2.7l11.5-7.2a.8.8 0 0 0 0-1.4L8.2 4.1a.8.8 0 0 0-1.2.7Z"
+      fill="currentColor"
+      stroke="none"
+    />
+  </svg>
+)
+
+export const PauseIcon = ({ size = 18 }: IconProps) => (
+  <svg {...base(size)}>
+    <rect x="6" y="4.5" width="4" height="15" rx="1.2" fill="currentColor" stroke="none" />
+    <rect x="14" y="4.5" width="4" height="15" rx="1.2" fill="currentColor" stroke="none" />
+  </svg>
+)
+
+export const VolumeLowIcon = ({ size = 18 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M4 9.5h3l4.5-4v13l-4.5-4H4v-5Z" />
+    <path d="M15.5 9a4 4 0 0 1 0 6" />
+  </svg>
+)
+
 export const MutedIcon = ({ size = 18 }: IconProps) => (
   <svg {...base(size)}>
     <path d="M4 9.5h3l4.5-4v13l-4.5-4H4v-5Z" />

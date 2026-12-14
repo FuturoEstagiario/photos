@@ -70,6 +70,11 @@ function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [muted, playing, setMuted, next])
 
+  const onVolume = (value: number) => {
+    changeVolume(value)
+    // mexeu no volume com o som desligado: liga de novo
+    if (music.muted && value > 0) music.setMuted(false)
+  }
   return (
     <>
       <main>
@@ -109,13 +114,11 @@ function App() {
           muted={music.muted}
           onToggleMute={() => music.setMuted(!music.muted)}
           volume={volumeLevel}
-          onVolume={(value) => {
-            changeVolume(value)
-            // mexeu no volume com o som desligado: liga de novo
-            if (music.muted && value > 0) music.setMuted(false)
-          }}
+          onVolume={onVolume}
           onSelect={music.select}
           onNext={music.next}
+          onPrevious={music.previous}
+          getProgress={music.getProgress}
         />
       )}
     </>

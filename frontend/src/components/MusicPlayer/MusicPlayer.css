@@ -20,11 +20,12 @@
   /* cabe sempre acima dos botões, sem encostar no topo da tela */
   max-height: min(440px, calc(100svh - 7.5rem));
   overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 0.08);
+  /* mesmo vidro fosco da pílula de botões */
+  border: 1px solid rgb(255 255 255 / 0.1);
   border-radius: 20px;
-  background: rgb(16 16 18 / 0.9);
-  backdrop-filter: blur(22px) saturate(1.4);
-  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  background: rgb(20 20 22 / 0.55);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
   box-shadow: 0 18px 48px -12px rgb(0 0 0 / 0.6);
   opacity: 0;
   transform: translateY(10px) scale(0.98);
@@ -207,8 +208,8 @@
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 4px;
+  gap: 3px;
+  padding: 5px;
   border: 1px solid rgb(255 255 255 / 0.1);
   border-radius: 999px;
   background: rgb(20 20 22 / 0.5);
@@ -220,8 +221,8 @@
 .music-player__button {
   display: grid;
   place-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.9rem;
+  height: 2.9rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -299,66 +300,9 @@
   }
 }
 
-.music-player__slider input {
-  --v: 50%;
-  width: 80px;
-  height: 24px;
-  margin: 0 8px 0 4px;
-  background: transparent;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-  touch-action: none;
-}
-
-/* Trilho fino: parte cheia em branco, o resto translúcido. */
-.music-player__slider input::-webkit-slider-runnable-track {
-  height: 3px;
-  border-radius: 3px;
-  background: linear-gradient(
-    90deg,
-    rgb(255 255 255 / 0.85) var(--v),
-    rgb(255 255 255 / 0.18) var(--v)
-  );
-}
-
-.music-player__slider input::-moz-range-track {
-  height: 3px;
-  border-radius: 3px;
-  background: linear-gradient(
-    90deg,
-    rgb(255 255 255 / 0.85) var(--v),
-    rgb(255 255 255 / 0.18) var(--v)
-  );
-}
-
-.music-player__slider input::-webkit-slider-thumb {
-  width: 12px;
-  height: 12px;
-  margin-top: -4.5px;
-  border: 0;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 0 4px rgb(255 255 255 / 0.08);
-  -webkit-appearance: none;
-  appearance: none;
-  transition: transform 0.15s ease;
-}
-
-.music-player__slider input::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border: 0;
-  border-radius: 50%;
-  background: #fff;
-}
-
-.music-player__slider input:active::-webkit-slider-thumb {
-  transform: scale(1.25);
-}
-
-.music-player__slider input:focus-visible {
-  outline: none;
+.music-player__slider .elastic-slider {
+  width: 84px;
+  margin: 0 8px 0 2px;
 }
 
 /* No celular, com o volume aberto, o "tocando agora" sai para dar espaço. */
@@ -369,4 +313,68 @@
 
 .now-playing {
   transition: opacity 0.25s ease;
+}
+
+/* Capa da música (quadrada, cantos arredondados), com o contorno de progresso. */
+.music-player__cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.9rem;
+  height: 2.9rem;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: rgb(255 255 255 / 0.7);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.music-player__cover img,
+.music-player__cover > span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: rgb(255 255 255 / 0.08);
+  font-size: 0.85rem;
+}
+
+.music-player__cover svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  pointer-events: none;
+}
+
+.music-player__ring-track {
+  stroke: rgb(255 255 255 / 0.1);
+  stroke-width: 1.4;
+}
+
+.music-player__ring {
+  stroke: rgb(255 255 255 / 0.75);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  transition: stroke-dashoffset 0.25s linear;
+}
+
+/* Celular: botões um pouco menores, para sobrar espaço para o nome da música. */
+@media (max-width: 640px) {
+  .music-player__button,
+  .music-player__cover {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+  .music-player__cover img,
+  .music-player__cover > span {
+    width: 32px;
+    height: 32px;
+  }
 }

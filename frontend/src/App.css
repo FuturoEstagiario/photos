@@ -7,7 +7,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
-  max-width: calc(100vw - 13rem);
+  /* espaço que sobra ao lado dos botões do player */
+  max-width: calc(100vw - 18rem);
   color: #fff;
   font-size: 0.88rem;
   text-decoration: none;
