@@ -34,9 +34,32 @@ export function MusicPlayer({
   // fica montado (escondido) para a música dele não parar ao trocar de aba.
   const [appleLoaded, setAppleLoaded] = useState(false)
 
-  const openTab = (next: Tab) => {
-    setTab(next)
-    if (next === 'apple') {
+  // O site não consegue pausar o player da Apple, mas tirar ele da página faz a
+  // música dele parar na hora. Fazemos isso sempre que as prévias voltam a tocar,
+  // para nunca tocarem duas músicas juntas.
+  const stopApple = () => {
+    setAppleLoaded(false)
+    setTab('previews')
+  }
+
+  const select = (i: number) => {
+    stopApple()
+    onSelect(i)
+  }
+
+  const next = () => {
+    stopApple()
+    onNext()
+  }
+
+  const toggleMute = () => {
+    if (muted) stopApple() // vai voltar a tocar as prévias
+    onToggleMute()
+  }
+
+  const openTab = (tabToOpen: Tab) => {
+    setTab(tabToOpen)
+    if (tabToOpen === 'apple') {
       setAppleLoaded(true)
       onOpenApple()
     }
@@ -89,7 +112,7 @@ export function MusicPlayer({
                   <button
                     type="button"
                     className={`music-player__track ${current ? 'is-current' : ''}`}
-                    onClick={() => onSelect(i)}
+                    onClick={() => select(i)}
                     aria-current={current}
                   >
                     {track.artworkUrl100 ? (
@@ -130,7 +153,7 @@ export function MusicPlayer({
         <button
           type="button"
           className="music-player__button music-player__button--small"
-          onClick={onNext}
+          onClick={next}
           aria-label="Próxima música"
         >
           ⏭
@@ -138,7 +161,7 @@ export function MusicPlayer({
         <button
           type="button"
           className="music-player__button music-player__button--small"
-          onClick={onToggleMute}
+          onClick={toggleMute}
           aria-pressed={muted}
           aria-label={muted ? 'Ligar música' : 'Desligar música'}
         >
