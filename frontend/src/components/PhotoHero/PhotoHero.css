@@ -132,6 +132,8 @@
   justify-content: center;
   align-items: center;
   scroll-snap-align: center;
+  /* profundidade para o giro da passagem */
+  perspective: 1200px;
   /* uma foto por vez, mesmo num deslize forte */
   scroll-snap-stop: always;
   /* espaço para a luz da moldura não ser cortada */
@@ -686,6 +688,8 @@
 }
 
 .hero__thumb {
+  position: relative;
+  overflow: hidden;
   padding: 0;
   border: 1px solid rgb(255 255 255 / 0.12);
   border-radius: 3px;
@@ -717,4 +721,58 @@
 
 .hero__thumb:active {
   transform: scale(0.94);
+}
+
+/* Contagem até a próxima foto: uma linha que enche embaixo da miniatura ativa. */
+.hero__thumb-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgb(255 255 255 / 0.9);
+  transform-origin: left;
+  transform: scaleX(0);
+  animation: thumb-progress linear forwards;
+}
+
+@keyframes thumb-progress {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* ---------- Animação da passagem ----------
+   Ligada à própria rolagem (o navegador calcula, sem JavaScript): saindo do
+   centro, a foto encolhe, gira de leve para o lado e escurece; chegando, cresce
+   e acende. Acompanha o dedo exatamente, em qualquer velocidade. */
+@supports (animation-timeline: view()) {
+  .hero__slide .hero__frame {
+    animation: slide-depth linear both;
+    animation-timeline: view(inline);
+    animation-range: cover 0% cover 100%;
+  }
+
+  /* na entrada da página a foto ainda está fazendo a própria animação */
+  .hero:not(.is-loaded) .hero__slide .hero__frame {
+    animation: none;
+  }
+}
+
+@keyframes slide-depth {
+  0% {
+    scale: 0.82;
+    rotate: y -14deg;
+    opacity: 0.25;
+  }
+  50% {
+    scale: 1;
+    rotate: y 0deg;
+    opacity: 1;
+  }
+  100% {
+    scale: 0.82;
+    rotate: y 14deg;
+    opacity: 0.25;
+  }
 }

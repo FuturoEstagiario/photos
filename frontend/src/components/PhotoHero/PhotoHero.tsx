@@ -171,6 +171,8 @@ function averageColor(img: HTMLImageElement) {
 
 type Ripple = { id: number; x: number; y: number }
 
+const AUTO_MS = 10_000
+
 export function PhotoHero({
   photos,
   index,
@@ -332,6 +334,34 @@ export function PhotoHero({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  // ---------- Passagem automática ----------
+  // A cada 10 s vai para a próxima foto. Qualquer toque, arraste ou tecla
+  // reinicia a contagem; com a aba escondida ou "reduzir movimento", não passa.
+  const [cycle, setCycle] = useState(0)
+  const [pageVisible, setPageVisible] = useState(() => !document.hidden)
+  const restartAuto = () => setCycle((c) => c + 1)
+  const autoOn =
+    pageVisible && total > 1 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  useEffect(() => {
+    const onVisibility = () => setPageVisible(!document.hidden)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+  useEffect(() => {
+    if (!autoOn) return
+    const timer = window.setTimeout(() => navRef.current.goNext(), AUTO_MS)
+    return () => window.clearTimeout(timer)
+  }, [settled, cycle, autoOn])
+  useEffect(() => {
+    window.addEventListener('pointerdown', restartAuto, { passive: true })
+    window.addEventListener('keydown', restartAuto)
+    return () => {
+      window.removeEventListener('pointerdown', restartAuto)
+      window.removeEventListener('keydown', restartAuto)
+    }
+  }, [])
+
 
   const addBurst = (
     setter: typeof setBursts,
@@ -703,6 +733,14 @@ export function PhotoHero({
                     loading="lazy"
                     draggable={false}
                   />
+                  {i === settled && autoOn && (
+                    <span
+                      key={`${settled}-${cycle}`}
+                      className="hero__thumb-progress"
+                      style={{ animationDuration: `${AUTO_MS}ms` }}
+                      aria-hidden
+                    />
+                  )}
                 </button>
               ))}
             </div>
