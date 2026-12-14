@@ -70,3 +70,17 @@
     transform: translateY(-6px);
   }
 }
+
+.debug {
+  position: fixed;
+  left: 1rem;
+  bottom: 6rem;
+  z-index: 100;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.7);
+  color: #7CFC9A;
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+}

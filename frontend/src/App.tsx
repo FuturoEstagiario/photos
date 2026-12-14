@@ -52,6 +52,10 @@ function App() {
         </a>
       )}
 
+      {new URLSearchParams(location.search).has('debug') && (
+        <pre className="debug">{ambient.debug || 'aguardando toque'}</pre>
+      )}
+
       <MusicPlayer
         soundMuted={ambient.muted}
         onToggleSound={() => ambient.setMuted(!ambient.muted)}

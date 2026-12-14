@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 type Options = {
   /** Endereço do áudio. Pode chegar depois (null enquanto carrega). */
   src: string | null
-  /** Duração do fade-in em segundos (o fade-out usa metade). */
+  /** Duração do fade-in em segundos. */
   fadeSeconds?: number
 }
 
@@ -22,10 +22,19 @@ const UNLOCK_EVENTS = [
 ] as const
 
 /**
- * No iPhone/iPad o volume de um <audio> é só leitura (sempre 1): quem manda é o
- * botão do aparelho. Nesses casos o fade é feito pela Web Audio API.
+ * No iPhone/iPad o navegador ignora `audio.volume` (quem manda é o botão do
+ * aparelho), mesmo quando o valor parece mudar. Nesses casos o fade é feito pela
+ * Web Audio API. Vale para Safari e Chrome, que no iOS usam o mesmo motor.
  */
+function isIOS() {
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  )
+}
+
 function canControlVolume() {
+  if (isIOS()) return false
   const audio = new Audio()
   audio.volume = 0.5
   return audio.volume === 0.5
@@ -54,6 +63,8 @@ function silentWavUrl() {
   new Uint8Array(buffer, 44).fill(128) // 128 = silêncio em PCM de 8 bits
   return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }))
 }
+
+const FADE_OUT_SECONDS = 0.8
 
 type Engine = 'element' | 'webaudio'
 
@@ -88,6 +99,7 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
 
   const [muted, setMutedState] = useState(false)
   const [playing, setPlaying] = useState(false)
+  const [debug, setDebug] = useState('')
 
   // Prepara o áudio assim que o endereço chega.
   useEffect(() => {
@@ -144,7 +156,7 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
   }, [fadeElement, fadeSeconds])
 
   const stopElement = useCallback(() => {
-    fadeElement(0, fadeSeconds / 2, () => {
+    fadeElement(0, FADE_OUT_SECONDS, () => {
       if (mutedRef.current) audioRef.current?.pause()
     })
   }, [fadeElement, fadeSeconds])
@@ -207,6 +219,7 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
         rampGain(1, fadeSeconds)
       })
       .catch((error) => {
+        setDebug(`webaudio falhou: ${error?.message ?? error}`)
         if (!sourceRef.current) {
           // Não deu para usar a Web Audio: o próximo toque usa o <audio> simples.
           teardownWebAudio()
@@ -217,7 +230,7 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
   }, [fadeSeconds])
 
   const stopWebAudio = useCallback(() => {
-    const seconds = fadeSeconds / 2
+    const seconds = FADE_OUT_SECONDS
     rampGain(0, seconds)
     window.clearTimeout(pauseTimer.current)
     pauseTimer.current = window.setTimeout(() => {
@@ -236,6 +249,7 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
     const run = engine.current === 'webaudio' ? playWebAudio() : playElement()
     return run.then(() => {
       started.current = true
+      setDebug((d) => (d.startsWith('webaudio falhou') ? d : `motor: ${engine.current}`))
     })
   }, [playElement, playWebAudio, volumeControl])
 
@@ -304,5 +318,5 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
     }
   }, [])
 
-  return { muted, playing, setMuted }
+  return { muted, playing, setMuted, debug }
 }
