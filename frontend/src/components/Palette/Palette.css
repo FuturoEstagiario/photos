@@ -28,7 +28,7 @@
   position: absolute;
   right: 0;
   bottom: calc(100% + 6px);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--font-mono);
   font-size: 0.62rem;
   white-space: nowrap;
   opacity: 0;
