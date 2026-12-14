@@ -101,8 +101,9 @@
   display: flex;
   min-height: 0;
   max-height: 100%;
-  /* evita o zoom do navegador no toque duplo */
-  touch-action: manipulation;
+  /* sem zoom no toque duplo; o arraste para os lados fica com o site (troca de
+     foto) e o vertical continua rolando a página */
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -559,7 +560,13 @@
 /* No celular as ferramentas quebram em duas linhas: um pouco menos de foto. */
 @media (max-width: 640px) {
   .hero__photo {
-    max-height: calc(100svh - env(safe-area-inset-top) - 21rem);
+    max-height: calc(100svh - env(safe-area-inset-top) - 18.5rem);
+  }
+  .hero__card {
+    gap: 0.6rem;
+  }
+  .sound-line {
+    height: 16px;
   }
 }
 
@@ -587,5 +594,97 @@
   }
   .sound-line {
     height: 16px;
+  }
+}
+
+/* ---------- Troca de foto ----------
+   A atual escurece e desfoca; a nova entra ajustando o foco. */
+.hero.is-switching-out .hero__photo {
+  animation: switch-out 0.38s ease-in forwards;
+}
+
+.hero.is-switching-in .hero__photo {
+  animation: switch-in 0.95s cubic-bezier(0.22, 0.61, 0.2, 1) forwards;
+}
+
+.hero.is-switching-out :is(.hero__ambient, .hero__backdrop) {
+  transition: opacity 0.38s ease;
+  opacity: 0.2;
+}
+
+.hero.is-switching-in .hero__backdrop {
+  animation: backdrop-in 0.95s ease forwards;
+}
+
+@keyframes switch-out {
+  to {
+    opacity: 0;
+    filter: blur(12px) brightness(0.4) var(--film);
+    transform: scale(0.985);
+  }
+}
+
+@keyframes switch-in {
+  from {
+    opacity: 0;
+    filter: blur(14px) brightness(0.5) var(--film);
+    transform: scale(1.02);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(1.5px) brightness(0.95) var(--film);
+  }
+  to {
+    opacity: 1;
+    filter: var(--film);
+    transform: none;
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Contador com setas para trocar de foto */
+.hero__nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.hero__nav button {
+  display: grid;
+  place-content: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  margin: -0.4rem 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.hero__nav button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero.is-switching-out .hero__photo {
+    animation: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  .hero.is-switching-in .hero__photo {
+    animation: fade-in 0.5s ease forwards;
   }
 }

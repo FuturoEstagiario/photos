@@ -10,16 +10,17 @@ import { useLike } from '../../hooks/useLike'
 import { HeartIcon } from '../Icons/Icons'
 import { Palette } from '../Palette/Palette'
 import { SoundLine } from '../SoundLine/SoundLine'
+import type { Photo } from '../../config/photos'
 import './PhotoHero.css'
 
 type Props = {
-  id: string
-  src: string
-  alt: string
-  width: number
-  height: number
+  photo: Photo
+  /** Posição da foto na galeria (0, 1, 2...) e total de fotos. */
+  index: number
+  total: number
+  onPrev: () => void
+  onNext: () => void
   title: string
-  caption: string
   /** Leitura dos graves da música agora (energia e batida, 0 a 1). */
   getMusicPulse: () => { energy: number; beat: number }
   /** Espectro da música, para a linha de som. */
@@ -168,17 +169,34 @@ function averageColor(img: HTMLImageElement) {
 
 type Ripple = { id: number; x: number; y: number }
 
+const SWITCH_OUT_MS = 380 // a foto atual sai (escurece e desfoca)
+const SWITCH_IN_MS = 950 // a nova entra (o foco se ajusta)
+const SWIPE_DISTANCE = 50
+
 export function PhotoHero({
-  id,
-  src,
-  alt,
-  width,
-  height,
+  photo,
+  index,
+  total,
+  onPrev,
+  onNext,
   title,
-  caption,
   getMusicPulse,
   getSpectrum,
 }: Props) {
+  // Foto que está na tela. Ao trocar, a atual sai, e só então a nova entra.
+  const [shown, setShown] = useState(photo)
+  const [enteringNew, setEnteringNew] = useState(false)
+  const switchingOut = photo.id !== shown.id
+  useEffect(() => {
+    if (!switchingOut) return
+    const timer = window.setTimeout(() => {
+      setShown(photo)
+      setEnteringNew(true)
+    }, SWITCH_OUT_MS)
+    return () => window.clearTimeout(timer)
+  }, [photo, switchingOut])
+  const phase = switchingOut ? 'out' : enteringNew ? 'in' : 'idle'
+  const { id, src, alt, width, height, caption, meta } = shown
   const heroRef = useRef<HTMLElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const lastTap = useRef<{ time: number; x: number; y: number } | null>(null)
@@ -206,12 +224,41 @@ export function PhotoHero({
   const nextFilm = () => setFilm((f) => (f + 1) % FILMS.length)
 
   // Entrada cinematográfica: só começa quando a foto terminou de carregar.
+  // Nas trocas de foto, a nova entra com um ajuste de foco mais curto.
   const onPhotoLoad = () => {
     const img = photoRef.current
     if (!img) return
     heroRef.current?.style.setProperty('--glow-color', averageColor(img))
     setPalette(dominantColors(img))
     setLoaded(true)
+  }
+  useEffect(() => {
+    if (!enteringNew) return
+    const timer = window.setTimeout(() => setEnteringNew(false), SWITCH_IN_MS)
+    return () => window.clearTimeout(timer)
+  }, [enteringNew, shown.id])
+
+  // Arrastar a foto para o lado troca de foto (sem atrapalhar o toque duplo).
+  const swipe = useRef<{ x: number; y: number; time: number } | null>(null)
+  const swiped = useRef(false)
+  const onFramePointerDown = (event: ReactPointerEvent<HTMLElement>) => {
+    swipe.current = { x: event.clientX, y: event.clientY, time: performance.now() }
+  }
+  const onFramePointerUp = (event: ReactPointerEvent<HTMLElement>) => {
+    const start = swipe.current
+    swipe.current = null
+    if (!start) return
+    const dx = event.clientX - start.x
+    const dy = event.clientY - start.y
+    if (
+      Math.abs(dx) > SWIPE_DISTANCE &&
+      Math.abs(dx) > Math.abs(dy) * 1.5 &&
+      performance.now() - start.time < 700
+    ) {
+      swiped.current = true // o clique que vem depois não conta como toque
+      if (dx < 0) onNext()
+      else onPrev()
+    }
   }
   useEffect(() => {
     // Foto já em cache: o evento de carregamento pode ter passado antes do React.
@@ -368,6 +415,10 @@ export function PhotoHero({
   // no iPhone. Dois cliques próximos, em menos de 400 ms, contam como toque duplo.
 
   const onTap = (event: MouseEvent<HTMLElement>) => {
+    if (swiped.current) {
+      swiped.current = false
+      return
+    }
     const rect = event.currentTarget.getBoundingClientRect()
     const x = event.clientX - rect.left
     const y = event.clientY - rect.top
@@ -395,7 +446,9 @@ export function PhotoHero({
   return (
     <section
       ref={heroRef}
-      className={`hero ${loaded ? 'is-loaded' : ''} ${entered ? 'is-entered' : ''}`}
+      className={`hero ${loaded ? 'is-loaded' : ''} ${entered ? 'is-entered' : ''} ${
+        phase !== 'idle' ? `is-switching-${phase}` : ''
+      }`}
       style={{ '--film': FILMS[film].filter } as CSSProperties}
       onPointerDown={onHeroPointerDown}
     >
@@ -422,12 +475,18 @@ export function PhotoHero({
         Curitiba — 2026
       </span>
       <span className="hero__side hero__side--right" aria-hidden>
-        Nº 001
+        Nº {String(index + 1).padStart(3, '0')}
       </span>
 
       <figure className="hero__figure">
         <div className="hero__card">
-          <div ref={frameRef} className="hero__frame" onClick={onTap}>
+          <div
+            ref={frameRef}
+            className="hero__frame"
+            onClick={onTap}
+            onPointerDown={onFramePointerDown}
+            onPointerUp={onFramePointerUp}
+          >
             {/* Luz ambiente: a própria foto, bem desfocada, atrás dela — como a luz
                 que uma tela joga na parede. Cresce e clareia com a música. */}
             <img className="hero__ambient" src={src} alt="" aria-hidden draggable={false} />
@@ -479,8 +538,16 @@ export function PhotoHero({
             </button>
           </figcaption>
           <div className="hero__meta">
-            <span>iPhone · 24mm · f/1.8 · 1/500s · dez 2026</span>
-            <span>01 / 01</span>
+            <span>{meta}</span>
+            <span className="hero__nav">
+              <button type="button" onClick={onPrev} aria-label="Foto anterior">
+                ‹
+              </button>
+              {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
+              <button type="button" onClick={onNext} aria-label="Próxima foto">
+                ›
+              </button>
+            </span>
           </div>
           <div className="hero__tools">
             <div className="hero__films" role="radiogroup" aria-label="Filme">

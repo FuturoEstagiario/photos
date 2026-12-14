@@ -4,6 +4,7 @@ import { PhotoHero } from './components/PhotoHero/PhotoHero'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
 import { findTracks, type Track } from './services/itunes'
 import { APPLE_MUSIC_PLAYLIST_URL, PLAYLIST_SEARCH_TERMS } from './config/playlist'
+import { PHOTOS } from './config/photos'
 import './App.css'
 
 // Usada se a busca na iTunes API falhar.
@@ -27,7 +28,21 @@ function App() {
 
   const music = useBackgroundMusic(tracks, { fadeSeconds: 6 })
 
-  // Atalhos de teclado: espaço ou M liga/desliga o som, → ou N pula a música.
+  // Galeria: foto atual, com volta ao início depois da última.
+  const [photoIndex, setPhotoIndex] = useState(0)
+  const prevPhoto = () => setPhotoIndex((i) => (i - 1 + PHOTOS.length) % PHOTOS.length)
+  const nextPhoto = () => setPhotoIndex((i) => (i + 1) % PHOTOS.length)
+
+  // Pré-carrega as fotos para a troca ser imediata.
+  useEffect(() => {
+    PHOTOS.forEach((p) => {
+      const img = new Image()
+      img.src = p.src
+    })
+  }, [])
+
+  // Atalhos de teclado: espaço ou M liga/desliga o som, N pula a música,
+  // ← e → trocam de foto.
   const { muted, playing, setMuted, next } = music
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -40,7 +55,9 @@ function App() {
         if (!playing && !muted) return
         setMuted(!muted)
       }
-      if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'n') next()
+      if (event.key.toLowerCase() === 'n') next()
+      if (event.key === 'ArrowRight') setPhotoIndex((i) => (i + 1) % PHOTOS.length)
+      if (event.key === 'ArrowLeft') setPhotoIndex((i) => (i - 1 + PHOTOS.length) % PHOTOS.length)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -50,20 +67,15 @@ function App() {
     <>
       <main>
         <PhotoHero
-          id="parque"
-          src="/photos/parque.webp"
-          alt="Árvores fazendo sombra sobre a grama de uma praça em Curitiba, com prédios ao fundo"
-          width={1179}
-          height={1562}
+          photo={PHOTOS[photoIndex]}
+          index={photoIndex}
+          total={PHOTOS.length}
+          onPrev={prevPhoto}
+          onNext={nextPhoto}
           title="photos"
-          caption="Curitiba"
           getMusicPulse={music.getMusicPulse}
           getSpectrum={music.getSpectrum}
         />
-
-        <section className="intro">
-          <p>Mais fotos em breve.</p>
-        </section>
       </main>
 
       {music.current && music.playing && !music.muted && (

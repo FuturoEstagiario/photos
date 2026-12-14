@@ -16,11 +16,14 @@ function read(photoId: string) {
  * de curtidas de todo mundo.
  */
 export function useLike(photoId: string) {
-  const [liked, setLiked] = useState(() => read(photoId))
+  const [stored, setStored] = useState(() => ({ id: photoId, liked: read(photoId) }))
+  // Trocou de foto: lê a curtida da nova.
+  if (stored.id !== photoId) setStored({ id: photoId, liked: read(photoId) })
+  const liked = stored.id === photoId ? stored.liked : read(photoId)
 
   const save = useCallback(
     (value: boolean) => {
-      setLiked(value)
+      setStored({ id: photoId, liked: value })
       try {
         if (value) localStorage.setItem(key(photoId), '1')
         else localStorage.removeItem(key(photoId))
