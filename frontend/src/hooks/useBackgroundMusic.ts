@@ -71,7 +71,8 @@ type Options = {
   fadeSeconds?: number
   /**
    * Volume da música de fundo (0 a 1), relativo ao volume do aparelho.
-   * Abaixo de 1 para ficar "de fundo". (No modo <audio> do iPhone o navegador
+   * O ouvido percebe volume em escala logarítmica: 0,3 (≈ −10 dB) soa como
+   * "metade do volume"; 0,5 soa quase igual ao máximo. (No modo <audio> do iPhone o navegador
    * ignora esse ajuste.)
    */
   volume?: number
@@ -101,7 +102,7 @@ type Voice = {
  * - 'element' (reserva): dois <audio> que se alternam; volume via `audio.volume`
  *   (no iPhone o volume não muda, então a troca é seca).
  */
-export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4, volume = 0.55 }: Options = {}) {
+export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4, volume = 0.3 }: Options = {}) {
   const [volumeControl] = useState(canControlVolume)
   const [index, setIndex] = useState<number | null>(null)
   const [muted, setMutedState] = useState(false)
