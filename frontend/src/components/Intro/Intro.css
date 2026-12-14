@@ -1,6 +1,4 @@
 .intro {
-  --ivory: 236 228 212;
-  --amber: 196 160 108;
   position: fixed;
   inset: 0;
   z-index: 200;
@@ -8,268 +6,120 @@
   overflow: hidden;
   border: 0;
   padding: 0;
-  background: transparent;
-  color: rgb(var(--ivory));
+  background: #0b0b0d;
+  color: #f3efff;
   cursor: pointer;
+  /* o dedo mexe no fluido em vez de rolar/dar zoom */
+  touch-action: none;
   -webkit-tap-highlight-color: transparent;
-  animation: intro-in 1.6s ease both;
+  animation: intro-in 1.4s ease both;
 }
 
 .intro:focus-visible {
   outline: none;
 }
 
-/* ---------- O olho por dentro ---------- */
-.intro__eye {
+.intro__fluid {
+  position: absolute;
+  inset: 0;
+}
+
+.intro__words {
   position: absolute;
   inset: 0;
   display: grid;
-  place-items: center;
-  opacity: 0;
+  place-content: center;
+  justify-items: center;
+  gap: 1.1rem;
+  pointer-events: none;
+  /* contorno escuro bem suave para o texto não sumir sobre o fluido claro */
+  text-shadow: 0 0 24px rgb(11 11 13 / 0.6);
 }
 
-/* A íris: um disco com fibras finas e um anel escuro na borda. O centro é
-   transparente (a pupila), e a sombra larga em volta faz o "branco" do olho,
-   aqui quase preto. Dilatar = escalar o disco inteiro. */
-.intro__iris {
-  position: relative;
-  width: 21vmin;
-  height: 21vmin;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    transparent 0 30%,
-    rgb(8 7 6) 31.5%,
-    rgb(var(--amber) / 0.55) 34%,
-    rgb(var(--amber) / 0.28) 52%,
-    rgb(90 70 48 / 0.9) 68%,
-    rgb(12 11 10) 72%
-  );
-  box-shadow:
-    0 0 0 45vmax rgb(17 16 15),
-    0 0 24px 4px rgb(var(--amber) / 0.25) inset;
-  will-change: transform;
-}
-
-/* Fibras da íris, girando de leve. */
-.intro__iris::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: repeating-conic-gradient(
-    rgb(var(--ivory) / 0.18) 0 1.2deg,
-    transparent 1.2deg 4.5deg
-  );
-  -webkit-mask: radial-gradient(circle, transparent 0 33%, #000 38% 62%, transparent 70%);
-  mask: radial-gradient(circle, transparent 0 33%, #000 38% 62%, transparent 70%);
-}
-
-/* Brilho (reflexo de luz no olho). */
-.intro__iris::after {
-  content: '';
-  position: absolute;
-  left: 58%;
-  top: 22%;
-  width: 11%;
-  height: 11%;
-  border-radius: 50%;
-  background: rgb(var(--ivory) / 0.85);
-  filter: blur(1px);
-}
-
-/* ---------- Pálpebras ---------- */
-.intro__lids {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 70% 45% at 50% 50%, #131315, #08080a 75%);
-}
-
-.intro__lids.is-fallback {
-  animation: fade-out 1.2s ease 0.8s forwards;
-}
-
-/* Linha de luz do olho fechado: respira, como alguém dormindo. */
-.intro__horizon {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(84vw, 520px);
-  height: 1px;
-  margin-left: calc(min(84vw, 520px) / -2);
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgb(var(--ivory) / 0.7) 30%,
-    rgb(var(--ivory)) 50%,
-    rgb(var(--ivory) / 0.7) 70%,
-    transparent
-  );
-  box-shadow: 0 0 18px rgb(var(--ivory) / 0.35);
-  animation: horizon-breathe 4.2s ease-in-out infinite;
+.intro__title {
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0.6em;
+  margin-right: -0.6em;
+  text-transform: uppercase;
+  animation: words-in 2s ease 0.6s both;
 }
 
 .intro__hint {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(50% + 3.2rem);
   font-size: 0.6rem;
   letter-spacing: 0.5em;
-  text-align: center;
+  margin-right: -0.5em;
   text-transform: uppercase;
-  opacity: 0.4;
+  opacity: 0.6;
   animation:
-    hint-in 2s ease 1.2s both,
-    hint-pulse 3.2s ease-in-out 3.2s infinite;
+    words-in 2s ease 1.2s both,
+    hint-pulse 3s ease-in-out 3.2s infinite;
 }
 
-/* ---------- Grão de filme ---------- */
-.intro__grain {
-  position: absolute;
-  inset: -50%;
-  pointer-events: none;
-  opacity: 0.09;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  animation: grain 0.9s steps(6) infinite;
-}
-
-/* ---------- Despertar ---------- */
+/* ---------- Abrindo: o fluido respinga e se dissolve ---------- */
 .intro.is-opening {
   pointer-events: none;
+  animation: dissolve 1.5s cubic-bezier(0.4, 0, 0.2, 1) 0.5s forwards;
 }
 
-.intro.is-opening .intro__eye {
-  opacity: 1;
+.intro.is-opening .intro__fluid {
+  animation: fluid-out 2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
 }
 
-/* Olha em volta (gira de leve, encolhe a pupila com a luz)... e dilata. */
-.intro.is-opening .intro__iris {
-  animation: iris-look 3.3s cubic-bezier(0.65, 0, 0.25, 1) forwards;
+.intro.is-opening :is(.intro__title, .intro__hint) {
+  animation: words-out 0.7s ease forwards;
 }
 
-.intro.is-opening .intro__iris::before {
-  animation: fibers 3.3s ease-in-out forwards;
-}
-
-.intro.is-opening .intro__horizon {
-  animation: horizon-out 0.6s ease forwards;
-}
-
-.intro.is-opening .intro__hint {
-  animation: hint-out 0.6s ease forwards;
-}
-
-.intro.is-opening .intro__grain {
-  animation:
-    grain 0.9s steps(6) infinite,
-    fade-out 1s ease 2.4s forwards;
-}
-
-/* ---------- Animações ---------- */
 @keyframes intro-in {
   from {
     opacity: 0;
   }
 }
 
-@keyframes horizon-breathe {
-  50% {
-    transform: scaleX(0.7);
-    opacity: 0.55;
-  }
-}
-
-@keyframes hint-in {
+@keyframes words-in {
   from {
     opacity: 0;
+    letter-spacing: 1em;
+    filter: blur(6px);
   }
 }
 
 @keyframes hint-pulse {
   50% {
-    opacity: 0.18;
+    opacity: 0.3;
   }
 }
 
-@keyframes grain {
-  0% {
-    transform: translate(0, 0);
+@keyframes words-out {
+  to {
+    opacity: 0;
+    letter-spacing: 1.1em;
+    filter: blur(8px);
   }
-  20% {
-    transform: translate(-6%, 4%);
+}
+
+/* O fundo escuro some antes, deixando o fluido sobre a foto por um instante. */
+@keyframes dissolve {
+  to {
+    background-color: transparent;
   }
-  40% {
-    transform: translate(5%, -7%);
-  }
-  60% {
-    transform: translate(-3%, 8%);
-  }
-  80% {
-    transform: translate(7%, 2%);
+}
+
+@keyframes fluid-out {
+  /* segura um instante para o respingo do toque aparecer */
+  35% {
+    opacity: 1;
+    transform: scale(1.02);
   }
   100% {
-    transform: translate(-4%, -5%);
-  }
-}
-
-@keyframes iris-look {
-  0% {
-    transform: translateX(-8%) scale(1.04);
-  }
-  24% {
-    transform: translateX(-8%) scale(1.04);
-  }
-  /* acorda: olha para o centro e a pupila fecha com a luz */
-  38% {
-    transform: translateX(0) scale(0.92);
-  }
-  50% {
-    transform: translateX(0) scale(0.95);
-  }
-  /* e então se abre por inteiro: a pupila vira a tela */
-  100% {
-    transform: scale(26);
-  }
-}
-
-@keyframes fibers {
-  to {
-    transform: rotate(40deg);
-  }
-}
-
-@keyframes horizon-out {
-  to {
-    transform: scaleX(0.2);
     opacity: 0;
-  }
-}
-
-@keyframes hint-out {
-  to {
-    opacity: 0;
-    letter-spacing: 0.9em;
-    filter: blur(6px);
-  }
-}
-
-@keyframes fade-out {
-  to {
-    opacity: 0;
+    transform: scale(1.12);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .intro__horizon,
-  .intro__hint,
-  .intro__grain {
+  .intro.is-opening .intro__fluid {
     animation: none;
-  }
-  .intro.is-opening {
-    animation: fade-out 0.8s ease forwards;
-  }
-  .intro.is-opening .intro__iris {
-    animation: none;
+    opacity: 0;
   }
 }
