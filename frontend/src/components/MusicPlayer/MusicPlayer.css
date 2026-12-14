@@ -20,11 +20,12 @@
   /* cabe sempre acima dos botões, sem encostar no topo da tela */
   max-height: min(440px, calc(100svh - 7.5rem));
   overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 0.08);
+  /* mesmo vidro fosco da pílula de botões */
+  border: 1px solid rgb(255 255 255 / 0.1);
   border-radius: 20px;
-  background: rgb(16 16 18 / 0.9);
-  backdrop-filter: blur(22px) saturate(1.4);
-  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  background: rgb(20 20 22 / 0.55);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
   box-shadow: 0 18px 48px -12px rgb(0 0 0 / 0.6);
   opacity: 0;
   transform: translateY(10px) scale(0.98);
@@ -304,7 +305,6 @@
   margin: 0 8px 0 2px;
 }
 
-
 /* No celular, com o volume aberto, o "tocando agora" sai para dar espaço. */
 :root[data-volume-open] .now-playing {
   opacity: 0;
@@ -315,47 +315,64 @@
   transition: opacity 0.25s ease;
 }
 
-/* Painel com o player completo (cartão): o cartão já tem fundo e borda. */
-.music-player__panel--card {
-  width: auto;
-  max-height: none;
-  overflow: visible;
+/* Capa da música, redonda, com o anel de progresso em volta. */
+.music-player__cover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
   border: 0;
-  border-radius: 24px;
-  background: none;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  border-radius: 50%;
+  background: transparent;
+  color: rgb(255 255 255 / 0.7);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.music-player__panel--card .music-card {
-  width: min(360px, calc(100vw - 2rem));
+.music-player__cover img,
+.music-player__cover > span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: rgb(255 255 255 / 0.08);
+  font-size: 0.8rem;
 }
 
-/* Player completo fixo na lateral (telas largas de computador). */
-.music-dock {
-  display: none;
+/* a capa gira devagar enquanto a música toca, como um disco */
+.music-player.is-playing .music-player__cover img {
+  animation: cover-spin 14s linear infinite;
 }
 
-@media (min-width: 1200px) and (hover: hover) {
-  .music-dock {
-    position: fixed;
-    right: 1.5rem;
-    bottom: 1.25rem;
-    z-index: 90;
-    display: block;
-    animation: music-dock-in 1.2s ease 2.2s both;
-  }
-  /* com o player na lateral, a pílula de baixo e o "tocando agora" saem */
-  .music-player,
-  a.now-playing {
-    display: none;
+@keyframes cover-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
-@keyframes music-dock-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
+.music-player__cover svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  fill: none;
+  pointer-events: none;
+}
+
+.music-player__ring-track {
+  stroke: rgb(255 255 255 / 0.1);
+  stroke-width: 1.5;
+}
+
+.music-player__ring {
+  stroke: rgb(255 255 255 / 0.75);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  transition: stroke-dashoffset 0.25s linear;
 }

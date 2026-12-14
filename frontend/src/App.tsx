@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { MusicPlayer } from './components/MusicPlayer/MusicPlayer'
 import { PhotoHero } from './components/PhotoHero/PhotoHero'
 import { Intro } from './components/Intro/Intro'
-import { MusicCard } from './components/MusicCard/MusicCard'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
 import { findTracks, type Track } from './services/itunes'
 import { APPLE_MUSIC_PLAYLIST_URL, PLAYLIST } from './config/playlist'
@@ -76,24 +75,6 @@ function App() {
     // mexeu no volume com o som desligado: liga de novo
     if (music.muted && value > 0) music.setMuted(false)
   }
-  const isPlaying = music.playing && !music.muted
-  const musicCard = tracks && (
-    <MusicCard
-      tracks={tracks}
-      index={music.index}
-      playing={music.playing}
-      muted={music.muted}
-      volume={volumeLevel}
-      onVolume={onVolume}
-      onPlayPause={() => music.setMuted(isPlaying)}
-      onNext={music.next}
-      onPrevious={music.previous}
-      onSelect={music.select}
-      getProgress={music.getProgress}
-      onSeek={music.seek}
-    />
-  )
-
   return (
     <>
       <main>
@@ -126,26 +107,18 @@ function App() {
       )}
 
       {started && tracks && (
-        // Computador (tela larga): o player completo fica fixo na lateral direita.
-        <div className="music-dock">{musicCard}</div>
-      )}
-
-      {started && tracks && (
         <MusicPlayer
-          panel={musicCard}
           tracks={tracks}
           index={music.index}
           playing={music.playing}
           muted={music.muted}
           onToggleMute={() => music.setMuted(!music.muted)}
           volume={volumeLevel}
-          onVolume={(value) => {
-            changeVolume(value)
-            // mexeu no volume com o som desligado: liga de novo
-            if (music.muted && value > 0) music.setMuted(false)
-          }}
+          onVolume={onVolume}
           onSelect={music.select}
           onNext={music.next}
+          onPrevious={music.previous}
+          getProgress={music.getProgress}
         />
       )}
     </>
