@@ -221,8 +221,8 @@
 .music-player__button {
   display: grid;
   place-content: center;
-  width: 2.9rem;
-  height: 2.9rem;
+  width: 3.2rem;
+  height: 3.2rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -320,8 +320,8 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 2.9rem;
-  height: 2.9rem;
+  width: 3.2rem;
+  height: 3.2rem;
   padding: 0;
   border: 0;
   border-radius: 12px;
@@ -335,9 +335,9 @@
 .music-player__cover > span {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
   object-fit: cover;
   background: rgb(255 255 255 / 0.08);
   font-size: 0.85rem;
@@ -369,12 +369,12 @@
 @media (max-width: 640px) {
   .music-player__button,
   .music-player__cover {
-    width: 2.6rem;
-    height: 2.6rem;
+    width: 2.8rem;
+    height: 2.8rem;
   }
   .music-player__cover img,
   .music-player__cover > span {
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
   }
 }

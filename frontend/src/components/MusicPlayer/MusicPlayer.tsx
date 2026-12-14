@@ -147,7 +147,7 @@ export function MusicPlayer({
           title={track ? `${track.trackName} · ${track.artistName}` : undefined}
         >
           {track?.artworkUrl100 ? (
-            <img src={track.artworkUrl100} alt="" width={36} height={36} />
+            <img src={track.artworkUrl100} alt="" width={40} height={40} />
           ) : (
             <span aria-hidden>♪</span>
           )}
@@ -173,7 +173,7 @@ export function MusicPlayer({
           aria-label="Música anterior"
           title="Anterior"
         >
-          <PrevIcon size={20} />
+          <PrevIcon size={22} />
         </button>
         <button
           type="button"
@@ -182,7 +182,7 @@ export function MusicPlayer({
           aria-label="Próxima música"
           title="Próxima"
         >
-          <NextIcon size={20} />
+          <NextIcon size={22} />
         </button>
         <div className={`music-player__volume ${volumeOpen ? 'is-open' : ''}`}>
           <button
@@ -193,7 +193,7 @@ export function MusicPlayer({
             aria-label={muted ? 'Ligar música' : 'Desligar música'}
             title={muted ? 'Ligar som' : 'Desligar som'}
           >
-            {muted || volume === 0 ? <MutedIcon size={20} /> : <VolumeIcon size={20} />}
+            {muted || volume === 0 ? <MutedIcon size={22} /> : <VolumeIcon size={22} />}
           </button>
           <span className="music-player__slider">
             <ElasticSlider
@@ -224,7 +224,7 @@ export function MusicPlayer({
           aria-label={open ? 'Fechar lista de músicas' : 'Abrir lista de músicas'}
           title="Músicas"
         >
-          {open ? <CloseIcon size={20} /> : <PlaylistIcon size={20} />}
+          {open ? <CloseIcon size={22} /> : <PlaylistIcon size={22} />}
         </button>
       </div>
     </div>
