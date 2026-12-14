@@ -102,55 +102,52 @@
   gap: 0.9rem;
   /* mesma largura da foto atual (altura máxima × proporção, sem passar da tela) */
   width: min(100%, calc(var(--photo-h) * var(--ar, 0.75)));
-  margin-top: 0.5rem;
+  margin-top: 1.1rem;
   position: relative;
   z-index: 1;
   transition: width 0.3s ease;
 }
 
-/* ---------- Carrossel ---------- */
-/* Ocupa a largura toda da tela; cada foto é uma "página" que encaixa no centro. */
+/* ---------- Carrossel em profundidade ---------- */
+/* Palco 3D do tamanho da foto; as fotos ficam empilhadas no centro e o
+   JavaScript as posiciona em fila (frente, atrás à direita…). */
 .hero__carousel {
-  display: flex;
-  width: calc(100% + 2.5rem);
-  /* folga em cima e embaixo para a luz em volta da foto não ser cortada */
-  margin: -40px -1.25rem -64px;
   position: relative;
-  pointer-events: none;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.hero__carousel::-webkit-scrollbar {
-  display: none;
-}
-
-/* Arrastando com o mouse: sem encaixe até soltar. */
-.hero__carousel.is-dragging {
-  scroll-snap-type: none;
-  cursor: grabbing;
+  width: calc(100% + 2.5rem);
+  margin: 0 -1.25rem;
+  height: calc(var(--photo-h) + 8px);
+  /* cada foto tem a própria perspectiva; a ordem (quem fica na frente) é pelo
+     z-index, assim quem está chegando nunca some atrás de quem está saindo */
+  /* arrastar para os lados é com o site; para cima/baixo continua normal */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .hero__slide {
-  flex: 0 0 100%;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* do tamanho da foto (sem isso, a posição no meio da tela a encolheria) */
+  width: max-content;
   display: flex;
-  justify-content: center;
-  align-items: center;
-  scroll-snap-align: center;
-  /* uma foto por vez, mesmo num deslize forte */
-  scroll-snap-stop: always;
-  /* espaço para a luz da moldura não ser cortada */
-  padding: 46px 1.25rem 78px;
-  pointer-events: none;
-  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  will-change: transform, opacity;
+  cursor: grab;
 }
 
-.hero__frame {
-  pointer-events: auto;
+.hero__slide.is-active {
+  cursor: auto;
+}
+
+.hero__tint {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: 12px;
+  background: #050506;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .hero__slide:not(.is-active) .hero__frame {
@@ -166,8 +163,8 @@
   display: flex;
   min-height: 0;
   max-height: 100%;
-  /* sem zoom no toque duplo; arrastar para os lados rola o carrossel */
-  touch-action: pan-x pan-y;
+  /* sem zoom no toque duplo; arrastar para os lados passa as fotos */
+  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -182,7 +179,7 @@
   /* "Filme" escolhido (troca com transição suave). */
   filter: var(--film);
   transition: filter 0.9s ease;
-  max-width: 100%;
+  max-width: calc(100vw - 2.5rem);
   max-height: var(--photo-h);
   width: auto;
   height: auto;
@@ -740,23 +737,7 @@
   }
 }
 
-/* Troca da última para a primeira: um fundido rápido em vez de voltar rolando. */
-.hero__carousel {
-  transition: opacity 0.28s ease;
-}
-
-.hero__carousel.is-fading {
-  opacity: 0;
-}
-
-.hero__carousel.is-animating {
-  scroll-snap-type: none;
-}
-
 /* ---------- Cartão (referência: Holo Card do React Bits) ---------- */
-.hero__slide {
-  perspective: none;
-}
 
 /* Sombra embaixo do cartão: se afasta quando ele "levanta" e corre para o lado
    oposto da inclinação. Desfoque fixo; só o transform muda. */

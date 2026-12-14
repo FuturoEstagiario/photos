@@ -225,106 +225,118 @@ export function PhotoHero({
     setPalette(dominantColors(img))
     setLoaded(true)
   }
-  // ---------- Carrossel ----------
-  // Rolagem nativa do navegador com "encaixe" (scroll-snap): no iPhone é a mesma
-  // física do app Fotos, com inércia, rodando fora do JavaScript, por isso é fluida.
-  // - `index` (legenda, contador) muda assim que a foto passa da metade;
-  // - `settled` (luz, inclinação, cores) só muda quando o carrossel para.
-  const scrollerRef = useRef<HTMLDivElement>(null)
+  // ---------- Carrossel em profundidade ----------
+  // Inspirado no Depth Carousel do React Bits: as fotos ficam em fila, uma atrás
+  // da outra. A da frente fica no centro; a próxima espera atrás e à direita,
+  // menor, mais escura e levemente girada. Ao passar, a da frente sai para a
+  // esquerda se apagando e a de trás vem para a frente. Dá a volta (3 → 1).
+  // Tudo é calculado a partir de uma posição contínua `pos` (0, 1, 2… e frações
+  // durante o arraste), então dedo, setas, miniaturas e troca automática usam o
+  // mesmo movimento.
+  const stageRef = useRef<HTMLDivElement>(null)
+  const slideRefs = useRef<(HTMLDivElement | null)[]>([])
+  const tintRefs = useRef<(HTMLSpanElement | null)[]>([])
   const [settled, setSettled] = useState(index)
   const indexRef = useRef(index)
   useEffect(() => {
     indexRef.current = index
   }, [index])
+  const pos = useRef(index)
+  const tween = useRef(0)
 
-  // Passagem pelos botões/teclado/automática: animação própria, com aceleração e
-  // freada suaves (a rolagem "smooth" do navegador varia muito de um para outro).
-  const anim = useRef(0)
-  const stopAnim = () => {
-    window.cancelAnimationFrame(anim.current)
-    anim.current = 0
-    scrollerRef.current?.classList.remove('is-animating')
+  const DEPTH = 220 // px de profundidade por foto
+  const SPREAD = 0.3 // deslocamento para o lado, em larguras de foto
+  const TILT = 18 // graus de giro da foto de trás
+  const FALLOFF = 0.35 // quanto escurece a cada foto para trás
+
+  /** Distância (com volta) da foto i até a posição atual: 0 = na frente. */
+  const offsetOf = (i: number, p: number) => {
+    let d = i - p
+    d = ((d % total) + total) % total
+    if (d > total / 2) d -= total
+    return d
   }
-  const scrollToIndex = (i: number, smooth = true) => {
-    const el = scrollerRef.current
-    if (!el) return
-    stopAnim()
-    const to = i * el.clientWidth
-    const from = el.scrollLeft
-    if (!smooth || from === to) {
-      el.scrollLeft = to
-      return
+
+  const layout = (p: number) => {
+    const stage = stageRef.current
+    if (!stage) return
+    for (let i = 0; i < total; i++) {
+      const el = slideRefs.current[i]
+      if (!el) continue
+      const d = offsetOf(i, p)
+      const back = Math.max(0, d)
+      const w = el.offsetWidth || 300
+      // Atrás (d > 0): à direita, mais fundo e girada. Saindo (d < 0): desliza
+      // para a esquerda e afunda para trás da que está chegando, se apagando.
+      const tx = d >= 0 ? SPREAD * w * d : 0.95 * w * d
+      const tz = d >= 0 ? -DEPTH * d : DEPTH * 1.3 * d
+      const ry = d >= 0 ? -TILT * Math.min(1, d) : 8 * d
+      const opacity = d < 0 ? Math.max(0, 1 + d * 1.7) : back > 1.5 ? 0 : 1
+      el.style.transform = `translate(-50%, -50%) perspective(1400px) translate3d(${tx.toFixed(1)}px, 0, ${tz.toFixed(1)}px) rotateY(${ry.toFixed(2)}deg)`
+      el.style.opacity = opacity.toFixed(3)
+      // quem está saindo fica sempre por baixo de quem está chegando
+      el.style.zIndex = String(Math.round(d < 0 ? 50 + d * 10 : 100 - d * 10))
+      // Foto já apagada (saiu pela frente) não pode receber toques.
+      el.style.pointerEvents = opacity < 0.05 ? 'none' : ''
+      const tint = tintRefs.current[i]
+      if (tint) tint.style.opacity = Math.min(0.85, back * FALLOFF * 1.6).toFixed(3)
     }
-    const duration = Math.min(900, 520 + Math.abs(to - from) * 0.25)
+  }
+
+  const focusOf = (p: number) => ((Math.round(p) % total) + total) % total
+
+  const notify = (i: number) => {
+    if (i !== indexRef.current) {
+      indexRef.current = i
+      onSelect(i)
+    }
+  }
+
+  /** Anima a posição até `target` (desacelerando no fim, como "power3.out"). */
+  const tweenTo = (target: number, ms = 750) => {
+    window.cancelAnimationFrame(tween.current)
+    heroRef.current?.classList.add('is-scrolling')
+    const from = pos.current
     const start = performance.now()
-    const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
-    el.classList.add('is-animating')
+    const ease = (t: number) => 1 - (1 - t) ** 3
+    notify(focusOf(target))
     const step = (now: number) => {
-      const t = Math.min(1, (now - start) / duration)
-      el.scrollLeft = from + (to - from) * ease(t)
-      if (t < 1) anim.current = window.requestAnimationFrame(step)
-      else stopAnim()
-    }
-    anim.current = window.requestAnimationFrame(step)
-  }
-  /** Pulo longo (última → primeira): apaga, troca e acende, em vez de voltar rolando. */
-  const fadeTo = (i: number) => {
-    const el = scrollerRef.current
-    if (!el) return
-    stopAnim()
-    el.classList.add('is-fading')
-    window.setTimeout(() => {
-      el.scrollLeft = i * el.clientWidth
-      el.classList.remove('is-fading')
-    }, 280)
-  }
-  const goTo = (i: number) => {
-    const target = Math.max(0, Math.min(total - 1, i))
-    if (Math.abs(target - indexRef.current) > 1) fadeTo(target)
-    else scrollToIndex(target)
-  }
-  // Nas pontas, as setas dão a volta (da última para a primeira).
-  const goNext = () => goTo((indexRef.current + 1) % total)
-  const goPrev = () => goTo((indexRef.current - 1 + total) % total)
-
-  useEffect(() => {
-    const el = scrollerRef.current
-    if (!el) return
-    let timer = 0
-    const settle = () => {
-      heroRef.current?.classList.remove('is-scrolling')
-      const i = Math.round(el.scrollLeft / el.clientWidth)
-      setSettled(Math.max(0, Math.min(total - 1, i)))
-    }
-    const onScroll = () => {
-      heroRef.current?.classList.add('is-scrolling')
-      const i = Math.max(0, Math.min(total - 1, Math.round(el.scrollLeft / el.clientWidth)))
-      if (i !== indexRef.current) {
-        indexRef.current = i
-        onSelect(i)
+      const t = Math.min(1, (now - start) / ms)
+      pos.current = from + (target - from) * ease(t)
+      layout(pos.current)
+      if (t < 1) {
+        tween.current = window.requestAnimationFrame(step)
+        return
       }
-      // Fallback para navegadores sem o evento "scrollend".
-      window.clearTimeout(timer)
-      timer = window.setTimeout(settle, 140)
+      pos.current = ((target % total) + total) % total
+      layout(pos.current)
+      heroRef.current?.classList.remove('is-scrolling')
+      setSettled(focusOf(target))
     }
-    // Tela girou / janela mudou de tamanho: mantém a foto atual no centro.
-    const onResize = () => {
-      el.scrollLeft = indexRef.current * el.clientWidth
-    }
-    el.addEventListener('scroll', onScroll, { passive: true })
-    el.addEventListener('scrollend', settle)
+    tween.current = window.requestAnimationFrame(step)
+  }
+
+  /** Vai até a foto i pelo caminho mais curto (dando a volta se for o caso). */
+  const goTo = (i: number) => {
+    const target = ((i % total) + total) % total
+    let delta = target - pos.current
+    delta = ((delta % total) + total) % total
+    if (delta > total / 2) delta -= total
+    if (Math.abs(delta) < 0.001) return
+    tweenTo(pos.current + delta)
+  }
+  const goNext = () => tweenTo(Math.round(pos.current) + 1)
+  const goPrev = () => tweenTo(Math.round(pos.current) - 1)
+
+  // Posição inicial e quando a tela muda de tamanho.
+  useEffect(() => {
+    layout(pos.current)
+    const onResize = () => layout(pos.current)
     window.addEventListener('resize', onResize)
     return () => {
-      window.clearTimeout(timer)
-      el.removeEventListener('scroll', onScroll)
-      el.removeEventListener('scrollend', settle)
       window.removeEventListener('resize', onResize)
+      window.cancelAnimationFrame(tween.current)
     }
-  }, [total, onSelect])
-
-  // Começa na foto atual (sem animação).
-  useEffect(() => {
-    scrollToIndex(indexRef.current, false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -334,40 +346,68 @@ export function PhotoHero({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settled])
 
-  // Computador: arrastar com o mouse também passa as fotos (no celular e no
-  // trackpad a rolagem nativa já faz isso).
-  const mouseDrag = useRef<{ x: number; left: number; moved: boolean } | null>(null)
+  // Arrastar (dedo ou mouse): a fila acompanha; ao soltar, segue o embalo e
+  // assenta na foto mais próxima.
+  const drag = useRef<{
+    x: number
+    y: number
+    start: number
+    lastX: number
+    lastT: number
+    v: number
+    on: boolean
+  } | null>(null)
   const dragged = useRef(false) // houve arraste: o clique seguinte não é toque
-  const onScrollerPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    dragged.current = false
-    stopAnim()
-    if (event.pointerType !== 'mouse' || event.button !== 0) return
-    const el = event.currentTarget
-    mouseDrag.current = { x: event.clientX, left: el.scrollLeft, moved: false }
+  const stepPx = () => {
+    const el = slideRefs.current[indexRef.current]
+    return Math.max(60, (el?.offsetWidth ?? 300) * 0.7)
   }
-  const onScrollerPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const d = mouseDrag.current
+  const onStagePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    dragged.current = false
+    if (total < 2 || (event.pointerType === 'mouse' && event.button !== 0)) return
+    drag.current = {
+      x: event.clientX,
+      y: event.clientY,
+      start: pos.current,
+      lastX: event.clientX,
+      lastT: performance.now(),
+      v: 0,
+      on: false,
+    }
+  }
+  const onStagePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current
     if (!d) return
     const dx = event.clientX - d.x
-    if (!d.moved) {
-      if (Math.abs(dx) < 6) return
-      d.moved = true
+    const dy = event.clientY - d.y
+    if (!d.on) {
+      if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return
+      d.on = true
+      window.cancelAnimationFrame(tween.current)
+      d.start = pos.current
+      d.x = event.clientX
       event.currentTarget.setPointerCapture(event.pointerId)
-      event.currentTarget.classList.add('is-dragging')
+      heroRef.current?.classList.add('is-scrolling')
     }
-    event.currentTarget.scrollLeft = d.left - dx
+    const now = performance.now()
+    d.v = (event.clientX - d.lastX) / Math.max(1, now - d.lastT)
+    d.lastX = event.clientX
+    d.lastT = now
+    pos.current = d.start - (event.clientX - d.x) / stepPx()
+    layout(pos.current)
+    notify(focusOf(pos.current))
   }
-  const onScrollerPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const d = mouseDrag.current
-    mouseDrag.current = null
-    if (!d?.moved) return
+  const onStagePointerUp = () => {
+    const d = drag.current
+    drag.current = null
+    if (!d?.on) return
     dragged.current = true
-    const el = event.currentTarget
-    el.classList.remove('is-dragging')
-    const dx = event.clientX - d.x
-    const from = Math.round(d.left / el.clientWidth)
-    const to = Math.abs(dx) > el.clientWidth * 0.12 ? from + (dx < 0 ? 1 : -1) : from
-    goTo(to)
+    // Embalo: projeta para onde a fila iria com a velocidade do dedo.
+    const projected = pos.current - (d.v * 180) / stepPx()
+    let target = Math.round(projected)
+    // no máximo uma foto por gesto
+    target = Math.max(Math.round(d.start) - 1, Math.min(Math.round(d.start) + 1, target))
+    tweenTo(target, 650)
   }
 
   // Atalhos ← e → trocam de foto.
@@ -748,20 +788,25 @@ export function PhotoHero({
         style={{ '--ar': photos[index].width / photos[index].height } as CSSProperties}
       >
         <div
-          ref={scrollerRef}
+          ref={stageRef}
           className="hero__carousel"
-          onPointerDown={onScrollerPointerDown}
-          onPointerMove={onScrollerPointerMove}
-          onPointerUp={onScrollerPointerUp}
-          onPointerCancel={onScrollerPointerUp}
+          onPointerDown={onStagePointerDown}
+          onPointerMove={onStagePointerMove}
+          onPointerUp={onStagePointerUp}
+          onPointerCancel={onStagePointerUp}
         >
           {photos.map((p, i) => {
             const active = i === settled
             return (
               <div
                 key={p.id}
+                ref={(el) => {
+                  slideRefs.current[i] = el
+                }}
                 className={`hero__slide ${active ? 'is-active' : ''}`}
                 aria-hidden={i !== index}
+                // tocar na foto de trás traz ela para a frente
+                onClick={i !== index ? () => !dragged.current && goTo(i) : undefined}
               >
                 <div
                   ref={active ? frameRef : undefined}
@@ -786,6 +831,7 @@ export function PhotoHero({
                     }}
                     onLoad={(e) => {
                       if (i === settled) readColors(e.currentTarget)
+                      layout(pos.current) // agora a foto tem tamanho: reposiciona a fila
                     }}
                     className="hero__photo"
                     src={p.src}
@@ -816,6 +862,14 @@ export function PhotoHero({
                     </>
                   )}
                 </div>
+                {/* Escurece as fotos que estão atrás na fila. */}
+                <span
+                  className="hero__tint"
+                  ref={(el) => {
+                    tintRefs.current[i] = el
+                  }}
+                  aria-hidden
+                />
               </div>
             )
           })}
