@@ -537,6 +537,74 @@ export function useBackgroundMusic(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // ---------- Posição na faixa (barra de progresso do player) ----------
+
+  /** Onde a faixa atual está agora e quanto ela dura (segundos). */
+  const getProgress = useCallback(() => {
+    const ctx = ctxRef.current
+    const voice = voiceRef.current
+    if (engine.current === 'webaudio' && ctx && voice) {
+      const position = Math.min(voice.duration, Math.max(0, ctx.currentTime - voice.startedAt))
+      return { position, duration: voice.duration }
+    }
+    const el = currentEl.current
+    if (el && Number.isFinite(el.duration))
+      return { position: el.currentTime, duration: el.duration }
+    return { position: 0, duration: 0 }
+  }, [])
+
+  /** Pula para um ponto da faixa atual (segundos). */
+  const seek = useCallback((seconds: number) => {
+    const ctx = ctxRef.current
+    const voice = voiceRef.current
+    if (engine.current === 'webaudio' && ctx && voice) {
+      const offset = Math.min(Math.max(0, seconds), Math.max(0, voice.duration - 0.05))
+      // Uma fonte de áudio não volta no tempo: cria outra começando do ponto
+      // escolhido, no mesmo volume, e para a antiga.
+      const source = ctx.createBufferSource()
+      source.buffer = voice.source.buffer
+      source.connect(voice.gain)
+      source.start(0, offset)
+      try {
+        voice.source.stop()
+      } catch {
+        // já tinha parado
+      }
+      voice.source = source
+      voice.startedAt = ctx.currentTime - offset
+      advancing.current = false
+      return
+    }
+    const el = currentEl.current
+    if (el && Number.isFinite(el.duration))
+      el.currentTime = Math.min(Math.max(0, seconds), el.duration)
+  }, [])
+
+  // Histórico para o botão "anterior".
+  const history = useRef<number[]>([])
+  useEffect(() => {
+    if (index === null) return
+    const h = history.current
+    if (h[h.length - 1] !== index) h.push(index)
+    if (h.length > 50) h.shift()
+  }, [index])
+
+  /** Anterior: volta ao começo da faixa; se já está no começo, vai para a anterior. */
+  const previous = useCallback(() => {
+    if (getProgress().position > 3) {
+      seek(0)
+      return
+    }
+    const h = history.current
+    if (h.length < 2) {
+      seek(0)
+      return
+    }
+    h.pop() // a atual
+    const prev = h.pop()!
+    select(prev)
+  }, [getProgress, seek, select])
+
   const current = tracks && index !== null ? (tracks[index] ?? null) : null
 
   const pulse = useRef({ previous: 0, risePeak: 0.01, energyPeak: 0.05 })
@@ -615,6 +683,9 @@ export function useBackgroundMusic(
     setMuted,
     select,
     next,
+    previous,
+    getProgress,
+    seek,
     debug,
     getMusicPulse,
     getSpectrum,

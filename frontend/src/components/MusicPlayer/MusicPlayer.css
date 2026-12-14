@@ -304,14 +304,6 @@
   margin: 0 8px 0 2px;
 }
 
-/* No computador o volume fica na lateral da tela (barra vertical): aqui não abre. */
-@media (min-width: 900px) and (hover: hover) {
-  .music-player__volume:hover .music-player__slider,
-  .music-player__volume:focus-within .music-player__slider {
-    width: 0;
-    opacity: 0;
-  }
-}
 
 /* No celular, com o volume aberto, o "tocando agora" sai para dar espaço. */
 :root[data-volume-open] .now-playing {
@@ -321,4 +313,50 @@
 
 .now-playing {
   transition: opacity 0.25s ease;
+}
+
+/* Painel com o player completo (cartão): o cartão já tem fundo e borda. */
+.music-player__panel--card {
+  width: auto;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.music-player__panel--card .music-card {
+  width: min(320px, calc(100vw - 2rem));
+}
+
+/* Player completo fixo na lateral (telas largas de computador). */
+.music-dock {
+  display: none;
+}
+
+@media (min-width: 1200px) and (hover: hover) {
+  .music-dock {
+    position: fixed;
+    right: 2rem;
+    top: 50%;
+    z-index: 90;
+    display: block;
+    transform: translateY(-50%);
+    animation: music-dock-in 1.2s ease 2.2s both;
+  }
+  /* com o player na lateral, a pílula de baixo e o "tocando agora" saem */
+  .music-player,
+  a.now-playing {
+    display: none;
+  }
+}
+
+@keyframes music-dock-in {
+  from {
+    opacity: 0;
+    transform: translate(12px, -50%);
+  }
 }

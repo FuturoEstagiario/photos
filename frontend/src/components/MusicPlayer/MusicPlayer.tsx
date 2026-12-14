@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Track } from '../../services/itunes'
 import { APPLE_MUSIC_PLAYLIST_URL } from '../../config/playlist'
 import { CloseIcon, MutedIcon, NextIcon, PlaylistIcon, VolumeIcon } from '../Icons/Icons'
@@ -17,6 +17,8 @@ type Props = {
   onVolume: (value: number) => void
   onSelect: (index: number) => void
   onNext: () => void
+  /** Conteúdo do painel que abre no botão de lista (o player completo). */
+  panel?: ReactNode
 }
 
 export function MusicPlayer({
@@ -29,6 +31,7 @@ export function MusicPlayer({
   onVolume,
   onSelect,
   onNext,
+  panel,
 }: Props) {
   const [open, setOpen] = useState(false)
   const listRef = useRef<HTMLUListElement>(null)
@@ -66,56 +69,62 @@ export function MusicPlayer({
 
   return (
     <div className={`music-player ${open ? 'is-open' : ''}`}>
-      <div className="music-player__panel" aria-hidden={!open}>
-        <div className="music-player__head">
-          <span>Playlist</span>
-          <span className="music-player__count">
-            {tracks.length} {tracks.length === 1 ? 'música' : 'músicas'}
-          </span>
+      {panel ? (
+        <div className="music-player__panel music-player__panel--card" aria-hidden={!open}>
+          {panel}
         </div>
-        <ul className="music-player__list" ref={listRef}>
-          {tracks.map((track, i) => {
-            const current = i === index
-            return (
-              <li key={track.previewUrl}>
-                <button
-                  type="button"
-                  className={`music-player__track ${current ? 'is-current' : ''}`}
-                  onClick={() => onSelect(i)}
-                  aria-current={current}
-                >
-                  {track.artworkUrl100 ? (
-                    <img src={track.artworkUrl100} alt="" width={40} height={40} />
-                  ) : (
-                    <span className="music-player__art" aria-hidden>
-                      ♪
+      ) : (
+        <div className="music-player__panel" aria-hidden={!open}>
+          <div className="music-player__head">
+            <span>Playlist</span>
+            <span className="music-player__count">
+              {tracks.length} {tracks.length === 1 ? 'música' : 'músicas'}
+            </span>
+          </div>
+          <ul className="music-player__list" ref={listRef}>
+            {tracks.map((track, i) => {
+              const current = i === index
+              return (
+                <li key={track.previewUrl}>
+                  <button
+                    type="button"
+                    className={`music-player__track ${current ? 'is-current' : ''}`}
+                    onClick={() => onSelect(i)}
+                    aria-current={current}
+                  >
+                    {track.artworkUrl100 ? (
+                      <img src={track.artworkUrl100} alt="" width={40} height={40} />
+                    ) : (
+                      <span className="music-player__art" aria-hidden>
+                        ♪
+                      </span>
+                    )}
+                    <span className="music-player__meta">
+                      <span className="music-player__name">{track.trackName}</span>
+                      <span className="music-player__artist">{track.artistName}</span>
                     </span>
-                  )}
-                  <span className="music-player__meta">
-                    <span className="music-player__name">{track.trackName}</span>
-                    <span className="music-player__artist">{track.artistName}</span>
-                  </span>
-                  {current && playing && !muted && (
-                    <span className="music-player__eq" aria-label="tocando">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                  )}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-        <a
-          className="music-player__apple"
-          href={APPLE_MUSIC_PLAYLIST_URL}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Ouvir a playlist completa no Apple Music ↗
-        </a>
-      </div>
+                    {current && playing && !muted && (
+                      <span className="music-player__eq" aria-label="tocando">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                    )}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <a
+            className="music-player__apple"
+            href={APPLE_MUSIC_PLAYLIST_URL}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Ouvir a playlist completa no Apple Music ↗
+          </a>
+        </div>
+      )}
 
       <div className="music-player__buttons">
         <button
