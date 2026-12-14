@@ -55,7 +55,10 @@ function App() {
       <MusicPlayer
         soundMuted={ambient.muted}
         onToggleSound={() => ambient.setMuted(!ambient.muted)}
-        onOpenChange={ambient.setDucked}
+        // Abrir a playlist desliga a música de fundo, para não tocarem duas
+        // músicas juntas (o site não consegue saber o que toca dentro do player
+        // da Apple). Para voltar, é só tocar em 🔇.
+        onOpenChange={(open) => open && ambient.setMuted(true)}
       />
     </>
   )

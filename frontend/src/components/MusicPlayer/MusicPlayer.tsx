@@ -8,7 +8,7 @@ type Props = {
   /** Música de fundo está desligada? */
   soundMuted: boolean
   onToggleSound: () => void
-  /** Avisa quando o painel da playlist abre/fecha (para abaixar a música de fundo). */
+  /** Avisa quando o painel da playlist abre/fecha. */
   onOpenChange?: (open: boolean) => void
 }
 
