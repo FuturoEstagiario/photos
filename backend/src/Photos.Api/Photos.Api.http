@@ -1,0 +1,6 @@
+@Photos.Api_HostAddress = http://localhost:5250
+
+GET {{Photos.Api_HostAddress}}/health
+Accept: application/json
+
+###
