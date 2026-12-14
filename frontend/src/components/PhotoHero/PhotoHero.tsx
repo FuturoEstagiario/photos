@@ -66,9 +66,8 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
   // - Luz: respira com o grave da música e ganha um reforço nas batidas e nos toques.
   // - Foto: inclina levemente na direção do mouse/dedo (efeito 3D), com um reflexo
   //   que acompanha; solta, volta devagar ao centro.
-  // - Fundo: desliza um pouco no sentido oposto (profundidade) e tem um foco de luz
-  //   que segue o mouse/dedo.
-  // - Borda: o ponto mais claro segue o mouse/dedo; parado, passeia em volta.
+  // - Fundo: desliza um pouco no sentido oposto (profundidade).
+  // - Borda: um ponto de luz passeia devagar em volta da foto.
   useEffect(() => {
     const heroEl = heroRef.current
     const frameEl = frameRef.current
@@ -81,7 +80,7 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
     let accent = 0
     let orbit = 0
     // Valores atuais (suavizados)
-    const cur = { lx: 0.5, ly: 0, rx: 0, ry: 0, px: 0, py: 0, sx: 0.5, sy: 0.4 }
+    const cur = { lx: 0.5, ly: 0, rx: 0, ry: 0, px: 0, py: 0 }
     let pointer: { x: number; y: number; time: number } | null = null
 
     const onPointer = (event: PointerEvent) => {
@@ -122,17 +121,11 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
         vy = clamp((pointer.y - heroRect.height / 2) / (heroRect.height / 2))
       }
 
-      // Borda: segue o ponteiro (por 4 s) ou passeia em volta
-      let tx: number
-      let ty: number
-      if (pointer && now - pointer.time < 4000) {
-        tx = fx
-        ty = fy
-      } else {
-        orbit += dt * (0.12 + glow * 0.25)
-        tx = 0.5 + Math.cos(orbit) * 0.7
-        ty = 0.5 + Math.sin(orbit) * 0.7
-      }
+      // Borda: o ponto de luz passeia devagar em volta da foto (mais rápido
+      // quando a música está forte).
+      orbit += dt * (0.12 + glow * 0.25)
+      const tx = 0.5 + Math.cos(orbit) * 0.7
+      const ty = 0.5 + Math.sin(orbit) * 0.7
       cur.lx = ease(cur.lx, tx, 0.3, dt)
       cur.ly = ease(cur.ly, ty, 0.3, dt)
 
@@ -144,17 +137,9 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
       cur.px = ease(cur.px, reduceMotion ? 0 : vx, 0.6, dt)
       cur.py = ease(cur.py, reduceMotion ? 0 : vy, 0.6, dt)
 
-      // Foco de luz no fundo
-      const sx = pointer ? (pointer.x - heroRect.left) / heroRect.width : 0.5
-      const sy = pointer ? (pointer.y - heroRect.top) / heroRect.height : 0.4
-      cur.sx = ease(cur.sx, sx, 0.35, dt)
-      cur.sy = ease(cur.sy, sy, 0.35, dt)
-
       heroEl.style.setProperty('--glow', glow.toFixed(3))
       heroEl.style.setProperty('--px', cur.px.toFixed(3))
       heroEl.style.setProperty('--py', cur.py.toFixed(3))
-      heroEl.style.setProperty('--sx', `${(cur.sx * 100).toFixed(1)}%`)
-      heroEl.style.setProperty('--sy', `${(cur.sy * 100).toFixed(1)}%`)
       frameEl.style.setProperty('--lx', `${(cur.lx * 100).toFixed(1)}%`)
       frameEl.style.setProperty('--ly', `${(cur.ly * 100).toFixed(1)}%`)
       frameEl.style.setProperty('--rx', `${cur.rx.toFixed(2)}deg`)
@@ -215,7 +200,6 @@ export function PhotoHero({ id, src, alt, width, height, title, caption, getMusi
     <section ref={heroRef} className="hero" onPointerDown={onHeroPointerDown}>
       {/* Fundo: a própria foto, desfocada e escurecida, para a moldura combinar com ela. */}
       <div className="hero__backdrop" style={{ backgroundImage: `url(${src})` }} aria-hidden />
-      <div className="hero__spot" aria-hidden />
       {ripples.map((ripple) => (
         <span
           key={ripple.id}

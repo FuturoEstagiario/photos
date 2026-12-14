@@ -19,24 +19,10 @@
   z-index: -1;
   background-position: center;
   background-size: cover;
-  filter: blur(48px) brightness(calc(0.38 + var(--glow) * 0.1)) saturate(1.2);
+  filter: blur(48px) brightness(calc(0.22 + var(--glow) * 0.06)) saturate(1.15);
   /* Profundidade: o fundo desliza de leve no sentido oposto ao mouse/dedo. */
   transform: translate(calc(var(--px) * -14px), calc(var(--py) * -14px))
     scale(calc(1.12 + var(--glow) * 0.02));
-}
-
-/* Foco de luz que segue o mouse/dedo pelo fundo. */
-.hero__spot {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(
-    circle at var(--sx, 50%) var(--sy, 40%),
-    rgb(var(--glow-color) / calc(0.05 + var(--glow) * 0.07)),
-    transparent 40%
-  );
-  mix-blend-mode: screen;
 }
 
 /* Onda de luz que sai do ponto tocado. */
@@ -169,8 +155,8 @@
     rgb(var(--glow-color) / calc(0.06 + var(--glow) * 0.28));
 }
 
-/* Borda de luz: uma linha fina em volta da foto, mais clara no ponto que segue
-   o mouse/dedo. A máscara deixa só a borda (o miolo fica transparente). */
+/* Borda de luz: uma linha fina em volta da foto, mais clara num ponto que
+   passeia devagar em volta dela. A máscara deixa só a borda (o miolo fica transparente). */
 .hero__edge {
   --edge: 1.5px;
   position: absolute;
