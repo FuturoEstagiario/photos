@@ -245,9 +245,9 @@ export function PhotoHero({
   const tween = useRef(0)
 
   const DEPTH = 220 // px de profundidade por foto
-  const SPREAD = 0.3 // deslocamento para o lado, em larguras de foto
-  const TILT = 18 // graus de giro da foto de trás
-  const FALLOFF = 0.35 // quanto escurece a cada foto para trás
+  const SPREAD = 0.13 // deslocamento para o lado, em larguras de foto (só uma beiradinha aparece)
+  const TILT = 12 // graus de giro da foto de trás
+  const FALLOFF = 0.5 // quanto escurece a cada foto para trás
 
   /** Distância (com volta) da foto i até a posição atual: 0 = na frente. */
   const offsetOf = (i: number, p: number) => {
