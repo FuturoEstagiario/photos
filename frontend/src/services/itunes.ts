@@ -43,15 +43,43 @@ function jsonp<T>(url: string, timeoutMs = 8000): Promise<T> {
   })
 }
 
-export async function findTrack(term: string, country = 'br'): Promise<Track | null> {
-  const params = new URLSearchParams({ term, country, entity: 'song', limit: '1' })
+/** Normaliza para comparar: minúsculas, sem acentos e sem pontuação. */
+const norm = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+
+/**
+ * Procura uma música pelo artista e título. Pede alguns resultados e escolhe o
+ * que tem o título certo (sem "ao vivo", "remix" etc. quando possível) e algum
+ * dos artistas; se nenhum bater, fica com o primeiro que tiver prévia.
+ */
+export async function findTrack(
+  song: { artist: string; title: string },
+  country = 'br',
+): Promise<Track | null> {
+  const term = `${song.artist} ${song.title}`
+  const params = new URLSearchParams({ term, country, entity: 'song', limit: '10' })
   const data = await jsonp<{ results: Track[] }>(`https://itunes.apple.com/search?${params}`)
-  const track = data.results[0]
-  return track?.previewUrl ? track : null
+  const withPreview = data.results.filter((t) => t.previewUrl)
+  const title = norm(song.title)
+  const artists = song.artist.split(/,|&/).map(norm).filter(Boolean)
+  const extra = /\b(live|ao vivo|remix|acoustic|acustico|instrumental|karaoke|sped up|slowed)\b/
+  const matches = withPreview.filter((t) => {
+    const name = norm(t.trackName)
+    return name.startsWith(title) && artists.some((a) => norm(t.artistName).includes(a))
+  })
+  return matches.find((t) => !extra.test(norm(t.trackName))) ?? matches[0] ?? withPreview[0] ?? null
 }
 
 /** Busca várias músicas em paralelo; ignora as que não forem encontradas. */
-export async function findTracks(terms: string[], country = 'br'): Promise<Track[]> {
-  const results = await Promise.allSettled(terms.map((term) => findTrack(term, country)))
+export async function findTracks(
+  songs: { artist: string; title: string }[],
+  country = 'br',
+): Promise<Track[]> {
+  const results = await Promise.allSettled(songs.map((song) => findTrack(song, country)))
   return results.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []))
 }

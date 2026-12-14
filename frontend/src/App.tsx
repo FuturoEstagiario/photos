@@ -4,7 +4,7 @@ import { PhotoHero } from './components/PhotoHero/PhotoHero'
 import { Intro } from './components/Intro/Intro'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
 import { findTracks, type Track } from './services/itunes'
-import { APPLE_MUSIC_PLAYLIST_URL, PLAYLIST_SEARCH_TERMS } from './config/playlist'
+import { APPLE_MUSIC_PLAYLIST_URL, PLAYLIST } from './config/playlist'
 import { PHOTOS } from './config/photos'
 import './App.css'
 
@@ -22,7 +22,7 @@ function App() {
   const [tracks, setTracks] = useState<Track[] | null>(null)
 
   useEffect(() => {
-    findTracks(PLAYLIST_SEARCH_TERMS)
+    findTracks(PLAYLIST)
       .then((found) => setTracks(found.length ? found : FALLBACK_TRACKS))
       .catch(() => setTracks(FALLBACK_TRACKS))
   }, [])
