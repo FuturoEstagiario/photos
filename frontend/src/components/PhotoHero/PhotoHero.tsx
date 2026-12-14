@@ -465,12 +465,6 @@ export function PhotoHero({
   // - Fundo: desliza um pouco no sentido oposto (profundidade).
   // - Borda: um ponto de luz passeia em volta da foto enquanto a música toca.
   const wakeRef = useRef<() => void>(() => {})
-  // A luz da moldura acende forte junto com o clarão da abertura.
-  useEffect(() => {
-    if (!started) return
-    boost.current = 1
-    wakeRef.current()
-  }, [started])
   const musicOnRef = useRef(musicOn)
   useEffect(() => {
     musicOnRef.current = musicOn

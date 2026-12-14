@@ -2,29 +2,19 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import './Intro.css'
 
 type Props = {
-  /** Chamado no toque: a íris começa a abrir e o site faz a entrada. */
+  /** Chamado no toque: o diafragma começa a abrir e o site faz a entrada. */
   onOpen: () => void
 }
 
-// Lâminas do diafragma (as mesmas do ícone do site), num círculo de raio 19.
-const BLADES = [
-  'M32 13 L38.93 28',
-  'M48.45 22.5 L38.93 36',
-  'M48.45 41.5 L32 40',
-  'M32 51 L25.07 36',
-  'M15.55 41.5 L25.07 28',
-  'M15.55 22.5 L32 24',
-]
-
 const OPEN_MS = 1500
 
-// Raios de luz que saem do centro no disparo (12, entre as lâminas e sobre elas).
-const RAYS = Array.from({ length: 12 }, (_, i) => i * 30 + 15)
+// Seis lâminas, uma a cada 60°, como no diafragma de uma lente.
+const BLADES = [0, 60, 120, 180, 240, 300]
 
 /**
- * Tela de abertura: o ícone de íris no centro e um "toque para abrir". O primeiro
- * toque é também o que libera o som no iPhone; a íris gira e abre "atravessando"
- * a câmera, e por trás dela a foto entra com o degradê.
+ * Tela de abertura: a tela inteira é o diafragma fechado de uma câmera, com um
+ * furinho de luz no centro. No toque, as lâminas giram e abrem, e a foto aparece
+ * pelo buraco. O primeiro toque também libera o som no iPhone.
  */
 export function Intro({ onOpen }: Props) {
   const [opening, setOpening] = useState(false)
@@ -39,7 +29,7 @@ export function Intro({ onOpen }: Props) {
     window.setTimeout(() => setGone(true), OPEN_MS)
   }
 
-  // Enter, espaço ou qualquer tecla também abrem.
+  // Qualquer tecla também abre.
   const openRef = useRef(open)
   useEffect(() => {
     openRef.current = open
@@ -63,24 +53,40 @@ export function Intro({ onOpen }: Props) {
       onClick={open}
       aria-label="Abrir o site"
     >
-      {/* Luzes do disparo: brilho atrás da íris, clarão, onda e raios. */}
-      <span className="intro__halo" aria-hidden />
-      <span className="intro__flash" aria-hidden />
-      <span className="intro__wave" aria-hidden />
-      <span className="intro__wave intro__wave--late" aria-hidden />
-      {RAYS.map((angle, i) => (
-        <span
-          key={angle}
-          className="intro__ray"
-          style={{ '--a': `${angle}deg`, '--d': `${(i % 3) * 40}ms` } as CSSProperties}
-          aria-hidden
-        />
-      ))}
-      <svg className="intro__iris" viewBox="0 0 64 64" aria-hidden>
-        <circle className="intro__ring" cx="32" cy="32" r="19" />
-        <g className="intro__blades">
-          {BLADES.map((d) => (
-            <path key={d} d={d} />
+      <svg
+        className="intro__shutter"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden
+      >
+        <defs>
+          {/* Lâmina: mais clara perto da borda que fecha, escura para fora. */}
+          <linearGradient id="blade" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0" stopColor="#26262b" />
+            <stop offset="0.08" stopColor="#151518" />
+            <stop offset="1" stopColor="#0a0a0c" />
+          </linearGradient>
+          <radialGradient id="light">
+            <stop offset="0" stopColor="#fff3dc" stopOpacity="0.85" />
+            <stop offset="0.4" stopColor="#ffd9a0" stopOpacity="0.25" />
+            <stop offset="1" stopColor="#ffd9a0" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        {/* Luz atrás do diafragma, vazando pelo furinho do centro. */}
+        <circle className="intro__light" cx="50" cy="50" r="14" fill="url(#light)" />
+        <g className="intro__spin">
+          {BLADES.map((angle) => (
+            <g
+              key={angle}
+              className="intro__blade"
+              style={{ '--a': `${angle}deg` } as CSSProperties}
+            >
+              {/* Meio-plano cuja borda passa perto do centro, levemente inclinada. */}
+              <g transform="rotate(18 50 50)">
+                <rect x="-150" y="-250" width="400" height="300" fill="url(#blade)" />
+                <line x1="-150" y1="50" x2="250" y2="50" className="intro__edge" />
+              </g>
+            </g>
           ))}
         </g>
       </svg>

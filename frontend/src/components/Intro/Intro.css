@@ -2,13 +2,10 @@
   position: fixed;
   inset: 0;
   z-index: 50;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 1.6rem;
+  display: block;
   border: 0;
   padding: 0;
-  background: radial-gradient(circle at 50% 46%, #17171b 0%, #0b0b0d 70%);
+  background: transparent;
   color: #ece8df;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -19,201 +16,75 @@
   outline: none;
 }
 
-.intro__iris {
-  width: 92px;
-  height: 92px;
-  overflow: visible;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  /* respira devagar, como quem espera o clique */
-  animation: iris-breathe 3.2s ease-in-out infinite;
+.intro__shutter {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
-.intro__blades {
-  transform-origin: 32px 32px;
-  animation: blades-idle 12s linear infinite;
+/* Todas as peças giram/deslizam em torno do centro do desenho (50, 50). */
+.intro__spin,
+.intro__blade,
+.intro__light {
+  transform-box: view-box;
+  transform-origin: 50px 50px;
+}
+
+/* Cada lâmina: virada no seu ângulo e afastada do centro pela distância --d.
+   Fechado, as bordas quase se encontram e sobra um furinho de luz. */
+.intro__blade {
+  --d: 2.2px;
+  transform: rotate(var(--a)) translateY(calc(-1 * var(--d)));
+  animation: blade-breathe 3.2s ease-in-out infinite;
+}
+
+.intro__edge {
+  stroke: rgb(236 232 223 / 0.16);
+  stroke-width: 0.18;
+}
+
+.intro__spin {
+  animation: spin-idle 24s linear infinite;
+}
+
+.intro__light {
+  animation: light-breathe 3.2s ease-in-out infinite;
 }
 
 .intro__hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom) + 18%);
   font-size: 0.68rem;
   letter-spacing: 0.42em;
   text-transform: uppercase;
+  text-align: center;
   opacity: 0.55;
   animation: hint-pulse 2.4s ease-in-out 1s infinite;
-}
-
-/* ---------- Luzes ---------- */
-.intro > * {
-  grid-area: 1 / 1;
-}
-
-.intro__iris,
-.intro__hint {
-  position: relative;
-  z-index: 2;
-}
-
-.intro__hint {
-  grid-area: 2 / 1;
-}
-
-/* Brilho suave atrás da íris, que pulsa enquanto espera. */
-.intro__halo {
-  width: 220px;
-  height: 220px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(255 236 200 / 0.16), transparent 65%);
-  animation: halo-breathe 3.2s ease-in-out infinite;
-  pointer-events: none;
-}
-
-.intro__flash,
-.intro__wave,
-.intro__ray {
-  position: fixed;
-  left: 50%;
-  top: 50%;
-  pointer-events: none;
-  opacity: 0;
-}
-
-/* Clarão do disparo: branco quente, do centro para a tela inteira. */
-.intro__flash {
-  width: 200vmax;
-  height: 200vmax;
-  margin: -100vmax 0 0 -100vmax;
-  background: radial-gradient(
-    circle,
-    rgb(255 252 244) 0%,
-    rgb(255 236 205 / 0.9) 18%,
-    rgb(255 210 160 / 0.35) 40%,
-    transparent 62%
-  );
-  transform: scale(0.1);
-}
-
-/* Onda de luz que corre para as bordas. */
-.intro__wave {
-  width: 120px;
-  height: 120px;
-  margin: -60px 0 0 -60px;
-  border-radius: 50%;
-  border: 2px solid rgb(255 244 225 / 0.9);
-  box-shadow:
-    0 0 24px rgb(255 230 190 / 0.6),
-    inset 0 0 24px rgb(255 230 190 / 0.4);
-}
-
-/* Raios: traços finos de luz saindo do centro. */
-.intro__ray {
-  width: 60vmax;
-  height: 2px;
-  margin-top: -1px;
-  transform-origin: 0 50%;
-  background: linear-gradient(
-    90deg,
-    rgb(255 248 235 / 0),
-    rgb(255 248 235 / 0.95) 30%,
-    transparent
-  );
-  transform: rotate(var(--a)) translateX(30px) scaleX(0);
 }
 
 /* ---------- Abrindo ---------- */
 .intro.is-opening {
   pointer-events: none;
-  animation: intro-out 0.8s ease 0.45s forwards;
 }
 
-.intro.is-opening .intro__iris {
-  animation: iris-open 1.2s cubic-bezier(0.6, 0, 0.2, 1) forwards;
+/* Fecha um tiquinho (segura o disparo) e abre de uma vez, girando. */
+.intro.is-opening .intro__blade {
+  animation: blade-open 1.3s cubic-bezier(0.7, 0, 0.15, 1) forwards;
 }
 
-.intro.is-opening .intro__blades {
-  animation: blades-open 1.2s cubic-bezier(0.6, 0, 0.2, 1) forwards;
+.intro.is-opening .intro__spin {
+  animation: spin-open 1.3s cubic-bezier(0.7, 0, 0.15, 1) forwards;
+}
+
+.intro.is-opening .intro__light {
+  animation: light-out 0.6s ease forwards;
 }
 
 .intro.is-opening .intro__hint {
   animation: hint-out 0.3s ease forwards;
-}
-
-.intro.is-opening .intro__halo {
-  animation: halo-charge 0.5s ease-in forwards;
-}
-
-.intro.is-opening .intro__flash {
-  animation: flash 1.1s cubic-bezier(0.2, 0.7, 0.3, 1) 0.2s forwards;
-}
-
-.intro.is-opening .intro__wave {
-  animation: wave 1s cubic-bezier(0.1, 0.6, 0.3, 1) 0.22s forwards;
-}
-
-.intro.is-opening .intro__wave--late {
-  animation-delay: 0.38s;
-  animation-duration: 1.2s;
-}
-
-.intro.is-opening .intro__ray {
-  animation: ray 0.9s cubic-bezier(0.15, 0.7, 0.3, 1) calc(0.2s + var(--d)) forwards;
-}
-
-@keyframes halo-breathe {
-  50% {
-    transform: scale(1.12);
-    opacity: 0.7;
-  }
-}
-
-/* "Carrega" a luz antes do disparo. */
-@keyframes halo-charge {
-  to {
-    transform: scale(1.6);
-    opacity: 1;
-    filter: brightness(3);
-  }
-}
-
-@keyframes flash {
-  0% {
-    opacity: 0;
-    transform: scale(0.1);
-  }
-  18% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1);
-  }
-}
-
-@keyframes wave {
-  0% {
-    opacity: 1;
-    transform: scale(0.4);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(16);
-  }
-}
-
-@keyframes ray {
-  0% {
-    opacity: 0;
-    transform: rotate(var(--a)) translateX(30px) scaleX(0);
-  }
-  25% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: rotate(var(--a)) translateX(60px) scaleX(1);
-  }
 }
 
 @keyframes intro-in {
@@ -222,14 +93,20 @@
   }
 }
 
-@keyframes iris-breathe {
+@keyframes blade-breathe {
   50% {
-    transform: scale(1.05);
-    opacity: 0.85;
+    transform: rotate(var(--a)) translateY(-3.6px);
   }
 }
 
-@keyframes blades-idle {
+@keyframes light-breathe {
+  50% {
+    transform: scale(1.25);
+    opacity: 0.8;
+  }
+}
+
+@keyframes spin-idle {
   to {
     transform: rotate(360deg);
   }
@@ -241,35 +118,35 @@
   }
 }
 
-/* A íris gira, abre e passa pela tela, como se a câmera abrisse o obturador. */
-@keyframes iris-open {
+@keyframes blade-open {
   0% {
-    transform: scale(1);
-    opacity: 1;
+    transform: rotate(var(--a)) translateY(-2.5px);
   }
-  /* encolhe, como quem segura o disparo... */
-  18% {
-    transform: scale(0.78);
-    opacity: 1;
-    filter: drop-shadow(0 0 6px rgb(255 240 210 / 0.9));
+  22% {
+    transform: rotate(var(--a)) translateY(0.6px);
   }
-  /* ...e explode atravessando a tela */
   100% {
-    transform: scale(18);
-    opacity: 0;
-    filter: drop-shadow(0 0 2px rgb(255 240 210 / 0.6));
+    transform: rotate(var(--a)) translateY(-90px);
   }
 }
 
-@keyframes blades-open {
-  0% {
-    transform: rotate(0deg);
-  }
-  18% {
-    transform: rotate(-25deg);
+@keyframes spin-open {
+  22% {
+    transform: rotate(-12deg);
   }
   100% {
-    transform: rotate(240deg) scale(1.5);
+    transform: rotate(80deg);
+  }
+}
+
+@keyframes light-out {
+  30% {
+    transform: scale(0.6);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(3);
+    opacity: 0;
   }
 }
 
@@ -280,24 +157,14 @@
   }
 }
 
-@keyframes intro-out {
-  to {
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .intro__iris,
-  .intro__blades,
-  .intro__hint,
-  .intro__halo {
+  .intro__blade,
+  .intro__spin,
+  .intro__light,
+  .intro__hint {
     animation: none;
   }
-  .intro.is-opening :is(.intro__flash, .intro__wave, .intro__ray) {
-    animation: none;
-  }
-  .intro.is-opening .intro__iris,
-  .intro.is-opening .intro__blades {
-    animation: none;
+  .intro.is-opening {
+    animation: intro-in 0.6s ease reverse forwards;
   }
 }
