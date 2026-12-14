@@ -121,7 +121,7 @@
   max-width: 100%;
   /* Altura que sobra depois do topo, da linha de som, legenda, ficha técnica,
      ferramentas e do espaço dos controles de música embaixo. */
-  max-height: calc(100svh - env(safe-area-inset-top) - 20rem);
+  max-height: calc(100svh - env(safe-area-inset-top) - 21.5rem);
   width: auto;
   height: auto;
   object-fit: contain;
@@ -182,13 +182,12 @@
   border-radius: 4px;
   padding: var(--edge);
   pointer-events: none;
-  background:
-    radial-gradient(
-      circle at var(--lx, 50%) var(--ly, 0%),
-      rgb(255 255 255 / calc(0.35 + var(--glow) * 0.35)) 0%,
-      rgb(var(--glow-color) / calc(0.15 + var(--glow) * 0.2)) 30%,
-      rgb(var(--glow-color) / calc(0.05 + var(--glow) * 0.06)) 65%
-    );
+  background: radial-gradient(
+    circle at var(--lx, 50%) var(--ly, 0%),
+    rgb(255 255 255 / calc(0.35 + var(--glow) * 0.35)) 0%,
+    rgb(var(--glow-color) / calc(0.15 + var(--glow) * 0.2)) 30%,
+    rgb(var(--glow-color) / calc(0.05 + var(--glow) * 0.06)) 65%
+  );
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -266,7 +265,8 @@
    A foto surge do escuro, desfocada, e o foco vai se ajustando até ficar nítida.
    Depois entram a luz em volta, o título e a legenda. Terminada a entrada
    (.is-entered), as animações saem e cada parte volta ao seu estilo normal. */
-.hero:not(.is-entered) :is(
+.hero:not(.is-entered)
+  :is(
     .hero__photo,
     .hero__ambient,
     .hero__glow,
@@ -406,7 +406,6 @@
     transform: translate(var(--dx), var(--dy)) scale(0.3);
   }
 }
-
 
 .hero__like {
   position: relative;
@@ -563,10 +562,10 @@
 /* No celular as ferramentas quebram em duas linhas: um pouco menos de foto. */
 @media (max-width: 640px) {
   .hero__photo {
-    max-height: calc(100svh - env(safe-area-inset-top) - 19rem);
+    max-height: calc(100svh - env(safe-area-inset-top) - 20.5rem);
   }
   .hero__card {
-    gap: 0.6rem;
+    gap: 0.85rem;
   }
   .sound-line {
     height: 16px;
@@ -590,10 +589,10 @@
     padding-bottom: 1.5rem;
   }
   .hero__card {
-    gap: 0.65rem;
+    gap: 0.9rem;
   }
   .hero__photo {
-    max-height: calc(100svh - env(safe-area-inset-top) - 14rem);
+    max-height: calc(100svh - env(safe-area-inset-top) - 15.5rem);
   }
   .sound-line {
     height: 16px;
@@ -628,10 +627,33 @@
   background: rgb(255 255 255 / 0.12);
 }
 
-
-/* Envolve a foto para o deslizar da troca (separado da inclinação 3D). */
+/* Fileira do carrossel: a foto no centro e as vizinhas logo fora da tela. */
 .hero__slide {
-  will-change: transform, opacity;
+  position: relative;
+  will-change: transform;
+  /* um respiro entre a foto e a linha de som / legenda */
+  margin-bottom: 0.45rem;
+}
+
+.hero__peek {
+  --peek: calc(100% + max(24px, (100vw - 100%) / 2 + 8px));
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 3px;
+  filter: var(--film);
+  pointer-events: none;
+  user-select: none;
+}
+
+.hero__peek--prev {
+  transform: translateX(calc(-1 * var(--peek)));
+}
+
+.hero__peek--next {
+  transform: translateX(var(--peek));
 }
 
 /* ---------- Prévias das fotos ---------- */

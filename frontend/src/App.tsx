@@ -56,8 +56,6 @@ function App() {
         setMuted(!muted)
       }
       if (event.key.toLowerCase() === 'n') next()
-      if (event.key === 'ArrowRight') setPhotoIndex((i) => (i + 1) % PHOTOS.length)
-      if (event.key === 'ArrowLeft') setPhotoIndex((i) => (i - 1 + PHOTOS.length) % PHOTOS.length)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -73,7 +71,7 @@ function App() {
           onPrev={prevPhoto}
           onNext={nextPhoto}
           onSelect={setPhotoIndex}
-          thumbs={PHOTOS.map((p) => ({ id: p.id, src: p.thumb, alt: p.alt }))}
+          thumbs={PHOTOS.map((p) => ({ id: p.id, src: p.thumb, full: p.src, alt: p.alt }))}
           musicOn={music.playing && !music.muted}
           title="photos"
           getMusicPulse={music.getMusicPulse}

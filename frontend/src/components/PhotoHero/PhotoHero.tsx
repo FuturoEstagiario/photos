@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import {
   useEffect,
   useLayoutEffect,
@@ -23,8 +24,8 @@ type Props = {
   onNext: () => void
   /** Vai direto para a foto `index` (miniaturas). */
   onSelect: (index: number) => void
-  /** Miniaturas de todas as fotos, para a fileira de prévias. */
-  thumbs: { id: string; src: string; alt: string }[]
+  /** Todas as fotos: miniatura (fileira de prévias) e imagem cheia (carrossel). */
+  thumbs: { id: string; src: string; full: string; alt: string }[]
   /** A música está tocando (com som)? Sem música, as animações descansam. */
   musicOn: boolean
   title: string
@@ -176,8 +177,6 @@ function averageColor(img: HTMLImageElement) {
 
 type Ripple = { id: number; x: number; y: number }
 
-const SLIDE_OUT_MS = 240 // a foto atual desliza para fora
-const SLIDE_IN_MS = 420 // a nova entra deslizando do outro lado
 const SWIPE_DISTANCE = 60
 
 export function PhotoHero({
@@ -228,65 +227,88 @@ export function PhotoHero({
     setPalette(dominantColors(img))
     setLoaded(true)
   }
-  // ---------- Troca de foto: deslizar (com o dedo/mouse, setas, teclado) ----------
+  // ---------- Troca de foto: carrossel (com o dedo/mouse, setas, teclado) ----------
+  // As fotos vizinhas ficam logo fora da tela, uma de cada lado. Arrastando, a
+  // fileira inteira acompanha o dedo e a próxima foto já vem entrando; ao soltar,
+  // a fileira continua o movimento na mesma velocidade até a nova foto chegar ao
+  // centro. Aí a troca acontece sem nenhum salto (a foto que chegou é a mesma).
   const slideRef = useRef<HTMLDivElement>(null)
-  const slideDir = useRef(0) // 1 = próxima, -1 = anterior (para a nova entrar do lado certo)
   const sliding = useRef(false)
-  const drag = useRef<{ x: number; y: number; time: number; dx: number; on: boolean } | null>(null)
+  const arrived = useRef(false) // a troca terminou: zera a posição sem animar
+  const drag = useRef<{
+    x: number
+    y: number
+    dx: number
+    on: boolean
+    samples: { t: number; x: number }[]
+  } | null>(null)
   const dragged = useRef(false) // houve arraste: o clique seguinte não é toque
+  const [peek, setPeek] = useState<{ prev: number; next: number } | null>(null)
+  const prevIndex = (index - 1 + total) % total
+  const nextIndex = (index + 1) % total
+  const prevPeek = peek?.prev ?? prevIndex
+  const nextPeek = peek?.next ?? nextIndex
 
-  const setSlide = (transform: string, opacity: number, transition = '') => {
+  /** Distância até a foto vizinha: ela começa logo depois da borda da tela. */
+  const peekOffset = () => {
+    const w = slideRef.current?.offsetWidth ?? 300
+    return w + Math.max(24, (window.innerWidth - w) / 2 + 8)
+  }
+  const setX = (x: number, transition = '') => {
     const el = slideRef.current
     if (!el) return
     el.style.transition = transition
-    el.style.transform = transform
-    el.style.opacity = String(opacity)
+    el.style.transform = x ? `translate3d(${x}px,0,0)` : ''
   }
 
-  /** Leva a foto atual para fora (na direção `dir`) e então troca. */
-  const go = (dir: 1 | -1, navigate: () => void, fromX = 0) => {
+  /** Desliza a fileira até a vizinha (`dir` 1 = próxima) e então troca. */
+  const go = (dir: 1 | -1, navigate: () => void, fromX = 0, speed = 0) => {
     if (sliding.current) return
     sliding.current = true
-    slideDir.current = dir
-    const width = slideRef.current?.offsetWidth ?? 300
-    const remaining = 1 - Math.min(1, Math.abs(fromX) / width)
-    setSlide(
-      `translate3d(${-dir * width * 0.55}px,0,0) rotate(${-dir * 1.5}deg)`,
-      0,
-      `transform ${SLIDE_OUT_MS * remaining}ms cubic-bezier(.4,0,1,1), opacity ${SLIDE_OUT_MS * remaining}ms ease-in`,
-    )
-    window.setTimeout(navigate, SLIDE_OUT_MS * remaining)
+    const offset = peekOffset()
+    const target = -dir * offset
+    const remaining = Math.abs(target - fromX)
+    // Solto rápido: continua na velocidade do dedo. Por botão: um deslizar calmo.
+    const ms = speed ? Math.max(160, Math.min(420, remaining / Math.max(speed, 1.1))) : 520
+    const easing = speed ? 'cubic-bezier(.15,.6,.3,1)' : 'cubic-bezier(.6,0,.25,1)'
+    setX(target, `transform ${ms}ms ${easing}`)
+    window.setTimeout(() => {
+      arrived.current = true
+      navigate()
+    }, ms)
   }
   const goNext = () => go(1, onNext)
   const goPrev = () => go(-1, onPrev)
   const goTo = (i: number) => {
-    if (i !== index) go(i > index ? 1 : -1, () => onSelect(i))
+    if (i === index || sliding.current) return
+    const dir = i > index ? 1 : -1
+    // A foto escolhida entra pelo lado certo, mesmo que não seja a vizinha.
+    flushSync(() =>
+      setPeek(dir === 1 ? { prev: prevIndex, next: i } : { prev: i, next: nextIndex }),
+    )
+    go(dir, () => onSelect(i))
   }
 
-  // Foto nova chegou: entra deslizando do lado oposto ao que a anterior saiu.
+  // Foto nova no lugar: volta a fileira para o centro sem animar (é a mesma imagem).
   useLayoutEffect(() => {
-    const dir = slideDir.current
-    if (!dir) return
-    const width = slideRef.current?.offsetWidth ?? 300
-    setSlide(`translate3d(${dir * width * 0.35}px,0,0) rotate(${dir * 1}deg)`, 0, 'none')
-    void slideRef.current?.offsetWidth // aplica a posição inicial antes de animar
-    setSlide(
-      'none',
-      1,
-      `transform ${SLIDE_IN_MS}ms cubic-bezier(.2,.75,.2,1), opacity ${SLIDE_IN_MS * 0.7}ms ease-out`,
-    )
-    const timer = window.setTimeout(() => {
-      sliding.current = false
-      slideDir.current = 0
-    }, SLIDE_IN_MS)
-    return () => window.clearTimeout(timer)
+    if (!arrived.current) return
+    arrived.current = false
+    setX(0, 'none')
+    setPeek(null)
+    sliding.current = false
   }, [id])
 
-  // Arrastar: a foto acompanha o dedo; soltou longe (ou rápido), troca; senão volta.
+  // Arrastar: a fileira acompanha o dedo; soltou longe (ou rápido), troca; senão volta.
   const onFramePointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     dragged.current = false
     if (sliding.current) return
-    drag.current = { x: event.clientX, y: event.clientY, time: performance.now(), dx: 0, on: false }
+    drag.current = {
+      x: event.clientX,
+      y: event.clientY,
+      dx: 0,
+      on: false,
+      samples: [{ t: performance.now(), x: event.clientX }],
+    }
   }
   const onFramePointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     const d = drag.current
@@ -299,23 +321,26 @@ export function PhotoHero({
       event.currentTarget.setPointerCapture(event.pointerId)
     }
     d.dx = dx
-    const width = slideRef.current?.offsetWidth ?? 300
-    setSlide(
-      `translate3d(${dx}px,0,0) rotate(${dx * 0.012}deg)`,
-      1 - Math.min(0.6, Math.abs(dx) / (width * 1.4)),
-    )
+    const now = performance.now()
+    d.samples.push({ t: now, x: event.clientX })
+    while (d.samples.length > 2 && now - d.samples[0].t > 100) d.samples.shift()
+    setX(dx)
   }
   const onFramePointerUp = () => {
     const d = drag.current
     drag.current = null
     if (!d?.on) return
     dragged.current = true
-    const speed = Math.abs(d.dx) / Math.max(1, performance.now() - d.time) // px/ms
-    if (Math.abs(d.dx) > SWIPE_DISTANCE || (Math.abs(d.dx) > 20 && speed > 0.5)) {
-      if (d.dx < 0) go(1, onNext, d.dx)
-      else go(-1, onPrev, d.dx)
+    // Velocidade dos últimos ~100 ms (px/ms, com sinal).
+    const first = d.samples[0]
+    const last = d.samples[d.samples.length - 1]
+    const velocity = (last.x - first.x) / Math.max(1, last.t - first.t)
+    const fling = Math.abs(velocity) > 0.35 && Math.sign(velocity) === Math.sign(d.dx)
+    if (Math.abs(d.dx) > SWIPE_DISTANCE || fling) {
+      const dir = d.dx < 0 ? 1 : -1
+      go(dir, dir === 1 ? onNext : onPrev, d.dx, Math.abs(velocity))
     } else {
-      setSlide('none', 1, 'transform 320ms cubic-bezier(.2,.8,.2,1), opacity 320ms ease')
+      setX(0, 'transform 360ms cubic-bezier(.2,.8,.2,1)')
     }
   }
 
@@ -618,6 +643,25 @@ export function PhotoHero({
                 <BurstView key={burst.id} burst={burst} />
               ))}
             </div>
+            {/* Vizinhas, fora da tela até alguém arrastar */}
+            {total > 1 && (
+              <>
+                <img
+                  className="hero__peek hero__peek--prev"
+                  src={thumbs[prevPeek].full}
+                  alt=""
+                  aria-hidden
+                  draggable={false}
+                />
+                <img
+                  className="hero__peek hero__peek--next"
+                  src={thumbs[nextPeek].full}
+                  alt=""
+                  aria-hidden
+                  draggable={false}
+                />
+              </>
+            )}
           </div>
 
           <SoundLine getSpectrum={getSpectrum} active={musicOn} />
