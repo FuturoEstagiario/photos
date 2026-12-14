@@ -87,13 +87,13 @@ type Voice = {
  * suave (crossfade). Pular ou escolher uma música também faz a transição.
  *
  * Dois motores — escolhido UM na primeira vez que toca, e usado até o fim:
- * - 'element' (computador/Android): dois <audio> que se alternam; volume via
- *   `audio.volume`.
- * - 'webaudio' (iPhone/iPad): os arquivos são baixados e tocados pela Web Audio
+ * - 'webaudio' (padrão): os arquivos são baixados e tocados pela Web Audio
  *   API, cada faixa com seu GainNode, ligados num volume geral (mudo/fade-in).
  *   Um <audio> de silêncio toca junto para o iOS tratar o site como player de
  *   música — sem ele, fica mudo no silencioso. Se baixar/decodificar falhar,
- *   passa para 'element' (no iPhone, aí a troca é seca, sem transição).
+ *   passa para 'element'.
+ * - 'element' (reserva): dois <audio> que se alternam; volume via `audio.volume`
+ *   (no iPhone o volume não muda, então a troca é seca).
  */
 export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: Options = {}) {
   const [volumeControl] = useState(canControlVolume)
@@ -119,6 +119,8 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
   // Motor 'webaudio'
   const ctxRef = useRef<AudioContext | null>(null)
   const masterRef = useRef<GainNode | null>(null)
+  const analyserRef = useRef<AnalyserNode | null>(null)
+  const freqData = useRef<Uint8Array<ArrayBuffer> | null>(null)
   const voiceRef = useRef<Voice | null>(null)
   const silentRef = useRef<HTMLAudioElement | null>(null)
   const files = useRef(new Map<string, Promise<ArrayBuffer>>())
@@ -147,11 +149,11 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
     return file
   }, [])
 
-  // No iPhone, já baixa a faixa atual para tocar assim que houver um toque.
+  // Já baixa a faixa atual, para tocar pela Web Audio assim que houver um toque.
   useEffect(() => {
-    if (volumeControl || index === null || !tracks?.[index]) return
+    if (index === null || !tracks?.[index]) return
     fetchFile(tracks[index].previewUrl)
-  }, [fetchFile, index, tracks, volumeControl])
+  }, [fetchFile, index, tracks])
 
   /** Sorteia e toca a próxima — chamado quando a faixa atual está acabando. */
   const advance = () => {
@@ -263,6 +265,7 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
     silentRef.current = null
     voiceRef.current = null
     masterRef.current = null
+    analyserRef.current = null
     ctxRef.current?.close()
     ctxRef.current = null
     buffers.current.clear()
@@ -304,7 +307,14 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
         const ctx = new AudioContext()
         const master = ctx.createGain()
         master.gain.value = 0
-        master.connect(ctx.destination)
+        // O analisador fica depois do volume geral: no mudo, a foto para de pulsar.
+        const analyser = ctx.createAnalyser()
+        analyser.fftSize = 256
+        analyser.smoothingTimeConstant = 0.55
+        master.connect(analyser)
+        analyser.connect(ctx.destination)
+        analyserRef.current = analyser
+        freqData.current = new Uint8Array(analyser.frequencyBinCount)
         ctxRef.current = ctx
         masterRef.current = master
         const silent = new Audio(silentWavUrl())
@@ -404,14 +414,16 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
         return Promise.reject(new Error('músicas ainda não carregaram'))
       }
       const src = list[i].previewUrl
-      engine.current ??= !volumeControl && files.current.has(src) ? 'webaudio' : 'element'
+      // Web Audio sempre que o arquivo pôde ser baixado (permite fade, transição e
+      // ler a batida); senão, <audio> simples.
+      engine.current ??= files.current.has(src) ? 'webaudio' : 'element'
       const run = engine.current === 'webaudio' ? playWebAudio(src) : playElement(src)
       return run.then(() => {
         started.current = true
         setDebug((d) => (d.startsWith('webaudio falhou') ? d : `motor: ${engine.current}`))
       })
     },
-    [playElement, playWebAudio, volumeControl],
+    [playElement, playWebAudio],
   )
 
   const stop = useCallback(() => {
@@ -504,5 +516,20 @@ export function useBackgroundMusic(tracks: Track[] | null, { fadeSeconds = 4 }: 
 
   const current = tracks && index !== null ? (tracks[index] ?? null) : null
 
-  return { current, index, playing, muted, setMuted, select, next, debug }
+  /**
+   * Intensidade dos graves agora (0 a 1), para animar a tela no ritmo da música.
+   * Só funciona no motor Web Audio; no <audio> simples devolve 0.
+   */
+  const getBassLevel = useCallback(() => {
+    const analyser = analyserRef.current
+    const data = freqData.current
+    if (!analyser || !data || ctxRef.current?.state !== 'running') return 0
+    analyser.getByteFrequencyData(data)
+    // Faixas 1–4 ≈ 170–860 Hz (bumbo, baixo).
+    let sum = 0
+    for (let i = 1; i <= 4; i++) sum += data[i]
+    return sum / (4 * 255)
+  }, [])
+
+  return { current, index, playing, muted, setMuted, select, next, debug, getBassLevel }
 }

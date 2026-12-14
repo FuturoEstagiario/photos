@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { MusicPlayer } from './components/MusicPlayer/MusicPlayer'
+import { PhotoHero } from './components/PhotoHero/PhotoHero'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
 import { findTracks, type Track } from './services/itunes'
 import { APPLE_MUSIC_PLAYLIST_URL, PLAYLIST_SEARCH_TERMS } from './config/playlist'
@@ -30,18 +31,15 @@ function App() {
   return (
     <>
       <main>
-        <section className="hero">
-          <img
-            className="hero__photo"
-            src="/photos/parque.webp"
-            alt="Árvores fazendo sombra sobre a grama de uma praça em Curitiba, com prédios ao fundo"
-            width={1179}
-            height={1562}
-          />
-          <div className="hero__text">
-            <h1>photos</h1>
-          </div>
-        </section>
+        <PhotoHero
+          id="parque"
+          src="/photos/parque.webp"
+          alt="Árvores fazendo sombra sobre a grama de uma praça em Curitiba, com prédios ao fundo"
+          width={1179}
+          height={1562}
+          title="photos"
+          getBassLevel={music.getBassLevel}
+        />
 
         <section className="intro">
           <p>Mais fotos em breve.</p>
