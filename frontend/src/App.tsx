@@ -39,6 +39,7 @@ function App() {
           height={1562}
           title="photos"
           caption="Curitiba"
+          getBassLevel={music.getBassLevel}
         />
 
         <section className="intro">
@@ -53,7 +54,9 @@ function App() {
           target="_blank"
           rel="noreferrer"
         >
-          ♪ {music.current.trackName} · {music.current.artistName}
+          <span className="now-playing__title">
+            ♪ {music.current.trackName} · {music.current.artistName}
+          </span>
           <span className="now-playing__hint">ouvir no Apple Music</span>
         </a>
       )}
