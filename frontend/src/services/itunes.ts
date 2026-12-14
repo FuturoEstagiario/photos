@@ -8,6 +8,8 @@ export type Track = {
   previewUrl: string
   /** Link da música no Apple Music */
   trackViewUrl: string
+  /** Capa 100x100 */
+  artworkUrl100?: string
 }
 
 let counter = 0
@@ -46,4 +48,10 @@ export async function findTrack(term: string, country = 'br'): Promise<Track | n
   const data = await jsonp<{ results: Track[] }>(`https://itunes.apple.com/search?${params}`)
   const track = data.results[0]
   return track?.previewUrl ? track : null
+}
+
+/** Busca várias músicas em paralelo; ignora as que não forem encontradas. */
+export async function findTracks(terms: string[], country = 'br'): Promise<Track[]> {
+  const results = await Promise.allSettled(terms.map((term) => findTrack(term, country)))
+  return results.flatMap((r) => (r.status === 'fulfilled' && r.value ? [r.value] : []))
 }

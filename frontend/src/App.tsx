@@ -1,28 +1,31 @@
 import { useEffect, useState } from 'react'
 import { MusicPlayer } from './components/MusicPlayer/MusicPlayer'
-import { useAmbientAudio } from './hooks/useAmbientAudio'
-import { findTrack, type Track } from './services/itunes'
+import { useBackgroundMusic } from './hooks/useBackgroundMusic'
+import { findTracks, type Track } from './services/itunes'
+import { APPLE_MUSIC_PLAYLIST_URL, PLAYLIST_SEARCH_TERMS } from './config/playlist'
 import './App.css'
 
-// Primeira música da playlist; toca a prévia de 30s em loop.
-const BACKGROUND_TRACK = 'Matuê Crack com Mussilon'
 // Usada se a busca na iTunes API falhar.
-const FALLBACK_AUDIO = '/audio/ambient.m4a'
+const FALLBACK_TRACKS: Track[] = [
+  {
+    trackName: 'Trilha ambiente',
+    artistName: 'photos',
+    previewUrl: '/audio/ambient.m4a',
+    trackViewUrl: APPLE_MUSIC_PLAYLIST_URL,
+  },
+]
 
 function App() {
-  const [track, setTrack] = useState<Track | null>(null)
-  const [src, setSrc] = useState<string | null>(null)
+  const [tracks, setTracks] = useState<Track[] | null>(null)
 
   useEffect(() => {
-    findTrack(BACKGROUND_TRACK)
-      .then((found) => {
-        setTrack(found)
-        setSrc(found?.previewUrl ?? FALLBACK_AUDIO)
-      })
-      .catch(() => setSrc(FALLBACK_AUDIO))
+    findTracks(PLAYLIST_SEARCH_TERMS)
+      .then((found) => setTracks(found.length ? found : FALLBACK_TRACKS))
+      .catch(() => setTracks(FALLBACK_TRACKS))
   }, [])
 
-  const ambient = useAmbientAudio({ src, fadeSeconds: 4 })
+  const music = useBackgroundMusic(tracks, { fadeSeconds: 4 })
+  const showDebug = new URLSearchParams(location.search).has('debug')
 
   return (
     <>
@@ -45,25 +48,26 @@ function App() {
         </section>
       </main>
 
-      {track && ambient.playing && (
-        <a className="now-playing" href={track.trackViewUrl} target="_blank" rel="noreferrer">
-          ♪ {track.trackName} · {track.artistName}
+      {music.current && music.playing && !music.muted && (
+        <a className="now-playing" href={music.current.trackViewUrl} target="_blank" rel="noreferrer">
+          ♪ {music.current.trackName} · {music.current.artistName}
           <span className="now-playing__hint">ouvir no Apple Music</span>
         </a>
       )}
 
-      {new URLSearchParams(location.search).has('debug') && (
-        <pre className="debug">{ambient.debug || 'aguardando toque'}</pre>
-      )}
+      {showDebug && <pre className="debug">{music.debug || 'aguardando toque'}</pre>}
 
-      <MusicPlayer
-        soundMuted={ambient.muted}
-        onToggleSound={() => ambient.setMuted(!ambient.muted)}
-        // Abrir a playlist desliga a música de fundo, para não tocarem duas
-        // músicas juntas (o site não consegue saber o que toca dentro do player
-        // da Apple). Para voltar, é só tocar em 🔇.
-        onOpenChange={(open) => open && ambient.setMuted(true)}
-      />
+      {tracks && (
+        <MusicPlayer
+          tracks={tracks}
+          index={music.index}
+          playing={music.playing}
+          muted={music.muted}
+          onToggleMute={() => music.setMuted(!music.muted)}
+          onSelect={music.select}
+          onNext={music.next}
+        />
+      )}
     </>
   )
 }
