@@ -7,19 +7,12 @@ type Options = {
   fadeSeconds?: number
 }
 
-// Eventos em que tentamos começar a música. Toque, clique e tecla liberam o som
-// em todos os navegadores. Rolagem (scroll/wheel/touchstart) só libera em alguns:
-// no iPhone o WebKit costuma recusar, e aí a tentativa falha em silêncio e a
-// música começa no próximo toque.
-const UNLOCK_EVENTS = [
-  'pointerdown',
-  'touchstart',
-  'touchend',
-  'click',
-  'keydown',
-  'wheel',
-  'scroll',
-] as const
+// Eventos em que tentamos começar a música. Toque (ao soltar o dedo), clique e
+// tecla liberam o som em todos os navegadores. Rolagem (scroll/wheel) só libera
+// em alguns: no iPhone o WebKit recusa, a tentativa falha em silêncio e a música
+// começa no próximo toque. (touchstart ficou de fora: no iPhone ele não libera
+// o som e atrapalhava o toque seguinte.)
+const UNLOCK_EVENTS = ['pointerdown', 'touchend', 'click', 'keydown', 'wheel', 'scroll'] as const
 
 /**
  * No iPhone/iPad o navegador ignora `audio.volume` (quem manda é o botão do
@@ -91,6 +84,7 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
   const ctxRef = useRef<AudioContext | null>(null)
   const gainRef = useRef<GainNode | null>(null)
   const sourceRef = useRef<AudioBufferSourceNode | null>(null)
+  const sourceLoading = useRef<Promise<void> | null>(null)
   const silentRef = useRef<HTMLAudioElement | null>(null)
   const pauseTimer = useRef<number | undefined>(undefined)
 
@@ -177,15 +171,47 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
     silentRef.current?.pause()
     silentRef.current = null
     sourceRef.current = null
+    sourceLoading.current = null
     gainRef.current = null
     ctxRef.current?.close()
     ctxRef.current = null
   }
 
+  /** Baixa, decodifica e inicia a faixa uma única vez, por mais toques que haja. */
+  const loadSource = (ctx: AudioContext) => {
+    sourceLoading.current ??= (async () => {
+      const file = await fileRef.current!
+      const buffer = await ctx.decodeAudioData(file.slice(0))
+      if (ctxRef.current !== ctx) return
+      const source = ctx.createBufferSource()
+      source.buffer = buffer
+      source.loop = true
+      source.connect(gainRef.current!)
+      source.start()
+      sourceRef.current = source
+    })()
+    return sourceLoading.current
+  }
+
+  /** Espera o contexto de áudio ficar "running" (no máximo 1,5 s). */
+  const waitRunning = (ctx: AudioContext) =>
+    new Promise<void>((resolve, reject) => {
+      if (ctx.state === 'running') return resolve()
+      const timer = window.setTimeout(() => {
+        ctx.removeEventListener('statechange', check)
+        reject(new Error(`áudio bloqueado (${ctx.state})`))
+      }, 1500)
+      function check() {
+        if (ctx.state !== 'running') return
+        window.clearTimeout(timer)
+        ctx.removeEventListener('statechange', check)
+        resolve()
+      }
+      ctx.addEventListener('statechange', check)
+    })
+
   const playWebAudio = useCallback(() => {
-    // Tudo que exige o toque do usuário é chamado aqui, sem esperar nada antes.
-    // Depois que o contexto de áudio está liberado, o resto pode acontecer quando
-    // o arquivo terminar de baixar.
+    // Tudo que exige o toque do usuário é chamado aqui, na hora, sem esperar nada.
     if (!ctxRef.current) {
       const nav = navigator as Navigator & { audioSession?: { type: string } }
       if (nav.audioSession) nav.audioSession.type = 'playback'
@@ -201,32 +227,27 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
     }
     window.clearTimeout(pauseTimer.current)
     const ctx = ctxRef.current
-    return Promise.all([silentRef.current!.play(), ctx.resume()])
-      .then(async () => {
-        if (!sourceRef.current) {
-          const file = await fileRef.current!
-          const buffer = await ctx.decodeAudioData(file.slice(0))
-          if (ctxRef.current !== ctx) return
-          const source = ctx.createBufferSource()
-          source.buffer = buffer
-          source.loop = true
-          source.connect(gainRef.current!)
-          source.start()
-          sourceRef.current = source
-        }
-        if (mutedRef.current) return
+    silentRef.current!.play().catch(() => {})
+    ctx.resume().catch(() => {})
+
+    // O fade começa quando o contexto estiver liberado E a faixa pronta.
+    // Se o arquivo ainda está baixando, a música entra assim que ele chegar.
+    const running = waitRunning(ctx)
+    running
+      .then(() => loadSource(ctx))
+      .then(() => {
+        if (mutedRef.current || ctxRef.current !== ctx) return
         setPlaying(true)
         rampGain(1, fadeSeconds)
       })
       .catch((error) => {
+        if (String(error?.message).startsWith('áudio bloqueado')) return
+        // Não deu para usar a Web Audio: o próximo toque usa o <audio> simples.
         setDebug(`webaudio falhou: ${error?.message ?? error}`)
-        if (!sourceRef.current) {
-          // Não deu para usar a Web Audio: o próximo toque usa o <audio> simples.
-          teardownWebAudio()
-          engine.current = 'element'
-        }
-        throw error
+        teardownWebAudio()
+        engine.current = 'element'
       })
+    return running
   }, [fadeSeconds])
 
   const stopWebAudio = useCallback(() => {
@@ -271,17 +292,14 @@ export function useAmbientAudio({ src, fadeSeconds = 4 }: Options) {
 
   // Começa a tocar na primeira interação com a página.
   useEffect(() => {
-    let busy = false
+    // Cada interação tenta de novo até o navegador liberar o som. play() pode ser
+    // chamado várias vezes: a faixa só é criada uma vez, então não duplica.
     const unlock = () => {
-      if (started.current || busy || mutedRef.current || !audioRef.current) return
-      busy = true
+      if (started.current || mutedRef.current || !audioRef.current) return
       play()
         .then(() => UNLOCK_EVENTS.forEach((e) => window.removeEventListener(e, unlock)))
         .catch(() => {
           // O navegador ainda não liberou o som; tenta de novo na próxima interação.
-        })
-        .finally(() => {
-          busy = false
         })
     }
     UNLOCK_EVENTS.forEach((e) => window.addEventListener(e, unlock, { passive: true }))
