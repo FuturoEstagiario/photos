@@ -455,8 +455,8 @@ export function PhotoHero({
 
   // Tudo que se mexe na tela, num só laço por quadro (inspirado no Holo Card do
   // React Bits): a foto é um cartão físico, com molas de verdade.
-  // - Inclinação: segue o mouse/dedo sobre a foto com uma mola (passa um pouco e
-  //   assenta); sem ninguém tocando, balança sozinha, bem devagar.
+  // - Inclinação: segue o mouse/dedo sobre a foto, devagar e sem quicar (mola
+  //   bem amortecida); sem ninguém tocando, balança sozinha, quase imperceptível.
   // - Luz: a borda acende do lado da luz (a foto em si fica sem filtro nenhum).
   // - Levanta um pouco (escala) quando o mouse/dedo está em cima, com a sombra
   //   embaixo se afastando.
@@ -482,7 +482,7 @@ export function PhotoHero({
     if (!heroEl || !backdropEl) return
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const minFrameMs = window.matchMedia('(pointer: coarse)').matches ? 32 : 0
-    const TILT_MAX = 10 // graus
+    const TILT_MAX = 4 // graus (bem sutil)
 
     let frame = 0
     let running = false
@@ -579,22 +579,23 @@ export function PhotoHero({
         ty = (over.x - 0.5) * 2 * TILT_MAX
         lx = over.x
         ly = over.y
-        lift = 1.02
+        lift = 1.01
       } else if (!reduceMotion) {
         clock += dt
-        tx = Math.sin(clock * 0.7) * TILT_MAX * 0.28
-        ty = Math.sin(clock * 0.53 + 1.2) * TILT_MAX * 0.4
-        lx = 0.5 + Math.sin(clock * 0.41) * 0.42
-        ly = 0.38 + Math.sin(clock * 0.33 + 0.6) * 0.3
+        // balanço quase imperceptível, bem lento
+        tx = Math.sin(clock * 0.35) * TILT_MAX * 0.2
+        ty = Math.sin(clock * 0.27 + 1.2) * TILT_MAX * 0.28
+        lx = 0.5 + Math.sin(clock * 0.2) * 0.42
+        ly = 0.38 + Math.sin(clock * 0.16 + 0.6) * 0.3
       }
       const steps = Math.ceil(dt / (1 / 240))
       const h = dt / steps
       for (let i = 0; i < steps; i++) {
-        ;[st.rx, st.vrx] = spring(st.rx, st.vrx, tx, 150, 16, h)
-        ;[st.ry, st.vry] = spring(st.ry, st.vry, ty, 150, 16, h)
+        ;[st.rx, st.vrx] = spring(st.rx, st.vrx, tx, 40, 13, h)
+        ;[st.ry, st.vry] = spring(st.ry, st.vry, ty, 40, 13, h)
         ;[st.lx, st.vlx] = spring(st.lx, st.vlx, lx, 220, 30, h)
         ;[st.ly, st.vly] = spring(st.ly, st.vly, ly, 220, 30, h)
-        ;[st.lift, st.vlift] = spring(st.lift, st.vlift, lift, 320, 30, h)
+        ;[st.lift, st.vlift] = spring(st.lift, st.vlift, lift, 60, 16, h)
       }
       par.x = ease(par.x, reduceMotion || !screen ? 0 : screen.x, 0.6, dt)
       par.y = ease(par.y, reduceMotion || !screen ? 0 : screen.y, 0.6, dt)
