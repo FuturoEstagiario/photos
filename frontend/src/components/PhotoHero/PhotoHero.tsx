@@ -183,7 +183,7 @@ export function PhotoHero({
   getSpectrum,
 }: Props) {
   const total = photos.length
-  const { id, src, caption, meta } = photos[index]
+  const { id, caption, meta } = photos[index]
   const heroRef = useRef<HTMLElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const lastTap = useRef<{ time: number; x: number; y: number } | null>(null)
@@ -230,15 +230,55 @@ export function PhotoHero({
     indexRef.current = index
   }, [index])
 
+  // Passagem pelos botões/teclado/automática: animação própria, com aceleração e
+  // freada suaves (a rolagem "smooth" do navegador varia muito de um para outro).
+  const anim = useRef(0)
+  const stopAnim = () => {
+    window.cancelAnimationFrame(anim.current)
+    anim.current = 0
+    scrollerRef.current?.classList.remove('is-animating')
+  }
   const scrollToIndex = (i: number, smooth = true) => {
     const el = scrollerRef.current
     if (!el) return
-    el.scrollTo({ left: i * el.clientWidth, behavior: smooth ? 'smooth' : 'auto' })
+    stopAnim()
+    const to = i * el.clientWidth
+    const from = el.scrollLeft
+    if (!smooth || from === to) {
+      el.scrollLeft = to
+      return
+    }
+    const duration = Math.min(900, 520 + Math.abs(to - from) * 0.25)
+    const start = performance.now()
+    const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
+    el.classList.add('is-animating')
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / duration)
+      el.scrollLeft = from + (to - from) * ease(t)
+      if (t < 1) anim.current = window.requestAnimationFrame(step)
+      else stopAnim()
+    }
+    anim.current = window.requestAnimationFrame(step)
   }
-  const goTo = (i: number) => scrollToIndex(Math.max(0, Math.min(total - 1, i)))
+  /** Pulo longo (última → primeira): apaga, troca e acende, em vez de voltar rolando. */
+  const fadeTo = (i: number) => {
+    const el = scrollerRef.current
+    if (!el) return
+    stopAnim()
+    el.classList.add('is-fading')
+    window.setTimeout(() => {
+      el.scrollLeft = i * el.clientWidth
+      el.classList.remove('is-fading')
+    }, 280)
+  }
+  const goTo = (i: number) => {
+    const target = Math.max(0, Math.min(total - 1, i))
+    if (Math.abs(target - indexRef.current) > 1) fadeTo(target)
+    else scrollToIndex(target)
+  }
   // Nas pontas, as setas dão a volta (da última para a primeira).
-  const goNext = () => scrollToIndex((indexRef.current + 1) % total)
-  const goPrev = () => scrollToIndex((indexRef.current - 1 + total) % total)
+  const goNext = () => goTo((indexRef.current + 1) % total)
+  const goPrev = () => goTo((indexRef.current - 1 + total) % total)
 
   useEffect(() => {
     const el = scrollerRef.current
@@ -291,6 +331,7 @@ export function PhotoHero({
   const dragged = useRef(false) // houve arraste: o clique seguinte não é toque
   const onScrollerPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     dragged.current = false
+    stopAnim()
     if (event.pointerType !== 'mouse' || event.button !== 0) return
     const el = event.currentTarget
     mouseDrag.current = { x: event.clientX, left: el.scrollLeft, moved: false }
@@ -361,7 +402,6 @@ export function PhotoHero({
       window.removeEventListener('keydown', restartAuto)
     }
   }, [])
-
 
   const addBurst = (
     setter: typeof setBursts,
@@ -579,7 +619,15 @@ export function PhotoHero({
       onPointerDown={onHeroPointerDown}
     >
       {/* Fundo: a própria foto, desfocada e escurecida, para a moldura combinar com ela. */}
-      <div className="hero__backdrop" style={{ backgroundImage: `url(${src})` }} aria-hidden />
+      <div className="hero__backdrop" aria-hidden>
+        {photos.map((p, i) => (
+          <div
+            key={p.id}
+            className={`hero__backdrop-layer ${i === index ? 'is-active' : ''}`}
+            style={{ backgroundImage: `url(${p.src})` }}
+          />
+        ))}
+      </div>
       {ripples.map((ripple) => (
         <span
           key={ripple.id}

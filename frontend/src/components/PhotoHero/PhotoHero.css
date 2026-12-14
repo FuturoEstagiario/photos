@@ -22,15 +22,25 @@
   position: absolute;
   inset: -10%;
   z-index: -1;
-  background-position: center;
-  background-size: cover;
-  /* Desfoque fixo (redesenhar um desfoque desse tamanho a cada quadro gasta muita
-     bateria). A profundidade vem do JavaScript, só com transform. */
-  filter: blur(48px) brightness(0.24) saturate(1.15) var(--film);
-  /* troca suave de cor quando a foto muda */
-  transition: background-image 0.6s ease;
+  /* A profundidade vem do JavaScript, só com transform. */
   transform: scale(1.12);
   will-change: transform;
+}
+
+/* Uma camada por foto; trocar de foto é só um "fundido" de opacidade. O desfoque
+   é fixo (redesenhar um desfoque desse tamanho a cada quadro gasta bateria). */
+.hero__backdrop-layer {
+  position: absolute;
+  inset: 0;
+  background-position: center;
+  background-size: cover;
+  filter: blur(48px) brightness(0.24) saturate(1.15) var(--film);
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+.hero__backdrop-layer.is-active {
+  opacity: 1;
 }
 
 /* Onda de luz que sai do ponto tocado. */
@@ -132,8 +142,6 @@
   justify-content: center;
   align-items: center;
   scroll-snap-align: center;
-  /* profundidade para o giro da passagem */
-  perspective: 1200px;
   /* uma foto por vez, mesmo num deslize forte */
   scroll-snap-stop: always;
   /* espaço para a luz da moldura não ser cortada */
@@ -199,6 +207,19 @@
   opacity: calc(0.22 + var(--glow) * 0.35);
   transform: scale(calc(1.03 + var(--glow) * 0.05));
   will-change: opacity, transform;
+}
+
+/* Quando o carrossel para numa foto nova, a luz dela acende devagar (sem "piscar"). */
+.hero.is-entered
+  .hero__slide.is-active
+  :is(.hero__ambient, .hero__glow, .hero__edge, .hero__sheen) {
+  animation: light-in 0.9s ease both;
+}
+
+@keyframes light-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Reflexo de luz sobre a foto, que acompanha a inclinação. */
@@ -760,19 +781,26 @@
 }
 
 @keyframes slide-depth {
-  0% {
-    scale: 0.82;
-    rotate: y -14deg;
-    opacity: 0.25;
+  0%,
+  100% {
+    scale: 0.9;
+    opacity: 0.55;
   }
   50% {
     scale: 1;
-    rotate: y 0deg;
     opacity: 1;
   }
-  100% {
-    scale: 0.82;
-    rotate: y 14deg;
-    opacity: 0.25;
-  }
+}
+
+/* Troca da última para a primeira: um fundido rápido em vez de voltar rolando. */
+.hero__carousel {
+  transition: opacity 0.28s ease;
+}
+
+.hero__carousel.is-fading {
+  opacity: 0;
+}
+
+.hero__carousel.is-animating {
+  scroll-snap-type: none;
 }
