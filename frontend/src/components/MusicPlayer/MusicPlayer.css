@@ -407,3 +407,48 @@
     height: 40px;
   }
 }
+
+/* Telas bem estreitas (iPhone SE e menores): player mais compacto para caber. */
+@media (max-width: 370px) {
+  .music-player {
+    right: 0.5rem;
+    bottom: 0.75rem;
+  }
+  .music-player__buttons {
+    gap: 0;
+    padding: 4px;
+  }
+  .music-player__button {
+    width: 2.45rem;
+    height: 2.45rem;
+  }
+  .music-player__cover {
+    width: 2.7rem;
+    height: 2.7rem;
+  }
+  .music-player__cover img,
+  .music-player__cover > span {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+/* Celular deitado: player menor no canto, para não cobrir a foto. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .music-player__button {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+  .music-player__cover {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+  .music-player__cover img,
+  .music-player__cover > span {
+    width: 32px;
+    height: 32px;
+  }
+  .music-player__panel {
+    max-height: calc(100svh - 5.5rem);
+  }
+}

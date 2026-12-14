@@ -2,6 +2,11 @@
   /* Altura máxima da foto: a tela menos topo, linha de som, legenda, ficha,
      ferramentas e o espaço dos controles de música embaixo. */
   --photo-h: calc(100svh - env(safe-area-inset-top) - 21.5rem);
+  /* Setas dos lados da foto: tamanho e distância (mudam por tamanho de tela). */
+  --arrow-size: 40px;
+  --arrow-gap: 2.6rem;
+  /* Largura máxima da foto: a tela menos o espaço das duas setas. */
+  --photo-w: calc(100vw - 2 * (var(--arrow-size) + var(--arrow-gap)) - 1rem);
   --glow: 0;
   --glow-color: 255 255 255;
   --px: 0;
@@ -102,7 +107,7 @@
   flex-direction: column;
   gap: 0.9rem;
   /* mesma largura da foto atual (altura máxima × proporção, sem passar da tela) */
-  width: min(100%, calc(var(--photo-h) * var(--ar, 0.75)));
+  width: min(100%, var(--photo-w), calc(var(--photo-h) * var(--ar, 0.75)));
   margin-top: 1.1rem;
   position: relative;
   z-index: 1;
@@ -180,7 +185,7 @@
   /* "Filme" escolhido (troca com transição suave). */
   filter: var(--film);
   transition: filter 0.9s ease;
-  max-width: calc(100vw - 2.5rem);
+  max-width: var(--photo-w);
   max-height: var(--photo-h);
   width: auto;
   height: auto;
@@ -634,9 +639,10 @@
   text-overflow: ellipsis;
 }
 
-/* Computador: os controles de música ficam nos cantos, longe da foto centralizada,
-   então dá para usar quase toda a altura da tela. */
-@media (min-width: 900px) {
+/* Telas largas: os controles de música ficam no canto, longe da foto
+   centralizada, então dá para usar quase toda a altura da tela. (Em telas
+   médias, como tablets e notebooks pequenos, sobra o espaço de baixo para eles.) */
+@media (min-width: 1200px) {
   .hero {
     padding-bottom: 1.5rem;
   }
@@ -683,9 +689,9 @@
 /* Finas e discretas, dos lados da foto; acendem no hover. A da direita tem um
    anel que vai se fechando até a próxima troca automática. */
 .hero__arrow {
-  --card-w: min(100vw - 2.5rem, var(--photo-h) * var(--ar, 0.75));
-  --size: 40px;
-  --gap: 2.6rem;
+  --card-w: min(var(--photo-w), var(--photo-h) * var(--ar, 0.75));
+  --size: var(--arrow-size);
+  --gap: var(--arrow-gap);
   position: absolute;
   top: calc((var(--photo-h) + 8px) / 2 - var(--size) / 2);
   z-index: 3;
@@ -705,11 +711,11 @@
 }
 
 .hero__arrow--prev {
-  left: max(0.1rem, calc(50% - var(--card-w) / 2 - var(--gap) - var(--size)));
+  left: max(-1rem, calc(50% - var(--card-w) / 2 - var(--gap) - var(--size)));
 }
 
 .hero__arrow--next {
-  right: max(0.1rem, calc(50% - var(--card-w) / 2 - var(--gap) - var(--size)));
+  right: max(-1rem, calc(50% - var(--card-w) / 2 - var(--gap) - var(--size)));
 }
 
 .hero__arrow svg {
@@ -799,9 +805,9 @@
 
 /* Celular: setas um pouco menores, e os textos verticais saem para dar lugar a elas. */
 @media (max-width: 640px) {
-  .hero__arrow {
-    --size: 32px;
-    --gap: 0.6rem;
+  .hero {
+    --arrow-size: 32px;
+    --arrow-gap: 0.5rem;
   }
   .hero__side {
     display: none;
@@ -857,3 +863,30 @@
   }
 }
 
+
+/* Tablets e telas médias: setas um pouco mais perto da foto. */
+@media (min-width: 641px) and (max-width: 1199px) {
+  .hero {
+    --arrow-gap: 1.6rem;
+  }
+}
+
+/* Celular deitado / telas bem baixas: menos coisas em volta da foto para ela
+   não ficar minúscula (sem linha de som e sem filtros). */
+@media (max-height: 520px) and (orientation: landscape) {
+  .hero {
+    --photo-h: calc(100svh - env(safe-area-inset-top) - 9.5rem);
+    padding-top: calc(env(safe-area-inset-top) + 0.75rem);
+    padding-bottom: 1rem;
+  }
+  .sound-line,
+  .hero__tools,
+  .hero__side,
+  .hero__caption .palette {
+    display: none;
+  }
+  .hero__card {
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+  }
+}
