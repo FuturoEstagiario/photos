@@ -1,5 +1,11 @@
 :root {
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Fontes do site: texto, títulos/legendas e dados técnicos. */
+  --font-sans: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --display-scale: 1;
+  --display-tracking: 0.06em;
+  font-family: var(--font-sans);
   color: #f2f2f2;
   background: #0e0e10;
   -webkit-font-smoothing: antialiased;
