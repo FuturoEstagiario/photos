@@ -108,7 +108,7 @@ function dominantColors(img: HTMLImageElement, count = 5) {
 
 /** "Filmes": jeitos de revelar a foto, só com filtros de cor. */
 const FILMS = [
-  { id: 'original', label: 'Original', filter: 'saturate(1)' },
+  { id: 'original', label: 'Original', filter: 'none' },
   {
     id: 'portra',
     label: 'Portra',
@@ -172,6 +172,10 @@ function averageColor(img: HTMLImageElement) {
 type Ripple = { id: number; x: number; y: number }
 
 const AUTO_MS = 10_000
+
+/** Versões já desfocadas da foto (geradas de antemão: desfocar na hora pesa no celular). */
+const blurred = (src: string, kind: 'bg' | 'amb') =>
+  src.replace('/photos/', '/photos/blur/').replace(/\.\w+$/, `-${kind}.webp`)
 
 export function PhotoHero({
   photos,
@@ -285,10 +289,12 @@ export function PhotoHero({
     if (!el) return
     let timer = 0
     const settle = () => {
+      heroRef.current?.classList.remove('is-scrolling')
       const i = Math.round(el.scrollLeft / el.clientWidth)
       setSettled(Math.max(0, Math.min(total - 1, i)))
     }
     const onScroll = () => {
+      heroRef.current?.classList.add('is-scrolling')
       const i = Math.max(0, Math.min(total - 1, Math.round(el.scrollLeft / el.clientWidth)))
       if (i !== indexRef.current) {
         indexRef.current = i
@@ -479,6 +485,9 @@ export function PhotoHero({
     const clamp = (v: number) => Math.max(-1, Math.min(1, v))
 
     const onPointer = (event: PointerEvent) => {
+      // Inclinação e profundidade só com mouse: no celular o dedo está passando
+      // as fotos, e a foto não deve balançar junto.
+      if (event.pointerType !== 'mouse') return
       const frameEl = frameRef.current
       if (!frameEl) return
       const f = frameEl.getBoundingClientRect()
@@ -525,9 +534,10 @@ export function PhotoHero({
       cur.px = ease(cur.px, reduceMotion || !pointer ? 0 : pointer.vx, 0.6, dt)
       cur.py = ease(cur.py, reduceMotion || !pointer ? 0 : pointer.vy, 0.6, dt)
 
-      // A moldura ativa muda quando o carrossel para em outra foto.
+      // A moldura ativa muda quando o carrossel para em outra foto. Enquanto as
+      // fotos estão passando, não mexe em nada (o quadro fica todo para a rolagem).
       const frameEl = frameRef.current
-      if (frameEl) {
+      if (frameEl && !heroEl.classList.contains('is-scrolling')) {
         frameEl.style.setProperty('--glow', glow.toFixed(3))
         frameEl.style.setProperty('--lx', `${(cur.lx * 100).toFixed(1)}%`)
         frameEl.style.setProperty('--ly', `${(cur.ly * 100).toFixed(1)}%`)
@@ -570,6 +580,8 @@ export function PhotoHero({
   // da moldura dá um brilho extra.
   const onHeroPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
     if ((event.target as HTMLElement).closest('button, a')) return
+    // No celular, o toque costuma ser para passar as fotos: sem onda de luz por cima.
+    if (event.pointerType !== 'mouse') return
     const rect = event.currentTarget.getBoundingClientRect()
     const ripple = {
       id: performance.now(),
@@ -624,7 +636,7 @@ export function PhotoHero({
           <div
             key={p.id}
             className={`hero__backdrop-layer ${i === index ? 'is-active' : ''}`}
-            style={{ backgroundImage: `url(${p.src})` }}
+            style={{ backgroundImage: `url(${blurred(p.src, 'bg')})` }}
           />
         ))}
       </div>
@@ -682,7 +694,7 @@ export function PhotoHero({
                   {active && (
                     <img
                       className="hero__ambient"
-                      src={p.src}
+                      src={blurred(p.src, 'amb')}
                       alt=""
                       aria-hidden
                       draggable={false}
