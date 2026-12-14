@@ -2,10 +2,14 @@
   position: fixed;
   inset: 0;
   z-index: 50;
-  display: block;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.6rem;
+  overflow: hidden;
   border: 0;
   padding: 0;
-  background: transparent;
+  background: radial-gradient(circle at 50% 46%, #17171b 0%, #0b0b0d 70%);
   color: #ece8df;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -16,99 +20,180 @@
   outline: none;
 }
 
-.intro__shutter {
-  position: absolute;
-  inset: 0;
+/* ---------- Íris (com duas sombras coloridas) ---------- */
+.intro__mark {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  width: 92px;
+  height: 92px;
+  animation: iris-breathe 3.2s ease-in-out infinite;
+}
+
+.intro__iris {
+  grid-area: 1 / 1;
   width: 100%;
   height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-/* Todas as peças giram/deslizam em torno do centro do desenho (50, 50). */
-.intro__spin,
-.intro__blade,
-.intro__light {
-  transform-box: view-box;
-  transform-origin: 50px 50px;
+.intro__blades {
+  transform-origin: 32px 32px;
+  animation: blades-idle 12s linear infinite;
 }
 
-/* Cada lâmina: virada no seu ângulo e afastada do centro pela distância --d.
-   Fechado, as bordas quase se encontram e sobra um furinho de luz. */
-.intro__blade {
-  --d: 2.2px;
-  transform: rotate(var(--a)) translateY(calc(-1 * var(--d)));
-  animation: blade-breathe 3.2s ease-in-out infinite;
+/* Sombras: magenta e ciano, levemente descoladas, somando luz (como um 3D antigo). */
+.intro__iris--ghost-a,
+.intro__iris--ghost-b {
+  mix-blend-mode: screen;
+  opacity: 0.55;
 }
 
-.intro__edge {
-  stroke: rgb(236 232 223 / 0.16);
-  stroke-width: 0.18;
+.intro__iris--ghost-a {
+  color: #ff3db8;
+  animation: ghost-drift-a 5s ease-in-out infinite;
 }
 
-.intro__spin {
-  animation: spin-idle 24s linear infinite;
+.intro__iris--ghost-b {
+  color: #2ef2ff;
+  animation: ghost-drift-b 5s ease-in-out infinite;
 }
 
-.intro__light {
-  animation: light-breathe 3.2s ease-in-out infinite;
-}
-
+/* ---------- Convite ---------- */
 .intro__hint {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(env(safe-area-inset-bottom) + 18%);
+  position: relative;
+  z-index: 2;
+  display: flex;
   font-size: 0.68rem;
   letter-spacing: 0.42em;
   text-transform: uppercase;
-  text-align: center;
   opacity: 0.55;
   animation: hint-pulse 2.4s ease-in-out 1s infinite;
 }
 
-/* ---------- Abrindo ---------- */
+.intro__hint > span {
+  display: inline-block;
+}
+
+/* ---------- Túnel e redemoinho (escondidos até o toque) ---------- */
+.intro__tunnel,
+.intro__swirl {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 160vmax;
+  height: 160vmax;
+  margin: -80vmax 0 0 -80vmax;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Anéis finos e coloridos: um túnel hipnótico. */
+.intro__tunnel {
+  background: repeating-radial-gradient(
+    circle,
+    transparent 0 14px,
+    rgb(255 61 184 / 0.5) 15px,
+    transparent 17px 30px,
+    rgb(46 242 255 / 0.45) 31px,
+    transparent 33px 46px,
+    rgb(255 230 120 / 0.4) 47px,
+    transparent 49px 62px
+  );
+  -webkit-mask: radial-gradient(circle, #000 0 20%, transparent 62%);
+  mask: radial-gradient(circle, #000 0 20%, transparent 62%);
+}
+
+/* Redemoinho de cores girando, com o centro vazio (o "outro lado"). */
+.intro__swirl {
+  background: conic-gradient(
+    from 0deg,
+    #ff3db8,
+    #7a5cff,
+    #2ef2ff,
+    #6dffa8,
+    #ffe66d,
+    #ff8a3d,
+    #ff3db8
+  );
+  -webkit-mask: radial-gradient(circle, transparent 0 8%, #000 22%, transparent 58%);
+  mask: radial-gradient(circle, transparent 0 8%, #000 22%, transparent 58%);
+  mix-blend-mode: screen;
+}
+
+/* ---------- A travessia ---------- */
 .intro.is-opening {
   pointer-events: none;
+  animation: intro-dissolve 1.5s ease 0.45s forwards;
 }
 
-/* Fecha um tiquinho (segura o disparo) e abre de uma vez, girando. */
-.intro.is-opening .intro__blade {
-  animation: blade-open 1.3s cubic-bezier(0.7, 0, 0.15, 1) forwards;
+.intro.is-opening .intro__mark {
+  animation: mark-fall 2s cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 
-.intro.is-opening .intro__spin {
-  animation: spin-open 1.3s cubic-bezier(0.7, 0, 0.15, 1) forwards;
+.intro.is-opening .intro__blades {
+  animation: blades-unwind 2s cubic-bezier(0.65, 0, 0.35, 1) forwards;
 }
 
-.intro.is-opening .intro__light {
-  animation: light-out 0.6s ease forwards;
+.intro.is-opening .intro__iris--ghost-a {
+  animation: ghost-split-a 2s cubic-bezier(0.5, 0, 0.3, 1) forwards;
+}
+
+.intro.is-opening .intro__iris--ghost-b {
+  animation: ghost-split-b 2s cubic-bezier(0.5, 0, 0.3, 1) forwards;
 }
 
 .intro.is-opening .intro__hint {
-  animation: hint-out 0.3s ease forwards;
+  animation: none;
+  opacity: 0.55;
 }
 
+.intro.is-opening .intro__hint > span {
+  animation: letter-float 1.6s cubic-bezier(0.3, 0, 0.3, 1) var(--delay) forwards;
+}
+
+.intro.is-opening .intro__tunnel {
+  animation: tunnel 2.4s cubic-bezier(0.4, 0, 0.2, 1) 0.15s forwards;
+}
+
+.intro.is-opening .intro__swirl {
+  animation: swirl 2.4s cubic-bezier(0.45, 0, 0.25, 1) 0.1s forwards;
+}
+
+/* ---------- Animações ---------- */
 @keyframes intro-in {
   from {
     opacity: 0;
   }
 }
 
-@keyframes blade-breathe {
+@keyframes iris-breathe {
   50% {
-    transform: rotate(var(--a)) translateY(-3.6px);
+    transform: scale(1.05);
   }
 }
 
-@keyframes light-breathe {
-  50% {
-    transform: scale(1.25);
-    opacity: 0.8;
-  }
-}
-
-@keyframes spin-idle {
+@keyframes blades-idle {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes ghost-drift-a {
+  50% {
+    transform: translate(-2.5px, 1.5px) rotate(-3deg);
+  }
+}
+
+@keyframes ghost-drift-b {
+  50% {
+    transform: translate(2.5px, -1.5px) rotate(3deg);
   }
 }
 
@@ -118,53 +203,106 @@
   }
 }
 
-@keyframes blade-open {
+/* A íris afunda para dentro de si mesma enquanto as sombras se soltam. */
+@keyframes mark-fall {
   0% {
-    transform: rotate(var(--a)) translateY(-2.5px);
+    transform: none;
   }
-  22% {
-    transform: rotate(var(--a)) translateY(0.6px);
-  }
-  100% {
-    transform: rotate(var(--a)) translateY(-90px);
-  }
-}
-
-@keyframes spin-open {
-  22% {
-    transform: rotate(-12deg);
-  }
-  100% {
-    transform: rotate(80deg);
-  }
-}
-
-@keyframes light-out {
   30% {
-    transform: scale(0.6);
+    transform: scale(0.85) rotate(-20deg);
+  }
+  100% {
+    transform: scale(9) rotate(200deg);
+    opacity: 0;
+  }
+}
+
+@keyframes blades-unwind {
+  to {
+    transform: rotate(-540deg) scale(0.4);
+  }
+}
+
+@keyframes ghost-split-a {
+  0% {
+    opacity: 0.55;
+  }
+  35% {
+    opacity: 1;
+    transform: translate(-26px, 10px) rotate(-40deg) scale(1.3);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-120px, 60px) rotate(-160deg) scale(6);
+  }
+}
+
+@keyframes ghost-split-b {
+  0% {
+    opacity: 0.55;
+  }
+  35% {
+    opacity: 1;
+    transform: translate(26px, -10px) rotate(40deg) scale(1.3);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(120px, -60px) rotate(160deg) scale(6);
+  }
+}
+
+/* Letras perdem o peso e sobem girando, se desfazendo. */
+@keyframes letter-float {
+  to {
+    transform: translate(var(--x), var(--y)) rotate(var(--rot)) scale(1.6);
+    opacity: 0;
+  }
+}
+
+@keyframes tunnel {
+  0% {
+    opacity: 0;
+    transform: scale(0.05) rotate(0deg);
+  }
+  30% {
     opacity: 1;
   }
   100% {
-    transform: scale(3);
     opacity: 0;
+    transform: scale(1.6) rotate(-120deg);
   }
 }
 
-@keyframes hint-out {
+@keyframes swirl {
+  0% {
+    opacity: 0;
+    transform: scale(0.1) rotate(0deg);
+  }
+  35% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2) rotate(420deg);
+  }
+}
+
+@keyframes intro-dissolve {
   to {
     opacity: 0;
-    transform: translateY(6px);
+    background-color: transparent;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .intro__blade,
-  .intro__spin,
-  .intro__light,
+  .intro__mark,
+  .intro__blades,
+  .intro__iris--ghost-a,
+  .intro__iris--ghost-b,
   .intro__hint {
     animation: none;
   }
-  .intro.is-opening {
-    animation: intro-in 0.6s ease reverse forwards;
+  .intro.is-opening :is(.intro__mark, .intro__tunnel, .intro__swirl, .intro__hint > span) {
+    animation: none;
   }
 }

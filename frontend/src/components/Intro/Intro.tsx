@@ -2,19 +2,40 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import './Intro.css'
 
 type Props = {
-  /** Chamado no toque: o diafragma começa a abrir e o site faz a entrada. */
+  /** Chamado no toque: começa a travessia e o site faz a entrada. */
   onOpen: () => void
 }
 
-const OPEN_MS = 1500
+// Lâminas do diafragma (as mesmas do ícone do site), num círculo de raio 19.
+const BLADES = [
+  'M32 13 L38.93 28',
+  'M48.45 22.5 L38.93 36',
+  'M48.45 41.5 L32 40',
+  'M32 51 L25.07 36',
+  'M15.55 41.5 L25.07 28',
+  'M15.55 22.5 L32 24',
+]
 
-// Seis lâminas, uma a cada 60°, como no diafragma de uma lente.
-const BLADES = [0, 60, 120, 180, 240, 300]
+const HINT = 'toque para abrir'
+const OPEN_MS = 2600
+
+// Cada letra do convite sai flutuando para um lado, como se perdesse o peso.
+const LETTERS = HINT.split('').map((char, i) => {
+  const seed = Math.sin(i * 12.9898) * 43758.5453
+  const r = seed - Math.floor(seed)
+  return {
+    char,
+    x: (r - 0.5) * 140,
+    y: -40 - r * 120,
+    rot: (r - 0.5) * 220,
+    delay: i * 28,
+  }
+})
 
 /**
- * Tela de abertura: a tela inteira é o diafragma fechado de uma câmera, com um
- * furinho de luz no centro. No toque, as lâminas giram e abrem, e a foto aparece
- * pelo buraco. O primeiro toque também libera o som no iPhone.
+ * Tela de abertura: o ícone de íris e um "toque para abrir". No toque começa uma
+ * travessia estranha — a íris se desdobra em cores, as letras flutuam, um túnel
+ * hipnótico gira — e a foto chega do outro lado. O toque também libera o som.
  */
 export function Intro({ onOpen }: Props) {
   const [opening, setOpening] = useState(false)
@@ -46,6 +67,17 @@ export function Intro({ onOpen }: Props) {
 
   if (gone) return null
 
+  const iris = (className: string) => (
+    <svg className={`intro__iris ${className}`} viewBox="0 0 64 64" aria-hidden>
+      <circle cx="32" cy="32" r="19" />
+      <g className="intro__blades">
+        {BLADES.map((d) => (
+          <path key={d} d={d} />
+        ))}
+      </g>
+    </svg>
+  )
+
   return (
     <button
       type="button"
@@ -53,44 +85,34 @@ export function Intro({ onOpen }: Props) {
       onClick={open}
       aria-label="Abrir o site"
     >
-      <svg
-        className="intro__shutter"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="xMidYMid slice"
-        aria-hidden
-      >
-        <defs>
-          {/* Lâmina: mais clara perto da borda que fecha, escura para fora. */}
-          <linearGradient id="blade" x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0" stopColor="#26262b" />
-            <stop offset="0.08" stopColor="#151518" />
-            <stop offset="1" stopColor="#0a0a0c" />
-          </linearGradient>
-          <radialGradient id="light">
-            <stop offset="0" stopColor="#fff3dc" stopOpacity="0.85" />
-            <stop offset="0.4" stopColor="#ffd9a0" stopOpacity="0.25" />
-            <stop offset="1" stopColor="#ffd9a0" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        {/* Luz atrás do diafragma, vazando pelo furinho do centro. */}
-        <circle className="intro__light" cx="50" cy="50" r="14" fill="url(#light)" />
-        <g className="intro__spin">
-          {BLADES.map((angle) => (
-            <g
-              key={angle}
-              className="intro__blade"
-              style={{ '--a': `${angle}deg` } as CSSProperties}
-            >
-              {/* Meio-plano cuja borda passa perto do centro, levemente inclinada. */}
-              <g transform="rotate(18 50 50)">
-                <rect x="-150" y="-250" width="400" height="300" fill="url(#blade)" />
-                <line x1="-150" y1="50" x2="250" y2="50" className="intro__edge" />
-              </g>
-            </g>
-          ))}
-        </g>
-      </svg>
-      <span className="intro__hint">toque para abrir</span>
+      {/* Túnel de anéis e redemoinho de cores: só aparecem na travessia. */}
+      <span className="intro__tunnel" aria-hidden />
+      <span className="intro__swirl" aria-hidden />
+
+      <span className="intro__mark">
+        {/* Duas "sombras" coloridas da íris, que se soltam dela no toque. */}
+        {iris('intro__iris--ghost-a')}
+        {iris('intro__iris--ghost-b')}
+        {iris('intro__iris--main')}
+      </span>
+
+      <span className="intro__hint" aria-hidden>
+        {LETTERS.map((l, i) => (
+          <span
+            key={i}
+            style={
+              {
+                '--x': `${l.x}px`,
+                '--y': `${l.y}px`,
+                '--rot': `${l.rot}deg`,
+                '--delay': `${l.delay}ms`,
+              } as CSSProperties
+            }
+          >
+            {l.char === ' ' ? ' ' : l.char}
+          </span>
+        ))}
+      </span>
     </button>
   )
 }

@@ -722,6 +722,13 @@ export function PhotoHero({
                     fetchPriority={i === index ? 'high' : 'low'}
                     draggable={false}
                   />
+                  {/* Sombras coloridas da chegada (só na entrada do site). */}
+                  {active && !entered && (
+                    <>
+                      <img className="hero__ghost hero__ghost--a" src={p.src} alt="" aria-hidden />
+                      <img className="hero__ghost hero__ghost--b" src={p.src} alt="" aria-hidden />
+                    </>
+                  )}
                   {active && (
                     <>
                       <span className="hero__glow" aria-hidden />
