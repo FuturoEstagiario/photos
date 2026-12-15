@@ -39,6 +39,32 @@ const wallSize = () => {
 }
 
 /**
+ * Qual foto do muro está sob o clique. Com o muro em 3D, o navegador às vezes
+ * entrega o clique para a coluna (e não para o quadro), então, se o alvo não
+ * for um quadro, procura pela posição: o quadro que contém o ponto e cujo
+ * centro está mais perto dele.
+ */
+const pickTile = (event: { target: EventTarget | null; clientX?: number; clientY?: number }) => {
+  const direct = (event.target as Element | null)?.closest?.('[data-item-id]')
+  let tile: Element | null = direct ?? null
+  const { clientX: x, clientY: y } = event
+  if (!tile && x !== undefined && y !== undefined) {
+    let best = Infinity
+    for (const el of document.querySelectorAll('.intro [data-item-id]')) {
+      const r = el.getBoundingClientRect()
+      if (x < r.left || x > r.right || y < r.top || y > r.bottom) continue
+      const d = Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2)
+      if (d < best) {
+        best = d
+        tile = el
+      }
+    }
+  }
+  const index = Number(tile?.getAttribute('data-item-id'))
+  return tile && Number.isInteger(index) ? index : null
+}
+
+/**
  * Tela de abertura: um muro inclinado com as fotos do site subindo e descendo
  * em colunas (Drift Wall, do React Bits), que segue o mouse e levanta a foto
  * sob o cursor. No toque o muro avança, se desfoca e some, e a foto aparece
@@ -55,13 +81,12 @@ export function Intro({ onOpen, onPick }: Props) {
     return () => window.removeEventListener('resize', onResize)
   }, [])
 
-  const open = (event?: { target: EventTarget | null }) => {
+  const open = (event?: { target: EventTarget | null; clientX?: number; clientY?: number }) => {
     if (opened.current) return
     opened.current = true
     // clicou numa foto do muro? o site já abre nela
-    const tile = (event?.target as Element | null)?.closest?.('[data-item-id]')
-    const picked = Number(tile?.getAttribute('data-item-id'))
-    if (tile && Number.isInteger(picked)) onPick(picked)
+    const picked = event ? pickTile(event) : null
+    if (picked !== null) onPick(picked)
     setOpening(true)
     window.setTimeout(onOpen, REVEAL_AT)
     window.setTimeout(() => setGone(true), OPEN_MS)
