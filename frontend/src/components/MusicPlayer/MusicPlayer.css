@@ -459,15 +459,20 @@
 
 /* ---------- Personalizar ---------- */
 .music-player__items {
-  display: grid;
-  gap: 3px;
-  /* sobrou espaço na caixinha: distribui entre os botões */
-  justify-content: space-evenly;
-  align-content: space-evenly;
+  /* capa + grupos de botões; a direção (lado a lado / empilhado) vem do
+     componente, conforme o formato da caixinha */
+  display: flex;
   align-items: center;
+  justify-content: space-evenly;
+  gap: 8px;
+}
+
+.music-player__group {
+  display: grid;
+  grid-auto-rows: var(--cell);
+  gap: 3px;
   justify-items: center;
-  /* a capa grande fica onde a pessoa colocou; os outros preenchem os buracos */
-  grid-auto-flow: row dense;
+  align-items: center;
 }
 
 /* Cada botão ocupa uma célula da grade; o tamanho da célula (--cell) é
@@ -496,10 +501,6 @@
 }
 
 /* Caixinha alta: a capa é um quadrado grande à esquerda, centralizado. */
-.music-player__item.is-big {
-  align-self: center;
-}
-
 /* Arrastando: o botão de destino ganha um contorno. */
 .music-player__item.is-target {
   outline: 1.5px dashed rgb(255 255 255 / 0.55);

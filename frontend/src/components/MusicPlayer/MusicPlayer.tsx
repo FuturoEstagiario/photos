@@ -221,19 +221,55 @@ export function MusicPlayer({
   // - a caixinha tem a largura e a altura arrastadas no canto (livres), e os
   //   botões se distribuem dentro dela. Ela nunca fica menor que o necessário
   //   nem passa por cima da foto.
-  const n = items.length
   const cell = CELLS[layout.size]
   const coverPx = Math.max(cell, layout.cover ?? cell)
-  const coverSpan = Math.max(1, Math.ceil((coverPx + GAP) / (cell + GAP)))
   const CUSTOM = 14 // espaço do botão ⋮
+  const SEP = 8 // espaço entre a capa e os grupos de botões
   const span = (k: number) => k * cell + (k - 1) * GAP
-  // quantas células a arrumação precisa (a capa vale span×span)
-  const cellsNeeded = n - 1 + coverSpan * coverSpan
-  const autoCols = n - 1 + coverSpan // tudo numa faixa só
-  const autoW = PAD * 2 + span(autoCols) + CUSTOM
-  const minW = PAD * 2 + span(coverSpan) + CUSTOM
-  // Espaço livre sem cobrir a foto: à direita dela (telas largas) ou embaixo
-  // dela (celular).
+
+  // Os botões se dividem em dois grupos: os que vêm antes da capa e os que vêm
+  // depois (na ordem escolhida). A capa fica entre eles, então arrastá-la para
+  // o começo, meio ou fim muda o lado em que ela aparece.
+  const hasCover = items.includes('cover')
+  const coverIdx = items.indexOf('cover')
+  const groupA = hasCover ? items.slice(0, coverIdx) : items
+  const groupB = hasCover ? items.slice(coverIdx + 1) : []
+
+  const groupSize = (k: number, c: number) =>
+    k === 0 ? { w: 0, h: 0 } : { w: span(c), h: span(Math.ceil(k / c)) }
+
+  // Monta a arrumação para um miolo w×h, lado a lado (row) ou empilhado
+  // (column), com a capa de tamanho c: testa todas as combinações de colunas
+  // dos dois grupos e fica com a que cabe e melhor ocupa o espaço.
+  const plan = (w: number, h: number, dir: 'row' | 'column', c: number) => {
+    const nA = groupA.length
+    const nB = groupB.length
+    const cv = hasCover ? c : 0
+    const seps = hasCover ? SEP * ((nA ? 1 : 0) + (nB ? 1 : 0)) : SEP * (nA && nB ? 1 : 0)
+    let best = { dir, colsA: nA, colsB: nB, needW: Infinity, needH: Infinity }
+    let bestScore = Infinity
+    for (let cA = nA ? 1 : 0; cA <= nA; cA++) {
+      for (let cB = nB ? 1 : 0; cB <= nB; cB++) {
+        const A = groupSize(nA, cA)
+        const B = groupSize(nB, cB)
+        const needW = dir === 'row' ? A.w + B.w + cv + seps : Math.max(A.w, B.w, cv)
+        const needH = dir === 'row' ? Math.max(A.h, B.h, cv) : A.h + B.h + cv + seps
+        const over = Math.max(0, needW - w) + Math.max(0, needH - h)
+        const shape = Math.abs(Math.log((needW / Math.max(needH, 1)) * (h / Math.max(w, 1))))
+        const score = over * 1000 + shape
+        if (score < bestScore) {
+          bestScore = score
+          best = { dir, colsA: cA, colsB: cB, needW, needH }
+        }
+      }
+    }
+    return best
+  }
+
+  // Espaço livre sem cobrir a foto (à direita dela; no celular, embaixo dela)
+  // e deixando lugar para a playlist abrir em cima do player.
+  const HEADER = 64
+  const PANEL_MIN = 240
   const roomFor = () => {
     const photo = document
       .querySelector('.hero__slide.is-active .hero__photo')
@@ -241,26 +277,73 @@ export function MusicPlayer({
     const card = document.querySelector('.hero__card')?.getBoundingClientRect()
     const vw = window.innerWidth
     const vh = window.innerHeight
+    const panelRoom = vh - 16 - 12 - HEADER - PANEL_MIN
     const right = photo ? vw - Math.max(photo.right, card?.right ?? 0) - 40 : vw - 32
-    if (right >= minW) return { w: right, h: vh - 90 }
-    const below = card ? vh - card.bottom - 20 : vh * 0.3
-    return { w: vw - 32, h: Math.max(below, PAD * 2 + cell) }
+    if (right >= 200) return { w: Math.min(right, 640), h: Math.min(panelRoom, 420) }
+    // embaixo de tudo que é da foto: cartão, legenda e filtros
+    const bottom = Math.max(
+      0,
+      ...['.hero__card', '.hero__caption', '.hero__films', '.hero__tools'].map((sel) => {
+        const r = document.querySelector(sel)?.getBoundingClientRect()
+        return r && r.height > 0 ? r.bottom : 0
+      }),
+    )
+    const below = bottom ? vh - bottom - 20 : vh * 0.3
+    return { w: vw - 32, h: Math.min(Math.max(below, PAD * 2 + cell), panelRoom) }
   }
-  // refaz as contas quando a tela muda de tamanho
+  const room = roomFor()
+  const autoPlan = plan(1e5, Math.max(coverPx, cell), 'row', coverPx)
+  const autoW = PAD * 2 + CUSTOM + autoPlan.needW
+  const wantW = Math.min(room.w, layout.w ?? autoW)
+  const wantH = Math.min(room.h, layout.h ?? PAD * 2 + Math.max(coverPx, cell))
+  const fitsIn = (p: ReturnType<typeof plan>, w: number, h: number) =>
+    p.needW <= w + 0.5 && p.needH <= h + 0.5
+  // Escolhe lado a lado ou empilhado: o que couber; se os dois couberem, o
+  // que combina com o formato da caixa.
+  const choose = (w: number, h: number, c: number) => {
+    const r = plan(w, h, 'row', c)
+    const k = plan(w, h, 'column', c)
+    if (fitsIn(r, w, h) && fitsIn(k, w, h)) return w >= h ? r : k
+    if (fitsIn(r, w, h)) return r
+    if (fitsIn(k, w, h)) return k
+    return r.needW * r.needH <= k.needW * k.needH ? r : k
+  }
+  let inW = Math.max(cell, wantW - PAD * 2 - CUSTOM)
+  let inH = Math.max(cell, wantH - PAD * 2)
+  let arr = choose(inW, inH, coverPx)
+  // Não coube na caixinha: ela cresce até o limite da tela...
+  if (!fitsIn(arr, inW, inH)) {
+    inW = Math.max(inW, Math.min(arr.needW, room.w - PAD * 2 - CUSTOM))
+    inH = Math.max(inH, Math.min(arr.needH, room.h - PAD * 2))
+    arr = choose(inW, inH, coverPx)
+  }
+  // Alta demais para o espaço (ex.: celular): fica mais larga em vez de alta.
+  const roomInW = room.w - PAD * 2 - CUSTOM
+  const roomInH = room.h - PAD * 2
+  while (arr.needH > roomInH + 0.5 && inW < roomInW) {
+    inW = Math.min(roomInW, inW + 8)
+    inH = Math.min(inH, roomInH)
+    arr = choose(inW, inH, coverPx)
+  }
+  // ...e se nem assim couber, a capa diminui até caber.
+  let coverShown = coverPx
+  while ((!fitsIn(arr, inW, inH) || arr.needH > roomInH + 0.5) && coverShown > cell) {
+    coverShown = Math.max(cell, coverShown - 8)
+    arr = choose(inW, inH, coverShown)
+  }
+  const boxW = Math.round(Math.max(inW, arr.needW) + PAD * 2 + CUSTOM)
+  const boxH = Math.round(Math.max(inH, arr.needH) + PAD * 2)
+  const minW = PAD * 2 + CUSTOM + cell
+  const minH = PAD * 2 + cell
+  const maxW = () => roomFor().w
+  const maxH = () => roomFor().h
+
   const [, setViewport] = useState(0)
   useEffect(() => {
     const onResize = () => setViewport((v) => v + 1)
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
-  const room = roomFor()
-  const boxW = Math.round(Math.min(room.w, Math.max(minW, layout.w ?? autoW)))
-  const cols = Math.max(coverSpan, Math.floor((boxW - PAD * 2 - CUSTOM + GAP) / (cell + GAP)))
-  const rows = Math.max(coverSpan, Math.ceil(cellsNeeded / cols))
-  const minH = PAD * 2 + span(rows)
-  const boxH = Math.round(Math.max(minH, Math.min(room.h, layout.h ?? minH)))
-  const maxW = () => roomFor().w
-  const maxH = () => roomFor().h
 
   const onResizePointerDown = (event: ReactPointerEvent<HTMLSpanElement>) => {
     event.preventDefault()
@@ -292,7 +375,7 @@ export function MusicPlayer({
   // Tamanho da capa, independente: arrastando a alça no canto de cima à direita
   // da capa (para cima/direita cresce, para baixo/esquerda diminui).
   const COVER_MIN = 32
-  const COVER_MAX = () => Math.min(260, window.innerHeight * 0.4, window.innerWidth - 120)
+  const COVER_MAX = () => Math.min(240, roomFor().h - PAD * 2, roomFor().w - PAD * 2 - CUSTOM)
   const onCoverResizePointerDown = (event: ReactPointerEvent<HTMLSpanElement>) => {
     event.preventDefault()
     event.stopPropagation()
@@ -302,7 +385,7 @@ export function MusicPlayer({
     dragMoved.current = true
     const startX = event.clientX
     const startY = event.clientY
-    const c0 = coverPx
+    const c0 = coverShown
     let next = c0
     const move = (e: PointerEvent) => {
       const d = Math.max(e.clientX - startX, startY - e.clientY)
@@ -378,7 +461,7 @@ export function MusicPlayer({
   const renderItem = (id: ItemId) => {
     switch (id) {
       case 'cover': {
-        const size = coverPx
+        const size = coverShown
         const r = Math.round(size * 0.22)
         return (
           <button
@@ -512,11 +595,63 @@ export function MusicPlayer({
     }
   }
 
+  const renderCell = (id: ItemId) => {
+    const hidden = layout.hidden.includes(id)
+    return (
+      <div
+        key={id}
+        data-id={id}
+        className={`music-player__item ${hidden ? 'is-hidden' : ''} ${dragId === id ? 'is-dragging' : ''} ${dropTarget === id ? 'is-target' : ''} `}
+        style={id === 'cover' ? { width: coverShown, height: coverShown } : undefined}
+        onPointerDown={editing ? (e) => onItemPointerDown(e, id) : undefined}
+        onClickCapture={
+          editing
+            ? (e) => {
+                // editando: os botões não funcionam; tocar oculta/mostra
+                e.preventDefault()
+                e.stopPropagation()
+                if (!dragMoved.current) toggleHidden(id)
+              }
+            : undefined
+        }
+      >
+        {renderItem(id)}
+        {editing && id === 'cover' && (
+          <span
+            className="music-player__cover-resize"
+            onPointerDown={onCoverResizePointerDown}
+            onClick={(e) => e.stopPropagation()}
+            role="separator"
+            aria-label="Arraste para mudar o tamanho da capa"
+          />
+        )}
+        {editing && (
+          <span className="music-player__badge" aria-hidden>
+            {hidden ? '+' : '−'}
+          </span>
+        )}
+      </div>
+    )
+  }
+  const renderGroup = (ids: ItemId[], c: number) =>
+    ids.length > 0 && (
+      <div
+        className="music-player__group"
+        style={{ gridTemplateColumns: `repeat(${c}, var(--cell))` }}
+      >
+        {ids.map(renderCell)}
+      </div>
+    )
+
   return (
     <div
       className={`music-player ${intro ? 'is-intro' : ''} ${open ? 'is-open' : ''} ${playing && !muted ? 'is-playing' : ''}`}
     >
-      <div className="music-player__panel" aria-hidden={!open}>
+      <div
+        className="music-player__panel"
+        aria-hidden={!open}
+        style={{ maxHeight: `min(440px, ${window.innerHeight - boxH - 16 - 12 - HEADER}px)` }}
+      >
         <div className="music-player__head">
           <span>Playlist</span>
           <span className="music-player__count">
@@ -628,59 +763,11 @@ export function MusicPlayer({
         <div
           className="music-player__items"
           ref={itemsRef}
-          style={{
-            gridTemplateColumns: `repeat(${cols}, var(--cell))`,
-            gridAutoRows: 'var(--cell)',
-            height: boxH - PAD * 2,
-          }}
+          style={{ flexDirection: arr.dir, height: boxH - PAD * 2 }}
         >
-          {items.map((id) => {
-            const hidden = layout.hidden.includes(id)
-            return (
-              <div
-                key={id}
-                data-id={id}
-                className={`music-player__item ${hidden ? 'is-hidden' : ''} ${dragId === id ? 'is-dragging' : ''} ${dropTarget === id ? 'is-target' : ''} ${id === 'cover' && coverSpan > 1 ? 'is-big' : ''}`}
-                style={
-                  id === 'cover' && coverSpan > 1
-                    ? {
-                        width: span(coverSpan),
-                        height: span(coverSpan),
-                        gridColumn: `span ${coverSpan}`,
-                        gridRow: `span ${coverSpan}`,
-                      }
-                    : undefined
-                }
-                onPointerDown={editing ? (e) => onItemPointerDown(e, id) : undefined}
-                onClickCapture={
-                  editing
-                    ? (e) => {
-                        // editando: os botões não funcionam; tocar oculta/mostra
-                        e.preventDefault()
-                        e.stopPropagation()
-                        if (!dragMoved.current) toggleHidden(id)
-                      }
-                    : undefined
-                }
-              >
-                {renderItem(id)}
-                {editing && id === 'cover' && (
-                  <span
-                    className="music-player__cover-resize"
-                    onPointerDown={onCoverResizePointerDown}
-                    onClick={(e) => e.stopPropagation()}
-                    role="separator"
-                    aria-label="Arraste para mudar o tamanho da capa"
-                  />
-                )}
-                {editing && (
-                  <span className="music-player__badge" aria-hidden>
-                    {hidden ? '+' : '−'}
-                  </span>
-                )}
-              </div>
-            )
-          })}
+          {renderGroup(groupA, arr.colsA)}
+          {hasCover && renderCell('cover')}
+          {renderGroup(groupB, arr.colsB)}
           {/* Botão de personalizar o player (vira "pronto" ao editar). */}
           {!editing && (
             <button
