@@ -463,6 +463,8 @@
   gap: 3px;
   justify-content: center;
   align-content: center;
+  align-items: center;
+  justify-items: center;
 }
 
 /* Cada botão ocupa uma célula da grade; o tamanho da célula (--cell) é
@@ -479,33 +481,20 @@
 }
 
 .music-player__item .music-player__button svg {
-  width: calc(var(--cell) * 0.42);
-  height: calc(var(--cell) * 0.42);
+  width: calc(var(--cell) * 0.46);
+  height: calc(var(--cell) * 0.46);
 }
 
 .music-player__item .music-player__cover img,
 .music-player__item .music-player__cover > span {
-  width: 82%;
-  height: 82%;
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+  object-fit: cover;
 }
 
-/* Com duas linhas ou mais, a capa vira um quadrado grande (2×2). */
+/* Caixinha alta: a capa é um quadrado grande à esquerda, centralizado. */
 .music-player__item.is-big {
-  grid-column: span 2;
-  grid-row: span 2;
-  width: calc(var(--cell) * 2 + 3px);
-  height: calc(var(--cell) * 2 + 3px);
-}
-
-.music-player__item.is-big .music-player__cover {
-  border-radius: 16px;
-}
-
-.music-player__item.is-big .music-player__cover img,
-.music-player__item.is-big .music-player__cover > span {
-  width: 90%;
-  height: 90%;
-  border-radius: 12px;
+  align-self: center;
 }
 
 /* Arrastando: o botão de destino ganha um contorno. */
