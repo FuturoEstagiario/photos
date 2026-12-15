@@ -57,7 +57,7 @@ function loadLayout(): Layout {
   }
 }
 
-const MAX_CELL = 54 // maior botão (px): mais espaço vai para a capa, não para os ícones
+const MAX_CELL = 84 // maior botão (px)
 const FEATURE_MIN_H = 88 // caixinha alta assim ou mais: capa grande à esquerda
 
 /**
@@ -97,7 +97,7 @@ function arrange(n: number, hasCover: boolean, w: number, h: number, coverWanted
     return { feature: true, cover, ...rest }
   }
   if (hasCover && n > 1 && innerH >= FEATURE_MIN_H) {
-    const cover = Math.floor(Math.min(innerH, innerW * 0.55, 220))
+    const cover = Math.floor(Math.min(innerH, innerW * 0.55, 380))
     const rest = fit(n - 1, innerW - cover - GAP * 3, innerH)
     return { feature: true, cover, ...rest }
   }
@@ -256,8 +256,8 @@ export function MusicPlayer({
   const hasCover = items.includes('cover') && !layout.hidden.includes('cover')
   const autoW = PAD * 2 + n * DEFAULT_CELL + (n - 1) * GAP + 14
   const autoH = PAD * 2 + DEFAULT_CELL
-  const maxW = () => Math.min(window.innerWidth - 32, 560)
-  const maxH = () => Math.max(autoH, Math.min(window.innerHeight * 0.5, 300))
+  const maxW = () => window.innerWidth - 32
+  const maxH = () => Math.max(autoH, window.innerHeight - 90)
   const boxW = Math.min(layout.w ?? autoW, maxW())
   const boxH = Math.min(layout.h ?? autoH, maxH())
   const grid = arrange(n, hasCover, boxW - 14, boxH, layout.cover)
@@ -302,7 +302,7 @@ export function MusicPlayer({
   // Tamanho da capa, independente: arrastando a alça no canto de cima à direita
   // da capa (para cima/direita cresce, para baixo/esquerda diminui).
   const COVER_MIN = 40
-  const COVER_MAX = () => Math.min(240, window.innerHeight * 0.45)
+  const COVER_MAX = () => Math.min(420, window.innerHeight - 140, window.innerWidth - 120)
   const onCoverResizePointerDown = (event: ReactPointerEvent<HTMLSpanElement>) => {
     event.preventDefault()
     event.stopPropagation()
