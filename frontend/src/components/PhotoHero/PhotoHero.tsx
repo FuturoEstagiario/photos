@@ -457,46 +457,53 @@ export function PhotoHero({
   }
 
   // ---------- Girar o celular ----------
-  // Quando o celular deita ou levanta, o navegador refaz a página de uma vez.
-  // Para a troca não ser seca, a foto "assenta" com inércia: começa levemente
-  // girada para o lado contrário do giro, um pouco menor e desfocada, e se
-  // acomoda no lugar como um objeto físico; os textos voltam em seguida.
+  // O giro em si é do sistema; o site anima o que vem depois. Assim que a tela
+  // muda de em pé para deitada (ou o contrário), o conteúdo some na hora e,
+  // quando o navegador termina de refazer a página, a foto entra virando em
+  // 3D (como um cartão sendo virado), vinda do lado do giro, e o resto do site
+  // aparece em sequência. Se a pessoa girar de novo no meio, recomeça.
   useEffect(() => {
     const hero = heroRef.current
     if (!hero) return
+    const isLandscape = () => window.innerWidth > window.innerHeight
     const angleNow = () =>
       screen.orientation?.angle ?? (typeof window.orientation === 'number' ? window.orientation : 0)
-    let last = angleNow()
-    let lastLandscape = window.matchMedia('(orientation: landscape)').matches
-    let timer = 0
-    const onRotate = () => {
-      // Espera o navegador terminar de refazer o layout.
-      window.setTimeout(() => {
-        const landscape = window.matchMedia('(orientation: landscape)').matches
-        const angle = angleNow()
-        if (landscape === lastLandscape && angle === last) return
-        let delta = ((((angle - last) % 360) + 540) % 360) - 180 // -180..180
-        if (!delta) delta = landscape ? 90 : -90
-        last = angle
-        lastLandscape = landscape
+    let landscape = isLandscape()
+    let angle = angleNow()
+    let settleTimer = 0
+    let endTimer = 0
+    const onResize = () => {
+      const now = isLandscape()
+      if (now === landscape && !hero.classList.contains('is-turning')) return
+      if (now !== landscape) {
+        // Girou: esconde tudo já, antes do navegador mostrar o layout novo.
+        const nextAngle = angleNow()
+        let delta = ((((nextAngle - angle) % 360) + 540) % 360) - 180
+        if (!delta) delta = now ? 90 : -90
+        angle = nextAngle
+        landscape = now
         hero.style.setProperty('--turn', `${delta > 0 ? 1 : -1}`)
         hero.classList.remove('is-rotating')
-        void hero.offsetWidth // reinicia a animação se girar de novo rápido
-        hero.classList.add('is-rotating')
+        hero.classList.add('is-turning')
+      }
+      // Espera a tela parar de mudar de tamanho e então anima a entrada.
+      window.clearTimeout(settleTimer)
+      settleTimer = window.setTimeout(() => {
         layout(pos.current)
-        window.clearTimeout(timer)
-        timer = window.setTimeout(() => hero.classList.remove('is-rotating'), 1100)
-      }, 60)
+        hero.classList.remove('is-turning')
+        void hero.offsetWidth
+        hero.classList.add('is-rotating')
+        window.clearTimeout(endTimer)
+        endTimer = window.setTimeout(() => hero.classList.remove('is-rotating'), 1700)
+      }, 220)
     }
-    screen.orientation?.addEventListener?.('change', onRotate)
-    window.addEventListener('orientationchange', onRotate)
-    const mq = window.matchMedia('(orientation: landscape)')
-    mq.addEventListener('change', onRotate)
+    window.addEventListener('resize', onResize)
+    window.addEventListener('orientationchange', onResize)
     return () => {
-      window.clearTimeout(timer)
-      screen.orientation?.removeEventListener?.('change', onRotate)
-      window.removeEventListener('orientationchange', onRotate)
-      mq.removeEventListener('change', onRotate)
+      window.clearTimeout(settleTimer)
+      window.clearTimeout(endTimer)
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('orientationchange', onResize)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
