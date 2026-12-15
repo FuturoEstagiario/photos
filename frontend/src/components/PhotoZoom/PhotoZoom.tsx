@@ -18,6 +18,11 @@ type Props = {
   /** Onde a foto está na tela, para a ampliação "sair" dela e voltar para ela. */
   from: DOMRect | null
   onClose: () => void
+  /** Troca para a foto anterior/próxima sem sair do zoom. */
+  onPrev?: () => void
+  onNext?: () => void
+  /** Ex.: "06 / 13" */
+  counter?: string
 }
 
 const MAX = 5 // até 5x
@@ -29,7 +34,7 @@ const MAX = 5 // até 5x
  * - Computador: rodinha do mouse aproxima no ponto do cursor, arraste move,
  *   clique duplo aproxima/volta; Esc fecha.
  */
-export function PhotoZoom({ src, alt, filter, from, onClose }: Props) {
+export function PhotoZoom({ src, alt, filter, from, onClose, onPrev, onNext, counter }: Props) {
   const imgRef = useRef<HTMLImageElement>(null)
   const view = useRef({ scale: 1, x: 0, y: 0 })
   const [closing, setClosing] = useState(false)
@@ -84,6 +89,18 @@ export function PhotoZoom({ src, alt, filter, from, onClose }: Props) {
     v.y = cy - ((cy - v.y) * next) / v.scale
     v.scale = next
   }
+
+  // Trocou de foto (setas): volta ao tamanho normal, centralizada.
+  const firstSrc = useRef(src)
+  const [swapped, setSwapped] = useState(false)
+  useEffect(() => {
+    if (src === firstSrc.current) return
+    firstSrc.current = src
+    setSwapped(true)
+    view.current = { scale: 1, x: 0, y: 0 }
+    apply()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src])
 
   const close = () => {
     if (closing) return
@@ -222,9 +239,42 @@ export function PhotoZoom({ src, alt, filter, from, onClose }: Props) {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <img ref={imgRef} src={src} alt={alt} style={{ filter }} draggable={false} />
+        <img
+          key={src}
+          ref={imgRef}
+          className={swapped ? 'is-swapped' : undefined}
+          src={src}
+          alt={alt}
+          style={{ filter }}
+          draggable={false}
+        />
       </div>
+      {onPrev && (
+        <button
+          type="button"
+          className="photo-zoom__nav photo-zoom__nav--prev"
+          onClick={onPrev}
+          aria-label="Foto anterior"
+        >
+          <svg viewBox="0 0 40 40" aria-hidden>
+            <path d="M23 13 L16 20 L23 27" />
+          </svg>
+        </button>
+      )}
+      {onNext && (
+        <button
+          type="button"
+          className="photo-zoom__nav photo-zoom__nav--next"
+          onClick={onNext}
+          aria-label="Próxima foto"
+        >
+          <svg viewBox="0 0 40 40" aria-hidden>
+            <path d="M17 13 L24 20 L17 27" />
+          </svg>
+        </button>
+      )}
       <div className="photo-zoom__bar">
+        {counter && <span>{counter}</span>}
         <span>{Math.round(ui.scale * 100)}%</span>
         <span className="photo-zoom__hint">
           pinça ou rodinha para aproximar · toque duplo · arraste para baixo para sair

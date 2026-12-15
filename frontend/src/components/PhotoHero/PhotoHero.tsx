@@ -679,13 +679,14 @@ export function PhotoHero({
     hover: false, // mouse em cima da foto
     pinned: false, // tocou/clicou na foto
     dragging: false, // arrastando a foto
+    zoom: false, // foto ampliada (zoom aberto)
     remaining: AUTO_MS, // quanto falta (ms)
     startedAt: 0, // quando a contagem atual começou a correr
     timer: 0,
   })
   const autoRunning = () => {
     const a = auto.current
-    return a.on && !a.hover && !a.pinned && !a.dragging
+    return a.on && !a.hover && !a.pinned && !a.dragging && !a.zoom
   }
   /** Para ou volta a contar conforme o estado atual (chamar depois de mudar algo). */
   const syncAuto = () => {
@@ -735,6 +736,11 @@ export function PhotoHero({
     syncAuto()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settled])
+  // com o zoom aberto, a passagem automática fica parada
+  useEffect(() => {
+    setAuto({ zoom: zoomOpen })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoomOpen])
   useEffect(() => {
     setAuto({ on: autoOn })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1307,6 +1313,9 @@ export function PhotoHero({
           filter={FILMS[film].filter}
           from={zoom}
           onClose={() => setZoomOpen(false)}
+          onPrev={total > 1 ? goPrev : undefined}
+          onNext={total > 1 ? goNext : undefined}
+          counter={`${String(index + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`}
         />
       )}
     </section>
