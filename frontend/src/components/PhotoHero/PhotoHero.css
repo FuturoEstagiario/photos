@@ -373,7 +373,7 @@
 }
 
 /* A foto aparece de forma natural: vem chegando do desfoque, um pouco mais
-   perto e escura, enquanto o fluido da abertura se dissolve por cima dela. */
+   perto e escura, enquanto o muro da abertura se dissolve por cima dela. */
 @keyframes focus-in {
   0% {
     opacity: 0;

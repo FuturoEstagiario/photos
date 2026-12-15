@@ -9,7 +9,7 @@
   background: #0c0d0b;
   color: #eef0ea;
   cursor: pointer;
-  /* o dedo mexe no fluido em vez de rolar/dar zoom */
+  /* o dedo mexe no muro em vez de rolar/dar zoom */
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
   animation: intro-in 1.4s ease both;
@@ -19,9 +19,27 @@
   outline: none;
 }
 
-.intro__fluid {
+.intro__wall {
   position: absolute;
   inset: 0;
+  display: block;
+  transition:
+    transform 1.9s cubic-bezier(0.45, 0, 0.2, 1),
+    filter 1.9s cubic-bezier(0.45, 0, 0.2, 1);
+}
+
+/* véu escuro no meio para o nome ficar legível sobre as fotos */
+.intro__wall::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 26% 18% at 50% 50%,
+    rgb(12 13 11 / 0.7),
+    rgb(12 13 11 / 0.25) 60%,
+    transparent 100%
+  );
 }
 
 .intro__words {
@@ -32,7 +50,7 @@
   justify-items: center;
   gap: 1.1rem;
   pointer-events: none;
-  /* contorno escuro bem suave para o texto não sumir sobre o fluido claro */
+  /* contorno escuro bem suave para o texto não sumir sobre as fotos claras */
   text-shadow: 0 0 24px rgb(11 11 13 / 0.6);
 }
 
@@ -57,10 +75,15 @@
     hint-pulse 3s ease-in-out 3.2s infinite;
 }
 
-/* ---------- Abrindo: o fluido se dissolve por cima da foto que chega ---------- */
+/* ---------- Abrindo: o muro avança, desfoca e some por cima da foto ---------- */
 .intro.is-opening {
   pointer-events: none;
   animation: dissolve 2.1s cubic-bezier(0.45, 0, 0.25, 1) forwards;
+}
+
+.intro.is-opening .intro__wall {
+  transform: scale(1.35);
+  filter: blur(14px);
 }
 
 .intro.is-opening :is(.intro__title, .intro__hint) {
@@ -95,7 +118,7 @@
   }
 }
 
-/* Um único fundido suave: fluido e fundo somem juntos, sem saltos. */
+/* Um único fundido suave: muro e fundo somem juntos, sem saltos. */
 @keyframes dissolve {
   0% {
     opacity: 1;
@@ -112,4 +135,9 @@
   .intro.is-opening {
     animation-duration: 0.6s;
   }
+}
+
+/* a tinta escura sobre os quadros em repouso fica mais leve que no original */
+.intro .drift-wall__overlay {
+  opacity: 0.22;
 }
