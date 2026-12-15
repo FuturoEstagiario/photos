@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Track } from '../../services/itunes'
 import { APPLE_MUSIC_PLAYLIST_URL } from '../../config/playlist'
 import {
@@ -21,8 +21,14 @@ import './MusicPlayer.css'
 // três tamanhos (P, M, G). Celular: a pílula minimalista do começo do projeto.
 type Size = 'p' | 'm' | 'g'
 const SIZE_KEY = 'photos:player-size'
-/** Largura de cada tamanho (px), para saber se cabe ao lado da foto. */
-const WIDTHS: Record<Size, number> = { p: 360, m: 460, g: 560 }
+/** Cada tamanho tem uma largura ideal e uma mínima (px): em telas menores ele
+ * encolhe até a mínima para caber ao lado da foto; a capa acompanha. */
+const SIZE_SPEC: Record<Size, { max: number; min: number; art: number }> = {
+  p: { max: 360, min: 320, art: 104 },
+  m: { max: 460, min: 380, art: 120 },
+  g: { max: 580, min: 430, art: 150 },
+}
+const WIDTHS: Record<Size, number> = { p: 320, m: 380, g: 430 } // mínimas
 const SIZES: Size[] = ['p', 'm', 'g']
 
 const loadSize = (): Size => {
@@ -129,6 +135,9 @@ export function MusicPlayer({
   const shown: Size = WIDTHS[size] <= room ? size : (fitting.at(-1) ?? 'p')
   // nem o P cabe deitado: vira um cartão em pé, mais estreito
   const narrow = WIDTHS.p > room
+  const spec = SIZE_SPEC[shown]
+  const cardW = Math.round(Math.min(spec.max, Math.max(spec.min, room)))
+  const cardArt = Math.round(spec.art * Math.min(1, Math.max(0.75, cardW / spec.max)))
 
   const [intro, setIntro] = useState(true)
   useEffect(() => {
@@ -261,9 +270,13 @@ export function MusicPlayer({
     iconColor: 'rgb(255 255 255 / 0.55)',
     style: { width: '100%' },
   }
-  const artPx = narrow ? 52 : shown === 'g' ? 150 : shown === 'm' ? 120 : 104
+  const artPx = narrow ? 52 : cardArt
   const card = (
-    <div className={`music-player__card is-${narrow ? 'xs' : shown}`} ref={barRef}>
+    <div
+      className={`music-player__card is-${narrow ? 'xs' : shown}`}
+      ref={barRef}
+      style={narrow ? undefined : ({ width: cardW, '--art': `${cardArt}px` } as CSSProperties)}
+    >
       <button
         type="button"
         className="music-player__cover"
@@ -362,7 +375,7 @@ export function MusicPlayer({
           onChange={(v) => onVolume(v / 100)}
           wheel
           leftIcon={muted || volume === 0 ? <MutedIcon size={18} /> : <VolumeLowIcon size={18} />}
-          rightIcon={shown === 'p' && !narrow ? null : <VolumeIcon size={18} />}
+          rightIcon={narrow ? <VolumeIcon size={18} /> : null}
           ariaLabel="Volume"
         />
       </div>

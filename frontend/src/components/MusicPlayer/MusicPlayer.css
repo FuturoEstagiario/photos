@@ -571,7 +571,8 @@
 .music-player__card.is-p,
 .music-player__card.is-m,
 .music-player__card.is-g {
-  grid-template-columns: var(--art) minmax(0, 1fr) var(--vol);
+  /* o volume fica com todo o espaço que sobra ao lado dos controles */
+  grid-template-columns: var(--art) auto minmax(0, 1fr);
   grid-template-rows: auto 1fr auto auto;
   grid-template-areas:
     'art meta meta'
@@ -623,12 +624,13 @@
 
 .music-player__card .music-player__transport {
   justify-content: flex-start;
-  gap: 6px;
+  gap: 2px;
   margin: 6px 0 0 -8px;
 }
 
 .music-player__card .music-player__vol {
   margin-top: 6px;
+  margin-left: 10px;
 }
 
 /* tocar/pausar: quadrado de cantos arredondados em relevo, como na foto */
@@ -644,7 +646,6 @@
 
 .music-player__card.is-g {
   --art: 150px;
-  --vol: 150px;
   --gap: 22px;
   --pad: 16px 22px 16px 16px;
   --play: 50px;
@@ -657,7 +658,6 @@
 
 .music-player__card.is-m {
   --art: 120px;
-  --vol: 118px;
   --gap: 18px;
   --pad: 14px 18px 14px 14px;
   --play: 46px;
@@ -666,7 +666,6 @@
 
 .music-player__card.is-p {
   --art: 104px;
-  --vol: 78px;
   --gap: 14px;
   --pad: 12px 14px 12px 12px;
   --play: 40px;
