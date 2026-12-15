@@ -752,3 +752,28 @@
   background: rgb(255 255 255 / 0.15);
   color: #fff;
 }
+
+/* Celular: pílula minimalista, com um traço separando a lista de músicas. */
+.music-player__buttons.is-compact {
+  border-radius: 999px;
+}
+
+.music-player__buttons.is-compact .music-player__item[data-id='list'] {
+  position: relative;
+  margin-left: 10px;
+}
+
+.music-player__buttons.is-compact .music-player__item[data-id='list']::before {
+  content: '';
+  position: absolute;
+  left: -9px;
+  top: 28%;
+  bottom: 28%;
+  width: 1px;
+  background: rgb(255 255 255 / 0.16);
+}
+
+.music-player__buttons.is-compact .music-player__group {
+  justify-content: center;
+  column-gap: 6px;
+}

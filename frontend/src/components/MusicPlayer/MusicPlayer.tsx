@@ -130,8 +130,10 @@ export function MusicPlayer({
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
+  // Versão minimalista do celular (a do começo do projeto): avançar, volume
+  // e, depois de um separador, a lista de músicas.
   const layout: Layout = compact
-    ? { ...DEFAULT_LAYOUT, size: window.innerWidth <= 370 ? 'p' : 'm' }
+    ? { ...DEFAULT_LAYOUT, hidden: ['cover', 'prev', 'play'], size: 'm' }
     : stored
   const saveLayout = (next: Layout) => {
     setLayout(next)
@@ -277,7 +279,7 @@ export function MusicPlayer({
   //   nem passa por cima da foto.
   const cell = CELLS[layout.size]
   const coverPx = Math.max(cell, layout.cover ?? cell)
-  const CUSTOM = 14 // espaço do botão ⋮
+  const CUSTOM = compact ? 0 : 14 // espaço do botão ⋮ (não existe no celular)
   const SEP = 8 // espaço entre a capa e os grupos de botões
   const span = (k: number) => k * cell + (k - 1) * GAP
 
@@ -355,7 +357,7 @@ export function MusicPlayer({
   }
   const room = roomFor()
   const autoPlan = plan(1e5, Math.max(coverPx, cell), 'row', coverPx)
-  const autoW = PAD * 2 + CUSTOM + autoPlan.needW
+  const autoW = PAD * 2 + CUSTOM + autoPlan.needW + (compact ? 16 : 0)
   const wantW = Math.min(room.w, layout.w ?? autoW)
   const wantH = Math.min(room.h, layout.h ?? PAD * 2 + Math.max(coverPx, cell))
   const fitsIn = (p: ReturnType<typeof plan>, w: number, h: number) =>
@@ -671,66 +673,99 @@ export function MusicPlayer({
     const k = Math.max(1, Math.floor((len + SLOT_GAP) / (cell + SLOT_GAP)))
     return Array.from({ length: k }, (_, i) => (len * (i + 0.5)) / k)
   }
-  const nearest = (v: number, options: number[]) =>
-    options.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a))
-  const snapAxis = (frac: number, len: number, size: number, big: boolean) => {
-    const free = Math.max(0, len - size)
-    const raw = frac * free
-    // a capa alinha a borda com a primeira/última coluna da grade, ou centraliza
-    const edge = Math.max(0, Math.min(free / 2, slotCenters(len)[0] - cell / 2))
-    if (big) return nearest(raw, [edge, free / 2, free - edge])
-    const c = nearest(raw + size / 2, slotCenters(len)) - size / 2
-    return Math.min(free, Math.max(0, c))
+  type Rect = { l: number; t: number; r: number; b: number }
+  const overlaps = (a: Rect, b: Rect) =>
+    a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1
+  const rectAt = (x: number, y: number, size: number): Rect => ({
+    l: x,
+    t: y,
+    r: x + size,
+    b: y + size,
+  })
+  const xsC = slotCenters(innerW)
+  const ysC = slotCenters(innerH)
+  // casas da grade para botões, em ordem de leitura
+  const slots = ysC.flatMap((cy) => xsC.map((cx) => ({ x: cx - cell / 2, y: cy - cell / 2 })))
+  // lugares possíveis para a capa: borda alinhada à primeira/última coluna ou centro
+  const coverSpots = (() => {
+    const axis = (len: number, centers: number[]) => {
+      const free = Math.max(0, len - coverShown)
+      const edge = Math.max(0, Math.min(free / 2, centers[0] - cell / 2))
+      return [edge, free / 2, free - edge]
+    }
+    const ax = axis(innerW, xsC)
+    const ay = axis(innerH, ysC)
+    return ay.flatMap((y) => ax.map((x) => ({ x, y })))
+  })()
+
+  // Posição final de cada botão solto: a casa livre mais perto de onde foi
+  // largado, sem nunca ficar por cima de outro (a capa é posicionada primeiro).
+  const placed = new Map<ItemId, { x: number; y: number; size: number }>()
+  const placeAt = (id: ItemId, wantX: number, wantY: number) => {
+    const size = id === 'cover' ? coverShown : cell
+    const spots = id === 'cover' ? coverSpots : slots
+    const taken = [...placed.values()].map((p) => rectAt(p.x, p.y, p.size))
+    const sorted = [...spots].sort(
+      (a, b) => Math.hypot(a.x - wantX, a.y - wantY) - Math.hypot(b.x - wantX, b.y - wantY),
+    )
+    const spot = sorted.find((sp) => !taken.some((t) => overlaps(t, rectAt(sp.x, sp.y, size))))
+    if (!spot) return false
+    placed.set(id, { ...spot, size })
+    return true
   }
-  const freePlace = (id: ItemId) => {
+  for (const id of [...freeItems].sort((a, b) => (a === 'cover' ? -1 : b === 'cover' ? 1 : 0))) {
     const size = id === 'cover' ? coverShown : cell
     const p = layout.pos![id]!
-    const big = size > cell * 1.4
-    return {
-      size,
-      x: snapAxis(p[0], innerW, size, big),
-      y: snapAxis(p[1], innerH, size, big),
+    if (!placeAt(id, p[0] * Math.max(0, innerW - size), p[1] * Math.max(0, innerH - size))) {
+      const sp = slots[0]
+      placed.set(id, { x: sp.x, y: sp.y, size })
     }
   }
-  const cellStyle = (id: ItemId): CSSProperties | undefined => {
-    const size = id === 'cover' ? coverShown : cell
-    const base = id === 'cover' ? { width: size, height: size } : {}
-    if (!layout.pos?.[id]) return id === 'cover' ? base : undefined
-    const f = freePlace(id)
-    return { ...base, position: 'absolute', left: f.x, top: f.y }
-  }
+
   // Os botões automáticos desviam dos soltos: ficam na maior faixa livre
-  // (à esquerda, à direita, acima ou abaixo dos soltos).
-  const freeRects = freeItems.map((id) => {
-    const f = freePlace(id)
-    return { l: f.x, t: f.y, r: f.x + f.size, b: f.y + f.size }
-  })
+  // (à esquerda, à direita, acima ou abaixo dos soltos). Se não couberem em
+  // nenhuma faixa, também vão para as casas livres da grade.
   const flowArea = (() => {
     const all = { x: 0, y: 0, w: innerW, h: innerH }
-    if (freeRects.length === 0 || flowItems.length === 0) return { ...all, p: arr }
-    const minL = Math.min(...freeRects.map((r) => r.l))
-    const maxR = Math.max(...freeRects.map((r) => r.r))
-    const minT = Math.min(...freeRects.map((r) => r.t))
-    const maxB = Math.max(...freeRects.map((r) => r.b))
+    if (placed.size === 0 || flowItems.length === 0) return { ...all, p: arr }
+    const rects = [...placed.values()].map((p) => rectAt(p.x, p.y, p.size))
+    const minL = Math.min(...rects.map((r) => r.l))
+    const maxR = Math.max(...rects.map((r) => r.r))
+    const minT = Math.min(...rects.map((r) => r.t))
+    const maxB = Math.max(...rects.map((r) => r.b))
     const regions = [
       { x: 0, y: 0, w: minL - SEP, h: innerH },
       { x: maxR + SEP, y: 0, w: innerW - maxR - SEP, h: innerH },
       { x: 0, y: 0, w: innerW, h: minT - SEP },
       { x: 0, y: maxB + SEP, w: innerW, h: innerH - maxB - SEP },
     ].filter((r) => r.w > 0 && r.h > 0)
-    let best = { ...all, p: arr }
-    let bestScore = Infinity
+    let best: (typeof all & { p: typeof arr }) | null = null
+    let bestArea = -1
     for (const r of regions) {
       const p = choose(r.w, r.h, coverShown)
-      const over = Math.max(0, p.needW - r.w) + Math.max(0, p.needH - r.h)
-      const score = over * 1e6 - r.w * r.h
-      if (score < bestScore) {
-        bestScore = score
+      if (fitsIn(p, r.w, r.h) && r.w * r.h > bestArea) {
+        bestArea = r.w * r.h
         best = { ...r, p }
       }
     }
     return best
   })()
+  if (!flowArea) {
+    // sem faixa livre: capa e botões automáticos ocupam as casas livres
+    const order = [...flowItems].sort((a, b) => (a === 'cover' ? -1 : b === 'cover' ? 1 : 0))
+    for (const id of order) {
+      const start = id === 'cover' ? coverSpots[0] : slots[0]
+      // se a grade lotar, o botão não aparece (nunca fica por cima de outro)
+      placeAt(id, start.x, start.y)
+    }
+  }
+  const cellStyle = (id: ItemId): CSSProperties | undefined => {
+    const size = id === 'cover' ? coverShown : cell
+    const base = id === 'cover' ? { width: size, height: size } : {}
+    const f = placed.get(id)
+    if (!f) return id === 'cover' ? base : undefined
+    return { ...base, position: 'absolute', left: f.x, top: f.y }
+  }
   const renderCell = (id: ItemId) => {
     const hidden = layout.hidden.includes(id)
     return (
@@ -840,7 +875,7 @@ export function MusicPlayer({
 
       <div
         ref={barRef}
-        className={`music-player__buttons ${editing ? 'is-editing' : ''}`}
+        className={`music-player__buttons ${editing ? 'is-editing' : ''} ${compact ? 'is-compact' : ''}`}
         onPointerDown={onBarPointerDown}
         onPointerUp={cancelLongPress}
         onPointerLeave={cancelLongPress}
@@ -900,21 +935,23 @@ export function MusicPlayer({
           ref={itemsRef}
           style={{ width: innerW, height: innerH }}
         >
-          <div
-            className="music-player__flow"
-            style={{
-              flexDirection: flowArea.p.dir,
-              left: flowArea.x,
-              top: flowArea.y,
-              width: flowArea.w,
-              height: flowArea.h,
-            }}
-          >
-            {renderGroup(groupA, flowArea.p.colsA)}
-            {hasCover && renderCell('cover')}
-            {renderGroup(groupB, flowArea.p.colsB)}
-          </div>
-          {freeItems.map(renderCell)}
+          {flowArea && (
+            <div
+              className="music-player__flow"
+              style={{
+                flexDirection: flowArea.p.dir,
+                left: flowArea.x,
+                top: flowArea.y,
+                width: flowArea.w,
+                height: flowArea.h,
+              }}
+            >
+              {renderGroup(groupA, flowArea.p.colsA)}
+              {hasCover && renderCell('cover')}
+              {renderGroup(groupB, flowArea.p.colsB)}
+            </div>
+          )}
+          {[...placed.keys()].map(renderCell)}
           {/* Botão de personalizar o player (vira "pronto" ao editar). */}
           {!editing && !compact && (
             <button
