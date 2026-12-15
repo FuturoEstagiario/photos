@@ -22,7 +22,7 @@ import './MusicPlayer.css'
 type Size = 'p' | 'm' | 'g'
 const SIZE_KEY = 'photos:player-size'
 /** Largura de cada tamanho (px), para saber se cabe ao lado da foto. */
-const WIDTHS: Record<Size, number> = { p: 300, m: 360, g: 560 }
+const WIDTHS: Record<Size, number> = { p: 360, m: 460, g: 560 }
 const SIZES: Size[] = ['p', 'm', 'g']
 
 const loadSize = (): Size => {
@@ -127,6 +127,8 @@ export function MusicPlayer({
   }, [])
   const fitting = SIZES.filter((s) => WIDTHS[s] <= room)
   const shown: Size = WIDTHS[size] <= room ? size : (fitting.at(-1) ?? 'p')
+  // nem o P cabe deitado: vira um cartão em pé, mais estreito
+  const narrow = WIDTHS.p > room
 
   const [intro, setIntro] = useState(true)
   useEffect(() => {
@@ -194,7 +196,7 @@ export function MusicPlayer({
       aria-label={open ? 'Fechar lista de músicas' : 'Abrir lista de músicas'}
       title="Músicas"
     >
-      {open ? <CloseIcon size={20} /> : <PlaylistIcon size={20} />}
+      {open ? <CloseIcon size={compact ? 20 : 18} /> : <PlaylistIcon size={compact ? 20 : 18} />}
     </button>
   )
 
@@ -259,9 +261,9 @@ export function MusicPlayer({
     iconColor: 'rgb(255 255 255 / 0.55)',
     style: { width: '100%' },
   }
-  const artPx = shown === 'g' ? 150 : shown === 'm' ? 64 : 46
+  const artPx = narrow ? 52 : shown === 'g' ? 150 : shown === 'm' ? 120 : 104
   const card = (
-    <div className={`music-player__card is-${shown}`} ref={barRef}>
+    <div className={`music-player__card is-${narrow ? 'xs' : shown}`} ref={barRef}>
       <button
         type="button"
         className="music-player__cover"
@@ -290,7 +292,7 @@ export function MusicPlayer({
               role="radio"
               aria-checked={size === s}
               className={shown === s ? 'is-active' : ''}
-              disabled={WIDTHS[s] > room}
+              disabled={WIDTHS[s] > room && s !== 'p'}
               onClick={() => chooseSize(s)}
               title={WIDTHS[s] > room ? 'Não cabe nesta tela' : undefined}
             >
@@ -338,7 +340,7 @@ export function MusicPlayer({
           aria-label={isPlaying ? 'Pausar' : 'Tocar'}
           title={isPlaying ? 'Pausar' : 'Tocar'}
         >
-          {isPlaying ? <PauseIcon size={24} /> : <PlayIcon size={24} />}
+          {isPlaying ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
         </button>
         <button
           type="button"
@@ -360,7 +362,7 @@ export function MusicPlayer({
           onChange={(v) => onVolume(v / 100)}
           wheel
           leftIcon={muted || volume === 0 ? <MutedIcon size={18} /> : <VolumeLowIcon size={18} />}
-          rightIcon={<VolumeIcon size={18} />}
+          rightIcon={shown === 'p' && !narrow ? null : <VolumeIcon size={18} />}
           ariaLabel="Volume"
         />
       </div>

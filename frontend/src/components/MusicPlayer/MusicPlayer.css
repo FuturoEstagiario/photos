@@ -479,8 +479,8 @@
 }
 
 .music-player__tools .music-player__button {
-  width: 2.2rem;
-  height: 2.2rem;
+  width: 1.9rem;
+  height: 1.9rem;
 }
 
 .music-player__sizes {
@@ -565,18 +565,112 @@
   min-width: 0;
 }
 
-/* P: compacto — capa pequena, controles e volume lado a lado */
-.music-player__card.is-p {
-  --art: 46px;
-  width: 300px;
-  grid-template-columns: var(--art) minmax(0, 1fr) auto;
+/* Cartão deitado (como o demo do Elastic Slider): capa à esquerda; à direita
+   o nome, a barra da música e, embaixo, os controles com o volume ao lado.
+   P, M e G mudam o tamanho da capa e a largura. */
+.music-player__card.is-p,
+.music-player__card.is-m,
+.music-player__card.is-g {
+  grid-template-columns: var(--art) minmax(0, 1fr) var(--vol);
+  grid-template-rows: auto 1fr auto auto;
   grid-template-areas:
-    'art meta tools'
-    'seek seek seek'
-    'transport transport transport'
-    'vol vol vol';
-  gap: 8px 12px;
-  padding: 14px 16px 14px;
+    'art meta meta'
+    'art . .'
+    'art seek seek'
+    'art transport vol';
+  position: relative;
+  column-gap: var(--gap);
+  padding: var(--pad);
+}
+
+.music-player__card :is(.music-player__info) {
+  align-self: start;
+  padding-top: 4px;
+}
+
+.music-player__card:not(.is-xs) .music-player__tools {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.music-player__card:not(.is-xs) .music-player__info {
+  padding-right: 104px;
+}
+
+.music-player__card .music-player__tools {
+  justify-self: end;
+  align-self: start;
+  opacity: 0.55;
+  transition: opacity 0.2s ease;
+}
+
+.music-player__card:hover .music-player__tools,
+.music-player__card .music-player__tools:focus-within {
+  opacity: 1;
+}
+
+.music-player__card .music-player__seek {
+  align-self: end;
+  margin-top: 6px;
+}
+
+.music-player__card .music-player__times {
+  margin-top: -2px;
+  font-family: inherit;
+  font-size: 0.78rem;
+}
+
+.music-player__card .music-player__transport {
+  justify-content: flex-start;
+  gap: 6px;
+  margin: 6px 0 0 -8px;
+}
+
+.music-player__card .music-player__vol {
+  margin-top: 6px;
+}
+
+/* tocar/pausar: quadrado de cantos arredondados em relevo, como na foto */
+.music-player__card .music-player__transport .music-player__button.is-raised {
+  width: var(--play);
+  height: var(--play);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.1);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.08),
+    0 6px 16px -8px rgb(0 0 0 / 0.6);
+}
+
+.music-player__card.is-g {
+  --art: 150px;
+  --vol: 150px;
+  --gap: 22px;
+  --pad: 16px 22px 16px 16px;
+  --play: 50px;
+  width: 560px;
+}
+
+.music-player__card.is-g .music-player__info strong {
+  font-size: 1.15rem;
+}
+
+.music-player__card.is-m {
+  --art: 120px;
+  --vol: 118px;
+  --gap: 18px;
+  --pad: 14px 18px 14px 14px;
+  --play: 46px;
+  width: 460px;
+}
+
+.music-player__card.is-p {
+  --art: 104px;
+  --vol: 78px;
+  --gap: 14px;
+  --pad: 12px 14px 12px 12px;
+  --play: 40px;
+  width: 360px;
 }
 
 .music-player__card.is-p .music-player__info strong {
@@ -587,57 +681,32 @@
   font-size: 0.76rem;
 }
 
-.music-player__card.is-p .music-player__transport {
-  gap: 8px;
+.music-player__card.is-p .music-player__transport .music-player__button {
+  width: 2.2rem;
+  height: 2.2rem;
 }
 
-/* M: igual ao demo no formato em pé */
-.music-player__card.is-m {
-  --art: 64px;
-  width: 360px;
-  grid-template-columns: var(--art) minmax(0, 1fr) auto;
+.music-player__card .music-player__cover {
+  align-self: center;
+}
+
+/* Tela estreita demais até para o P deitado: cartão em pé. */
+.music-player__card.is-xs {
+  --art: 52px;
+  --play: 42px;
+  width: 300px;
+  grid-template-columns: var(--art) minmax(0, 1fr);
   grid-template-areas:
-    'art meta tools'
-    'seek seek seek'
-    'transport transport transport'
-    'vol vol vol';
-  gap: 12px 14px;
-  padding: 18px 20px;
+    'art meta'
+    'tools tools'
+    'seek seek'
+    'transport transport'
+    'vol vol';
+  gap: 8px 12px;
+  padding: 14px 16px;
 }
 
-/* G: igual ao demo deitado — capa grande à esquerda */
-.music-player__card.is-g {
-  --art: 150px;
-  width: 560px;
-  grid-template-columns: var(--art) minmax(0, 1fr) 150px;
-  grid-template-rows: auto 1fr auto;
-  grid-template-areas:
-    'art meta tools'
-    'art seek seek'
-    'art transport vol';
-  gap: 10px 22px;
-  padding: 16px 22px 16px 16px;
-}
-
-.music-player__card.is-g .music-player__cover {
-  border-radius: 16px;
-}
-
-.music-player__card.is-g .music-player__info {
-  align-self: start;
-  padding-top: 6px;
-}
-
-.music-player__card.is-g .music-player__info strong {
-  font-size: 1.1rem;
-}
-
-.music-player__card.is-g .music-player__seek {
-  align-self: end;
-}
-
-.music-player__card.is-g .music-player__transport {
-  justify-content: flex-start;
-  gap: 8px;
-  margin-left: -8px;
+.music-player__card.is-xs .music-player__transport {
+  justify-content: center;
+  margin-left: 0;
 }
