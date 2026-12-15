@@ -207,8 +207,9 @@
 .music-player__buttons {
   pointer-events: auto;
   display: flex;
-  align-items: center;
-  gap: 3px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   padding: 5px;
   border: 1px solid rgb(255 255 255 / 0.1);
   border-radius: 999px;
@@ -451,5 +452,168 @@
   }
   .music-player__panel {
     max-height: calc(100svh - 5.5rem);
+  }
+}
+
+/* ---------- Personalizar ---------- */
+.music-player__items {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.music-player__item {
+  position: relative;
+  display: flex;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Botão discreto de personalizar, no fim do player. */
+.music-player__customize {
+  display: grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 2rem;
+  margin-left: -2px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgb(255 255 255 / 0.35);
+  fill: currentColor;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.music-player__customize:hover {
+  color: rgb(255 255 255 / 0.85);
+}
+
+/* Editando: a pílula vira uma caixinha, os botões tremem de leve (como os
+   ícones do iPhone) e dá para arrastá-los. */
+.music-player__buttons.is-editing {
+  border-radius: 22px;
+  padding: 8px;
+  background: rgb(20 20 22 / 0.7);
+}
+
+.music-player__buttons.is-editing .music-player__item {
+  cursor: grab;
+  touch-action: none;
+  animation: item-wiggle 0.32s ease-in-out infinite alternate;
+}
+
+.music-player__buttons.is-editing .music-player__item:nth-child(2n) {
+  animation-delay: -0.16s;
+}
+
+.music-player__buttons.is-editing .music-player__item > * {
+  pointer-events: none;
+}
+
+.music-player__item.is-dragging {
+  z-index: 2;
+  cursor: grabbing;
+  transition: none;
+  animation: none !important;
+  filter: drop-shadow(0 6px 12px rgb(0 0 0 / 0.5));
+}
+
+.music-player__item.is-hidden {
+  opacity: 0.3;
+}
+
+@keyframes item-wiggle {
+  from {
+    rotate: -2deg;
+  }
+  to {
+    rotate: 2deg;
+  }
+}
+
+/* Bolinha de ocultar (−) / mostrar (+) no canto de cada botão. */
+.music-player__badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.9);
+  color: #111;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.music-player__item.is-hidden .music-player__badge {
+  opacity: 1;
+}
+
+/* Linha de cima da caixinha: tamanho · dica · pronto */
+.music-player__edit {
+  /* não alarga a caixinha: ocupa só a largura da fileira de botões */
+  width: 0;
+  min-width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px;
+  font-size: 0.7rem;
+}
+
+.music-player__sizes {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 999px;
+}
+
+.music-player__sizes button {
+  min-width: 1.6rem;
+  padding: 0.15rem 0.4rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(255 255 255 / 0.6);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.music-player__sizes button.is-active {
+  background: rgb(255 255 255 / 0.15);
+  color: #fff;
+}
+
+.music-player__edit-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: rgb(255 255 255 / 0.45);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.music-player__done {
+  padding: 0.25rem 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #111;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-player__buttons.is-editing .music-player__item {
+    animation: none;
   }
 }
