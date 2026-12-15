@@ -477,6 +477,12 @@ export function PhotoHero({
     return Math.max(60, (el?.offsetWidth ?? 300) * 0.7)
   }
   const onStagePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    // Só arrasta (ou abre o zoom na pinça) começando em cima de uma foto: a área
+    // do carrossel ocupa a largura toda da tela, e arrastar no vazio trocava a foto.
+    if (!(event.target as Element).closest('.hero__slide')) {
+      drag.current = null
+      return
+    }
     if (event.pointerType === 'touch') {
       touches.current.add(event.pointerId)
       // dois dedos em cima da foto: pinça → abre o zoom
