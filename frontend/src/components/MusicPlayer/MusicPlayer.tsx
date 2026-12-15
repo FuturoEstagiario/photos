@@ -24,11 +24,15 @@ import './MusicPlayer.css'
 // A pessoa escolhe a ordem dos botões, quais aparecem e o tamanho do player.
 // Fica guardado no navegador para a próxima visita.
 type ItemId = 'cover' | 'prev' | 'play' | 'next' | 'volume' | 'list'
-type Layout = { order: ItemId[]; hidden: ItemId[]; size: 'p' | 'm' | 'g' }
+/** Ordem, botões ocultos e o tamanho da caixinha (em px; vazio = automático). */
+type Layout = { order: ItemId[]; hidden: ItemId[]; w?: number; h?: number }
 const ALL_ITEMS: ItemId[] = ['cover', 'prev', 'play', 'next', 'volume', 'list']
-const DEFAULT_LAYOUT: Layout = { order: ALL_ITEMS, hidden: [], size: 'm' }
-const SIZES = { p: 0.84, m: 1, g: 1.18 }
+const DEFAULT_LAYOUT: Layout = { order: ALL_ITEMS, hidden: [] }
 const LAYOUT_KEY = 'photos:player-layout'
+const PAD = 10 // respiro interno da caixinha (px)
+const GAP = 3 // espaço entre os botões (px)
+const MIN_CELL = 30 // menor botão possível (px)
+const DEFAULT_CELL = 50 // tamanho padrão de cada botão (px)
 
 function loadLayout(): Layout {
   try {
@@ -40,14 +44,43 @@ function loadLayout(): Layout {
       ...(saved.order ?? []).filter((id) => ALL_ITEMS.includes(id)),
       ...ALL_ITEMS.filter((id) => !(saved.order ?? []).includes(id)),
     ]
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
     return {
       order: [...new Set(order)],
       hidden: (saved.hidden ?? []).filter((id) => ALL_ITEMS.includes(id)),
-      size: saved.size && saved.size in SIZES ? saved.size : 'm',
+      w: num(saved.w),
+      h: num(saved.h),
     }
   } catch {
     return DEFAULT_LAYOUT
   }
+}
+
+/**
+ * Organiza os botões dentro da caixinha: testa de 1 a N colunas e fica com a
+ * arrumação em que os botões ficam maiores. Com duas linhas ou mais, a capa
+ * vira um quadrado grande (ocupa 2×2).
+ */
+function arrange(n: number, hasCover: boolean, w: number, h: number) {
+  const innerW = w - PAD * 2
+  const innerH = h - PAD * 2
+  let best = { cols: n, rows: 1, cell: MIN_CELL, bigCover: false }
+  let bestScore = 0
+  for (let cols = 1; cols <= n; cols++) {
+    for (const bigCover of hasCover && cols >= 2 ? [false, true] : [false]) {
+      const cells = n + (bigCover ? 3 : 0)
+      const rows = Math.ceil(cells / cols)
+      if (bigCover && rows < 2) continue
+      const cell = Math.min((innerW - GAP * (cols - 1)) / cols, (innerH - GAP * (rows - 1)) / rows)
+      // a capa grande vale um pouco mais: com espaço, ela aparece em destaque
+      const score = cell * (bigCover ? 1.3 : 1)
+      if (score > bestScore) {
+        bestScore = score
+        best = { cols, rows, cell, bigCover }
+      }
+    }
+  }
+  return { ...best, cell: Math.max(MIN_CELL, Math.floor(best.cell)) }
 }
 
 type Props = {
@@ -131,47 +164,51 @@ export function MusicPlayer({
   const itemsRef = useRef<HTMLDivElement>(null)
   const [dragId, setDragId] = useState<ItemId | null>(null)
   const dragMoved = useRef(false)
+  const [dropTarget, setDropTarget] = useState<ItemId | null>(null)
   const onItemPointerDown = (event: ReactPointerEvent<HTMLDivElement>, id: ItemId) => {
     const container = itemsRef.current
     if (!container) return
     const els = [...container.querySelectorAll<HTMLElement>('.music-player__item')]
-    const zoom = SIZES[layout.size]
     const rects = els.map((el) => el.getBoundingClientRect())
-    const from = layout.order.indexOf(id)
+    const ids = els.map((el) => el.dataset.id as ItemId)
+    const dragged = els[ids.indexOf(id)]
     const startX = event.clientX
-    const dragged = els[from]
-    const width = rects[from].width / zoom
-    let target = from
+    const startY = event.clientY
+    let target: ItemId | null = null
     dragMoved.current = false
     const move = (e: PointerEvent) => {
-      const dx = (e.clientX - startX) / zoom
-      if (!dragMoved.current && Math.abs(dx) < 4) return
+      const dx = e.clientX - startX
+      const dy = e.clientY - startY
+      if (!dragMoved.current && Math.hypot(dx, dy) < 5) return
       if (!dragMoved.current) {
         dragMoved.current = true
         setDragId(id)
       }
-      dragged.style.transform = `translateX(${dx}px) scale(1.08)`
-      // nova posição: quantos centros ficaram à esquerda do dedo
-      const x = e.clientX
-      target = rects.filter((r, i) => i !== from && r.left + r.width / 2 < x).length
-      els.forEach((el, i) => {
-        if (i === from) return
-        let shift = 0
-        if (from < target && i > from && i <= target) shift = -width
-        if (from > target && i < from && i >= target) shift = width
-        el.style.transform = shift ? `translateX(${shift}px)` : ''
-      })
+      dragged.style.transform = `translate(${dx}px, ${dy}px) scale(1.08)`
+      // o lugar novo é o botão que está embaixo do dedo
+      const hit = rects.findIndex(
+        (r) =>
+          e.clientX >= r.left &&
+          e.clientX <= r.right &&
+          e.clientY >= r.top &&
+          e.clientY <= r.bottom,
+      )
+      target = hit >= 0 && ids[hit] !== id ? ids[hit] : null
+      setDropTarget(target)
     }
     const up = () => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', up)
-      els.forEach((el) => (el.style.transform = ''))
+      dragged.style.transform = ''
       setDragId(null)
-      if (dragMoved.current && target !== from) {
-        const order = [...layout.order]
-        order.splice(from, 1)
-        order.splice(target, 0, id)
+      setDropTarget(null)
+      if (dragMoved.current && target) {
+        const order = layout.order.filter((o) => o !== id)
+        const at = layout.order.indexOf(target)
+        const from = layout.order.indexOf(id)
+        // vai para o lugar do botão de destino (antes dele ou depois, conforme o sentido)
+        order.splice(from < at ? order.indexOf(target) + 1 : order.indexOf(target), 0, id)
         saveLayout({ ...layout, order })
       }
       // o clique que vem logo depois do arraste não deve ocultar o botão
@@ -181,6 +218,53 @@ export function MusicPlayer({
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', up)
   }
+
+  // ---------- Redimensionar a caixinha ----------
+  // Arrasta o canto de cima à esquerda (o player fica preso no canto de baixo à
+  // direita da tela): para fora cresce, para dentro diminui. Os botões se
+  // reorganizam sozinhos para caber.
+  const n = items.length
+  const hasCover = items.includes('cover')
+  const autoW = PAD * 2 + n * DEFAULT_CELL + (n - 1) * GAP + 14
+  const autoH = PAD * 2 + DEFAULT_CELL
+  const maxW = () => window.innerWidth - 24
+  const maxH = () => Math.max(autoH, window.innerHeight * 0.6)
+  const boxW = Math.min(layout.w ?? autoW, maxW())
+  const boxH = Math.min(layout.h ?? autoH, maxH())
+  const grid = arrange(n, hasCover, boxW - (editing ? 0 : 14), boxH)
+  const onResizePointerDown = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const startX = event.clientX
+    const startY = event.clientY
+    const w0 = boxW
+    const h0 = boxH
+    const handle = event.currentTarget
+    handle.setPointerCapture(event.pointerId)
+    let next = { w: w0, h: h0 }
+    const move = (e: PointerEvent) => {
+      const minW = PAD * 2 + MIN_CELL * 2 + GAP
+      next = {
+        w: Math.round(Math.min(maxW(), Math.max(minW, w0 - (e.clientX - startX)))),
+        h: Math.round(Math.min(maxH(), Math.max(PAD * 2 + MIN_CELL, h0 - (e.clientY - startY)))),
+      }
+      setLayout((l) => ({ ...l, ...next }))
+    }
+    const up = () => {
+      handle.removeEventListener('pointermove', move)
+      handle.removeEventListener('pointerup', up)
+      handle.removeEventListener('pointercancel', up)
+      saveLayout({ ...layoutRef.current, ...next })
+    }
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('pointerup', up)
+    handle.addEventListener('pointercancel', up)
+  }
+  const layoutRef = useRef(layout)
+  useEffect(() => {
+    layoutRef.current = layout
+  })
+
   const [intro, setIntro] = useState(true)
   useEffect(() => {
     const timer = window.setTimeout(() => setIntro(false), 3600)
@@ -420,42 +504,58 @@ export function MusicPlayer({
         onPointerUp={cancelLongPress}
         onPointerLeave={cancelLongPress}
         onPointerCancel={cancelLongPress}
-        style={{ zoom: SIZES[layout.size] } as CSSProperties}
+        style={
+          {
+            width: boxW,
+            '--cell': `${grid.cell}px`,
+          } as CSSProperties
+        }
       >
+        {/* Alça de redimensionar (canto de cima à esquerda), só editando. */}
+        {editing && (
+          <span
+            className="music-player__resize"
+            onPointerDown={onResizePointerDown}
+            aria-label="Arraste para mudar o tamanho do player"
+            role="separator"
+          />
+        )}
         {/* Modo de edição: tamanho do player e "Pronto", dentro da própria caixinha. */}
         {editing && (
           <div className="music-player__edit">
-            <div className="music-player__sizes" role="radiogroup" aria-label="Tamanho do player">
-              {(['p', 'm', 'g'] as const).map((size) => (
-                <button
-                  key={size}
-                  type="button"
-                  role="radio"
-                  aria-checked={layout.size === size}
-                  className={layout.size === size ? 'is-active' : ''}
-                  onClick={() => saveLayout({ ...layout, size })}
-                >
-                  {size.toUpperCase()}
-                </button>
-              ))}
-            </div>
             <span className="music-player__edit-hint">
-              arraste para trocar · toque para ocultar
+              arraste o canto para redimensionar · os botões para trocar · toque para ocultar
             </span>
+            <button
+              type="button"
+              className="music-player__reset"
+              onClick={() => saveLayout(DEFAULT_LAYOUT)}
+              title="Voltar ao padrão"
+            >
+              Padrão
+            </button>
             <button type="button" className="music-player__done" onClick={() => setEditing(false)}>
               Pronto
             </button>
           </div>
         )}
 
-        <div className="music-player__items" ref={itemsRef}>
+        <div
+          className="music-player__items"
+          ref={itemsRef}
+          style={{
+            gridTemplateColumns: `repeat(${grid.cols}, var(--cell))`,
+            gridAutoRows: 'var(--cell)',
+            height: boxH - PAD * 2 - (editing ? 0 : 0),
+          }}
+        >
           {items.map((id) => {
             const hidden = layout.hidden.includes(id)
             return (
               <div
                 key={id}
                 data-id={id}
-                className={`music-player__item ${hidden ? 'is-hidden' : ''} ${dragId === id ? 'is-dragging' : ''}`}
+                className={`music-player__item ${hidden ? 'is-hidden' : ''} ${dragId === id ? 'is-dragging' : ''} ${dropTarget === id ? 'is-target' : ''} ${id === 'cover' && grid.bigCover ? 'is-big' : ''}`}
                 onPointerDown={editing ? (e) => onItemPointerDown(e, id) : undefined}
                 onClickCapture={
                   editing
