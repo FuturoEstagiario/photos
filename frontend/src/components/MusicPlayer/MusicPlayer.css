@@ -461,10 +461,13 @@
 .music-player__items {
   display: grid;
   gap: 3px;
-  justify-content: center;
-  align-content: center;
+  /* sobrou espaço na caixinha: distribui entre os botões */
+  justify-content: space-evenly;
+  align-content: space-evenly;
   align-items: center;
   justify-items: center;
+  /* a capa grande fica onde a pessoa colocou; os outros preenchem os buracos */
+  grid-auto-flow: row dense;
 }
 
 /* Cada botão ocupa uma célula da grade; o tamanho da célula (--cell) é
@@ -605,6 +608,8 @@
   min-width: 100%;
   box-sizing: border-box;
   display: flex;
+  flex-wrap: wrap;
+  row-gap: 6px;
   align-items: center;
   gap: 8px;
   padding: 0 2px;
@@ -612,7 +617,7 @@
 }
 
 .music-player__edit-hint {
-  flex: 1;
+  flex: 1 1 120px;
   min-width: 0;
   overflow: hidden;
   color: rgb(255 255 255 / 0.45);
@@ -706,4 +711,30 @@
 .music-player__item[data-id='cover'] .music-player__badge {
   right: auto;
   left: -3px;
+}
+
+.music-player__sizes {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 999px;
+}
+
+.music-player__sizes button {
+  min-width: 1.5rem;
+  padding: 0.12rem 0.35rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(255 255 255 / 0.6);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.music-player__sizes button.is-active {
+  background: rgb(255 255 255 / 0.15);
+  color: #fff;
 }
