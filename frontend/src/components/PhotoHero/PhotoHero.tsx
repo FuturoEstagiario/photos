@@ -268,10 +268,18 @@ export function PhotoHero({
 
   // Cores da foto (luz da moldura e paleta). A primeira foto carregada também
   // dá a largada na entrada cinematográfica.
+  // As cores de cada foto são lidas uma vez só e guardadas (ler pixels no fim
+  // de cada passada travava o último quadro da animação).
+  const colorCache = useRef(new Map<string, { glow: string; palette: string[] }>())
   const readColors = (img: HTMLImageElement | null | undefined) => {
     if (!img?.complete || !img.naturalWidth) return
-    heroRef.current?.style.setProperty('--glow-color', averageColor(img))
-    setPalette(dominantColors(img))
+    let colors = colorCache.current.get(img.src)
+    if (!colors) {
+      colors = { glow: averageColor(img), palette: dominantColors(img) }
+      colorCache.current.set(img.src, colors)
+    }
+    heroRef.current?.style.setProperty('--glow-color', colors.glow)
+    setPalette(colors.palette)
     setLoaded(true)
   }
   // ---------- Carrossel em profundidade ----------
@@ -311,9 +319,17 @@ export function PhotoHero({
   const lastPos = useRef(index)
   const backward = useRef(false)
 
+  // Largura de cada foto, medida só quando muda (tela ou foto carregada): ler
+  // a largura dentro do laço, depois de mexer no estilo, forçava o navegador a
+  // recalcular a página a cada foto, a cada quadro.
+  const widths = useRef<number[]>([])
+  const measure = () => {
+    widths.current = slideRefs.current.map((el) => el?.offsetWidth || 300)
+  }
   const layout = (p: number) => {
     const stage = stageRef.current
     if (!stage) return
+    if (widths.current.length !== total) measure()
     if (Math.abs(p - lastPos.current) > 0.0005) backward.current = p < lastPos.current
     lastPos.current = p
     for (let i = 0; i < total; i++) {
@@ -321,7 +337,7 @@ export function PhotoHero({
       if (!el) continue
       const d = offsetOf(i, p)
       const back = Math.max(0, d)
-      const w = el.offsetWidth || 300
+      const w = widths.current[i] || 300
       // Atrás (d > 0): quase toda escondida atrás da principal, menor, escura e
       // inclinada como uma foto solta numa pilha. Ao vir para a frente, endireita.
       // Saindo (d < 0): desliza para a esquerda girando de leve, afunda e some.
@@ -341,6 +357,11 @@ export function PhotoHero({
       el.style.zIndex = String(Math.round(d < 0 ? left + d * 10 : 100 - d * 10))
       // Foto já apagada (saiu pela frente) não pode receber toques.
       el.style.pointerEvents = opacity < 0.05 ? 'none' : ''
+      // Foto invisível (longe na fila) sai da tela de vez: o navegador não
+      // precisa desenhar nem compor as 13 fotos a cada quadro.
+      const hidden = opacity < 0.005
+      el.style.visibility = hidden ? 'hidden' : ''
+      el.style.willChange = hidden ? 'auto' : ''
       const tint = tintRefs.current[i]
       if (tint) tint.style.opacity = Math.min(0.85, back * FALLOFF * 1.6).toFixed(3)
     }
@@ -356,8 +377,12 @@ export function PhotoHero({
   }
 
   /** Anima a posição até `target` (desacelerando no fim, como "power3.out"). */
+  // Para onde a animação atual está indo (clicar/girar de novo no meio dela
+  // passa mais uma foto, em vez de repetir a mesma).
+  const tweenTarget = useRef<number | null>(null)
   const tweenTo = (target: number, ms = 750) => {
     window.cancelAnimationFrame(tween.current)
+    tweenTarget.current = target
     heroRef.current?.classList.add('is-scrolling')
     const from = pos.current
     const start = performance.now()
@@ -371,6 +396,7 @@ export function PhotoHero({
         tween.current = window.requestAnimationFrame(step)
         return
       }
+      tweenTarget.current = null
       pos.current = ((target % total) + total) % total
       layout(pos.current)
       heroRef.current?.classList.remove('is-scrolling')
@@ -388,13 +414,17 @@ export function PhotoHero({
     if (Math.abs(delta) < 0.001) return
     tweenTo(pos.current + delta)
   }
-  const goNext = () => tweenTo(Math.round(pos.current) + 1)
-  const goPrev = () => tweenTo(Math.round(pos.current) - 1)
+  const base = () => tweenTarget.current ?? Math.round(pos.current)
+  const goNext = () => tweenTo(base() + 1)
+  const goPrev = () => tweenTo(base() - 1)
 
   // Posição inicial e quando a tela muda de tamanho.
   useEffect(() => {
     layout(pos.current)
-    const onResize = () => layout(pos.current)
+    const onResize = () => {
+      measure()
+      layout(pos.current)
+    }
     window.addEventListener('resize', onResize)
     return () => {
       window.removeEventListener('resize', onResize)
@@ -406,6 +436,14 @@ export function PhotoHero({
   // Foto parou no centro: luz e paleta passam a seguir as cores dela.
   useEffect(() => {
     readColors(photoRefs.current[settled])
+    // Deixa as vizinhas já carregadas e decodificadas antes de virem para a
+    // frente (decodificar no meio da passada dava um tranco).
+    for (const step of [1, -1, 2, -2]) {
+      const img = photoRefs.current[(settled + step + total) % total]
+      if (!img) continue
+      img.loading = 'eager'
+      img.decode?.().catch(() => {})
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settled])
 
@@ -457,6 +495,7 @@ export function PhotoHero({
       if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return
       d.on = true
       window.cancelAnimationFrame(tween.current)
+      tweenTarget.current = null
       d.start = pos.current
       d.x = event.clientX
       event.currentTarget.setPointerCapture(event.pointerId)
@@ -549,6 +588,47 @@ export function PhotoHero({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Rodinha do mouse (ou dois dedos no trackpad) passa as fotos: uma por
+  // "giro". A inércia do trackpad continua mandando eventos depois do gesto;
+  // eles são ignorados até haver uma pausa ou passar um tempo.
+  useEffect(() => {
+    let acc = 0
+    let lastEvent = 0
+    let lastStep = 0
+    let stepped = false // já passou uma foto neste gesto
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return // pinça do trackpad = zoom do navegador
+      const target = event.target as Element | null
+      // a lista de músicas e o zoom da foto têm a própria rolagem
+      if (target?.closest('.music-player, .photo-zoom')) return
+      event.preventDefault()
+      const now = performance.now()
+      const gap = now - lastEvent
+      lastEvent = now
+      if (gap > 160) {
+        acc = 0
+        stepped = false
+      }
+      const unit = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? 800 : 1
+      const delta =
+        (Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY) * unit
+      // Depois de passar uma foto, o trackpad (deltas pequenos e contínuos) só
+      // passa outra depois de uma pausa no gesto; a rodinha (cliques grandes)
+      // pode passar outra a cada 400 ms girando sem parar.
+      const notch = Math.abs(delta) >= 50
+      if (stepped && !(notch && now - lastStep > 400)) return
+      acc += delta
+      if (Math.abs(acc) < 40) return
+      if (acc > 0) navRef.current.goNext()
+      else navRef.current.goPrev()
+      acc = 0
+      lastStep = now
+      stepped = true
+    }
+    window.addEventListener('wheel', onWheel, { passive: false })
+    return () => window.removeEventListener('wheel', onWheel)
   }, [])
 
   // ---------- Passagem automática ----------
@@ -958,7 +1038,8 @@ export function PhotoHero({
                     }}
                     onLoad={(e) => {
                       if (i === settled) readColors(e.currentTarget)
-                      layout(pos.current) // agora a foto tem tamanho: reposiciona a fila
+                      measure() // agora a foto tem tamanho: reposiciona a fila
+                      layout(pos.current)
                     }}
                     className="hero__photo"
                     src={p.src}
