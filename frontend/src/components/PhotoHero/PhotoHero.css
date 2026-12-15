@@ -866,13 +866,7 @@
   stroke-dashoffset: 1;
   transform: rotate(-90deg);
   transform-origin: 20px 20px;
-  animation: arrow-progress linear forwards;
-}
-
-@keyframes arrow-progress {
-  to {
-    stroke-dashoffset: 0;
-  }
+  /* o avanço do anel é animado pelo componente (pausa junto com a contagem) */
 }
 
 .hero__arrow:hover,
