@@ -17,6 +17,8 @@ import './DriftWall.css'
 
 export interface DriftWallItem {
   image: string
+  /** Marca o quadro (data-item-id) para saber em qual foto clicaram. */
+  id?: string
   title?: string
   href?: string
 }
@@ -297,6 +299,7 @@ const DriftWall = ({
         className={`drift-wall__tile${activeId === id ? ' is-active' : ''}`}
         data-tile-id={id}
         data-col={colIndex}
+        data-item-id={item.id}
       >
         {inner}
       </div>

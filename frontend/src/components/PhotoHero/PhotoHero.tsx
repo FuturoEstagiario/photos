@@ -295,9 +295,9 @@ export function PhotoHero({
   const tintRefs = useRef<(HTMLSpanElement | null)[]>([])
   const [settled, setSettled] = useState(index)
   const indexRef = useRef(index)
-  useEffect(() => {
-    indexRef.current = index
-  }, [index])
+  // indexRef acompanha o índice que o próprio carrossel escolheu; ver o efeito
+  // "mudou de fora" mais abaixo.
+
   const pos = useRef(index)
   const tween = useRef(0)
 
@@ -417,6 +417,19 @@ export function PhotoHero({
   const base = () => tweenTarget.current ?? Math.round(pos.current)
   const goNext = () => tweenTo(base() + 1)
   const goPrev = () => tweenTo(base() - 1)
+
+  // Índice mudou de fora (ex.: clicaram numa foto do muro da abertura): pula
+  // direto para ela, sem animação (a abertura ainda cobre a tela).
+  useEffect(() => {
+    if (indexRef.current === index) return
+    indexRef.current = index
+    window.cancelAnimationFrame(tween.current)
+    tweenTarget.current = null
+    pos.current = index
+    layout(index)
+    setSettled(index)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index])
 
   // Posição inicial e quando a tela muda de tamanho.
   useEffect(() => {

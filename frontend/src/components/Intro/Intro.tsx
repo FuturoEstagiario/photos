@@ -6,6 +6,8 @@ import './Intro.css'
 type Props = {
   /** Chamado quando a foto deve começar a aparecer. */
   onOpen: () => void
+  /** Clicaram numa foto do muro: o site abre direto nela. */
+  onPick: (index: number) => void
 }
 
 const OPEN_MS = 2400
@@ -13,17 +15,27 @@ const OPEN_MS = 2400
 const REVEAL_AT = 150
 
 /** As fotos do site, em tamanho pequeno, para o muro da abertura. */
-const WALL_ITEMS = PHOTOS.map((photo) => ({
-  image: photo.src.replace('/photos/', '/photos/wall/'),
-  title: photo.caption,
-}))
+// Repetidas 3 vezes para cada coluna ter fotos variadas mesmo com muitas colunas.
+const WALL_ITEMS = Array.from({ length: 3 }, () =>
+  PHOTOS.map((photo, i) => ({
+    image: photo.src.replace('/photos/', '/photos/wall/'),
+    title: photo.caption,
+    id: String(i),
+  })),
+).flat()
 
 /** Tamanho dos quadros conforme a tela (celular, tablet, computador). */
+// O muro é inclinado, então o lado que fica "longe" encolhe: sobram colunas
+// de folga (1,6× a largura da tela) para não abrir buraco na borda.
 const wallSize = () => {
   const w = window.innerWidth
-  if (w < 640) return { columns: 5, tileWidth: 96, tileHeight: 128, gap: 10 }
-  if (w < 1100) return { columns: 6, tileWidth: 140, tileHeight: 186, gap: 14 }
-  return { columns: 8, tileWidth: 170, tileHeight: 226, gap: 18 }
+  const tile =
+    w < 640
+      ? { tileWidth: 96, tileHeight: 128, gap: 10 }
+      : w < 1100
+        ? { tileWidth: 140, tileHeight: 186, gap: 14 }
+        : { tileWidth: 170, tileHeight: 226, gap: 18 }
+  return { ...tile, columns: Math.ceil((w * 1.6) / (tile.tileWidth + tile.gap)) }
 }
 
 /**
@@ -32,7 +44,7 @@ const wallSize = () => {
  * sob o cursor. No toque o muro avança, se desfoca e some, e a foto aparece
  * por trás. O toque também libera o som no iPhone.
  */
-export function Intro({ onOpen }: Props) {
+export function Intro({ onOpen, onPick }: Props) {
   const [opening, setOpening] = useState(false)
   const [gone, setGone] = useState(false)
   const opened = useRef(false)
@@ -43,9 +55,13 @@ export function Intro({ onOpen }: Props) {
     return () => window.removeEventListener('resize', onResize)
   }, [])
 
-  const open = () => {
+  const open = (event?: { target: EventTarget | null }) => {
     if (opened.current) return
     opened.current = true
+    // clicou numa foto do muro? o site já abre nela
+    const tile = (event?.target as Element | null)?.closest?.('[data-item-id]')
+    const picked = Number(tile?.getAttribute('data-item-id'))
+    if (tile && Number.isInteger(picked)) onPick(picked)
     setOpening(true)
     window.setTimeout(onOpen, REVEAL_AT)
     window.setTimeout(() => setGone(true), OPEN_MS)
