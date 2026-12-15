@@ -479,6 +479,12 @@
   gap: 3px;
   justify-items: center;
   align-items: center;
+  /* cada grupo ocupa a sua parte da área e espalha os botões por igual,
+     para a arrumação ficar simétrica */
+  flex: 1 1 0;
+  align-self: stretch;
+  justify-content: space-evenly;
+  align-content: space-evenly;
 }
 
 /* Cada botão ocupa uma célula da grade; o tamanho da célula (--cell) é

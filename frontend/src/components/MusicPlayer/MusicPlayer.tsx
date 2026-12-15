@@ -314,9 +314,10 @@ export function MusicPlayer({
         const needW = dir === 'row' ? A.w + B.w + cv + seps : Math.max(A.w, B.w, cv)
         const needH = dir === 'row' ? Math.max(A.h, B.h, cv) : A.h + B.h + cv + seps
         const over = Math.max(0, needW - w) + Math.max(0, needH - h)
-        const shape = Math.abs(Math.log((needW / Math.max(needH, 1)) * (h / Math.max(w, 1))))
+        const shape =
+          needW > 0 && needH > 0 ? Math.abs(Math.log((needW / needH) * (h / Math.max(w, 1)))) : 0
         const score = over * 1000 + shape
-        if (score < bestScore) {
+        if (score < bestScore || !Number.isFinite(best.needW)) {
           bestScore = score
           best = { dir, colsA: cA, colsB: cB, needW, needH }
         }
@@ -662,26 +663,47 @@ export function MusicPlayer({
 
   const innerW = boxW - PAD * 2 - CUSTOM
   const innerH = boxH - PAD * 2
+  // Botões soltos encaixam numa grade invisível que cobre a caixinha toda,
+  // com colunas e linhas igualmente espaçadas: assim tudo fica alinhado e
+  // simétrico. A capa encaixa no começo, no meio ou no fim de cada eixo.
+  const SLOT_GAP = 12
+  const slotCenters = (len: number) => {
+    const k = Math.max(1, Math.floor((len + SLOT_GAP) / (cell + SLOT_GAP)))
+    return Array.from({ length: k }, (_, i) => (len * (i + 0.5)) / k)
+  }
+  const nearest = (v: number, options: number[]) =>
+    options.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a))
+  const snapAxis = (frac: number, len: number, size: number, big: boolean) => {
+    const free = Math.max(0, len - size)
+    const raw = frac * free
+    // a capa alinha a borda com a primeira/última coluna da grade, ou centraliza
+    const edge = Math.max(0, Math.min(free / 2, slotCenters(len)[0] - cell / 2))
+    if (big) return nearest(raw, [edge, free / 2, free - edge])
+    const c = nearest(raw + size / 2, slotCenters(len)) - size / 2
+    return Math.min(free, Math.max(0, c))
+  }
+  const freePlace = (id: ItemId) => {
+    const size = id === 'cover' ? coverShown : cell
+    const p = layout.pos![id]!
+    const big = size > cell * 1.4
+    return {
+      size,
+      x: snapAxis(p[0], innerW, size, big),
+      y: snapAxis(p[1], innerH, size, big),
+    }
+  }
   const cellStyle = (id: ItemId): CSSProperties | undefined => {
     const size = id === 'cover' ? coverShown : cell
-    const p = layout.pos?.[id]
     const base = id === 'cover' ? { width: size, height: size } : {}
-    if (!p) return id === 'cover' ? base : undefined
-    return {
-      ...base,
-      position: 'absolute',
-      left: p[0] * Math.max(0, innerW - size),
-      top: p[1] * Math.max(0, innerH - size),
-    }
+    if (!layout.pos?.[id]) return id === 'cover' ? base : undefined
+    const f = freePlace(id)
+    return { ...base, position: 'absolute', left: f.x, top: f.y }
   }
   // Os botões automáticos desviam dos soltos: ficam na maior faixa livre
   // (à esquerda, à direita, acima ou abaixo dos soltos).
   const freeRects = freeItems.map((id) => {
-    const size = id === 'cover' ? coverShown : cell
-    const p = layout.pos![id]!
-    const x = p[0] * Math.max(0, innerW - size)
-    const y = p[1] * Math.max(0, innerH - size)
-    return { l: x, t: y, r: x + size, b: y + size }
+    const f = freePlace(id)
+    return { l: f.x, t: f.y, r: f.x + f.size, b: f.y + f.size }
   })
   const flowArea = (() => {
     const all = { x: 0, y: 0, w: innerW, h: innerH }
