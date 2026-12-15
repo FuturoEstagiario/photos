@@ -1093,3 +1093,19 @@
     animation: turn-ui-in 0.4s ease both;
   }
 }
+
+/* Lupa (ampliar a foto), ao lado do coração. */
+.hero__zoom {
+  display: grid;
+  place-content: center;
+  padding: 0.25rem;
+  border: 0;
+  background: none;
+  color: rgb(255 255 255 / 0.6);
+  cursor: zoom-in;
+  transition: color 0.2s ease;
+}
+
+.hero__zoom:hover {
+  color: #fff;
+}

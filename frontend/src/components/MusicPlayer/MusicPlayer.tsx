@@ -25,7 +25,7 @@ import './MusicPlayer.css'
 // Fica guardado no navegador para a próxima visita.
 type ItemId = 'cover' | 'prev' | 'play' | 'next' | 'volume' | 'list'
 /** Ordem, botões ocultos e o tamanho da caixinha (em px; vazio = automático). */
-type Layout = { order: ItemId[]; hidden: ItemId[]; w?: number; h?: number }
+type Layout = { order: ItemId[]; hidden: ItemId[]; w?: number; h?: number; cover?: number }
 const ALL_ITEMS: ItemId[] = ['cover', 'prev', 'play', 'next', 'volume', 'list']
 const DEFAULT_LAYOUT: Layout = { order: ALL_ITEMS, hidden: [] }
 const LAYOUT_KEY = 'photos:player-layout'
@@ -50,6 +50,7 @@ function loadLayout(): Layout {
       hidden: (saved.hidden ?? []).filter((id) => ALL_ITEMS.includes(id)),
       w: num(saved.w),
       h: num(saved.h),
+      cover: num(saved.cover),
     }
   } catch {
     return DEFAULT_LAYOUT
@@ -65,7 +66,7 @@ const FEATURE_MIN_H = 88 // caixinha alta assim ou mais: capa grande à esquerda
  * - Caixinha alta (e com a capa visível): a capa vira um quadrado grande à
  *   esquerda e os outros botões se arrumam em grade ao lado dela.
  */
-function arrange(n: number, hasCover: boolean, w: number, h: number) {
+function arrange(n: number, hasCover: boolean, w: number, h: number, coverWanted?: number) {
   const innerW = w - PAD * 2
   const innerH = h - PAD * 2
   const fit = (count: number, width: number, height: number) => {
@@ -87,6 +88,13 @@ function arrange(n: number, hasCover: boolean, w: number, h: number) {
       }
     }
     return { cols: best.cols, cell: Math.max(MIN_CELL, Math.floor(best.cell)) }
+  }
+  // Capa com tamanho escolhido pela pessoa: fica à esquerda, do tamanho pedido,
+  // e os outros botões se arrumam ao lado (a caixinha acompanha).
+  if (hasCover && n > 1 && coverWanted) {
+    const cover = Math.round(coverWanted)
+    const rest = fit(n - 1, Math.max(MIN_CELL, innerW - cover - GAP * 3), Math.max(innerH, cover))
+    return { feature: true, cover, ...rest }
   }
   if (hasCover && n > 1 && innerH >= FEATURE_MIN_H) {
     const cover = Math.floor(Math.min(innerH, innerW * 0.55, 220))
@@ -252,7 +260,7 @@ export function MusicPlayer({
   const maxH = () => Math.max(autoH, Math.min(window.innerHeight * 0.5, 300))
   const boxW = Math.min(layout.w ?? autoW, maxW())
   const boxH = Math.min(layout.h ?? autoH, maxH())
-  const grid = arrange(n, hasCover, boxW - 14, boxH)
+  const grid = arrange(n, hasCover, boxW - 14, boxH, layout.cover)
   // A caixinha abraça os botões: o tamanho arrastado é o "espaço disponível" e
   // a caixinha fica do tamanho exato da arrumação (sem sobras vazias).
   const others = grid.feature ? n - 1 : n
@@ -286,6 +294,37 @@ export function MusicPlayer({
       handle.removeEventListener('pointerup', up)
       handle.removeEventListener('pointercancel', up)
       saveLayout({ ...layoutRef.current, ...next })
+    }
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('pointerup', up)
+    handle.addEventListener('pointercancel', up)
+  }
+  // Tamanho da capa, independente: arrastando a alça no canto de cima à direita
+  // da capa (para cima/direita cresce, para baixo/esquerda diminui).
+  const COVER_MIN = 40
+  const COVER_MAX = () => Math.min(240, window.innerHeight * 0.45)
+  const onCoverResizePointerDown = (event: ReactPointerEvent<HTMLSpanElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    const handle = event.currentTarget
+    handle.setPointerCapture(event.pointerId)
+    // o clique que vem depois de soltar a alça não deve ocultar a capa
+    dragMoved.current = true
+    const startX = event.clientX
+    const startY = event.clientY
+    const c0 = grid.feature ? grid.cover : grid.cell
+    let next = c0
+    const move = (e: PointerEvent) => {
+      const d = Math.max(e.clientX - startX, startY - e.clientY)
+      next = Math.round(Math.min(COVER_MAX(), Math.max(COVER_MIN, c0 + d)))
+      setLayout((l) => ({ ...l, cover: next }))
+    }
+    const up = () => {
+      handle.removeEventListener('pointermove', move)
+      handle.removeEventListener('pointerup', up)
+      handle.removeEventListener('pointercancel', up)
+      saveLayout({ ...layoutRef.current, cover: next })
+      window.setTimeout(() => (dragMoved.current = false), 0)
     }
     handle.addEventListener('pointermove', move)
     handle.addEventListener('pointerup', up)
@@ -565,7 +604,8 @@ export function MusicPlayer({
         {editing && (
           <div className="music-player__edit">
             <span className="music-player__edit-hint">
-              arraste o canto para redimensionar · os botões para trocar · toque para ocultar
+              cantos: tamanho do player e da capa · arraste os botões para trocar · toque para
+              ocultar
             </span>
             <button
               type="button"
@@ -624,6 +664,15 @@ export function MusicPlayer({
                   }
                 >
                   {renderItem(id)}
+                  {editing && id === 'cover' && (
+                    <span
+                      className="music-player__cover-resize"
+                      onPointerDown={onCoverResizePointerDown}
+                      onClick={(e) => e.stopPropagation()}
+                      role="separator"
+                      aria-label="Arraste para mudar o tamanho da capa"
+                    />
+                  )}
                   {editing && (
                     <span className="music-player__badge" aria-hidden>
                       {hidden ? '+' : '−'}

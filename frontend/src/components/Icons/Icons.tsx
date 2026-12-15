@@ -28,6 +28,14 @@ export const VolumeIcon = ({ size = 18 }: IconProps) => (
   </svg>
 )
 
+export const ZoomIcon = ({ size = 18 }: IconProps) => (
+  <svg {...base(size)}>
+    <circle cx="10.5" cy="10.5" r="6" />
+    <path d="m15 15 4.5 4.5" />
+    <path d="M10.5 8v5M8 10.5h5" />
+  </svg>
+)
+
 export const ExternalIcon = ({ size = 18 }: IconProps) => (
   <svg {...base(size)}>
     <path d="M14 5h5v5" />

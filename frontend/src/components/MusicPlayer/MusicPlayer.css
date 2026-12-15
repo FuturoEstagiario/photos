@@ -675,3 +675,35 @@
   font: inherit;
   cursor: pointer;
 }
+
+/* Alça da capa (canto de cima à direita da capa): muda só o tamanho dela. */
+.music-player__buttons.is-editing .music-player__item > .music-player__cover-resize,
+.music-player__cover-resize {
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  z-index: 4;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffd36b;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
+  cursor: nesw-resize;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+.music-player__cover-resize::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-top: 2px solid #111;
+  border-right: 2px solid #111;
+  border-radius: 0 2px 0 0;
+}
+
+/* a bolinha de ocultar da capa vai para o outro canto, para não brigar com a alça */
+.music-player__item[data-id='cover'] .music-player__badge {
+  right: auto;
+  left: -3px;
+}

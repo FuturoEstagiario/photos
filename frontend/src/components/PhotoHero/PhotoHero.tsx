@@ -8,8 +8,9 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { useLike } from '../../hooks/useLike'
-import { HeartIcon } from '../Icons/Icons'
+import { HeartIcon, ZoomIcon } from '../Icons/Icons'
 import { Palette } from '../Palette/Palette'
+import { PhotoZoom } from '../PhotoZoom/PhotoZoom'
 import { SoundLine } from '../SoundLine/SoundLine'
 import type { Photo } from '../../config/photos'
 import './PhotoHero.css'
@@ -236,6 +237,22 @@ export function PhotoHero({
   }
   const nextFilm = () => changeFilm((filmRef.current + 1) % FILMS.length)
 
+  // ---------- Zoom ----------
+  // Abre a foto em tela cheia para aproximar (botão da lupa, tecla Z ou pinça
+  // com dois dedos em cima da foto).
+  const [zoom, setZoom] = useState<DOMRect | null>(null)
+  const [zoomOpen, setZoomOpen] = useState(false)
+  const openZoom = () => {
+    const img = frameRef.current?.querySelector<HTMLImageElement>('.hero__photo')
+    setZoom(img?.getBoundingClientRect() ?? null)
+    setZoomOpen(true)
+  }
+  const openZoomRef = useRef(openZoom)
+  useEffect(() => {
+    openZoomRef.current = openZoom
+  })
+  const touches = useRef(new Set<number>())
+
   // Marcador do filme escolhido: uma pílula que desliza até o botão ativo.
   const filmsRef = useRef<HTMLDivElement>(null)
   const [filmThumb, setFilmThumb] = useState<{ x: number; w: number } | null>(null)
@@ -409,6 +426,16 @@ export function PhotoHero({
     return Math.max(60, (el?.offsetWidth ?? 300) * 0.7)
   }
   const onStagePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch') {
+      touches.current.add(event.pointerId)
+      // dois dedos em cima da foto: pinça → abre o zoom
+      if (touches.current.size === 2) {
+        drag.current = null
+        touches.current.clear()
+        openZoomRef.current()
+        return
+      }
+    }
     dragged.current = false
     if (total < 2 || (event.pointerType === 'mouse' && event.button !== 0)) return
     drag.current = {
@@ -443,7 +470,8 @@ export function PhotoHero({
     layout(pos.current)
     notify(focusOf(pos.current))
   }
-  const onStagePointerUp = () => {
+  const onStagePointerUp = (event?: ReactPointerEvent<HTMLDivElement>) => {
+    if (event) touches.current.delete(event.pointerId)
     const d = drag.current
     drag.current = null
     if (!d?.on) return
@@ -578,6 +606,7 @@ export function PhotoHero({
       const key = event.key.toLowerCase()
       if (key === 'l') likeRef.current()
       if (key === 'f') nextFilm()
+      if (key === 'z') openZoomRef.current()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -1036,6 +1065,15 @@ export function PhotoHero({
             <Palette colors={palette} />
             <button
               type="button"
+              className="hero__zoom"
+              onClick={openZoom}
+              aria-label="Ampliar a foto"
+              title="Ampliar (Z)"
+            >
+              <ZoomIcon size={18} />
+            </button>
+            <button
+              type="button"
               ref={likeButtonRef}
               className={`hero__like ${liked ? 'is-liked' : ''}`}
               onClick={onLikeButton}
@@ -1081,6 +1119,15 @@ export function PhotoHero({
           </div>
         </div>
       </figure>
+      {zoomOpen && (
+        <PhotoZoom
+          src={photos[index].src}
+          alt={photos[index].alt}
+          filter={FILMS[film].filter}
+          from={zoom}
+          onClose={() => setZoomOpen(false)}
+        />
+      )}
     </section>
   )
 }
