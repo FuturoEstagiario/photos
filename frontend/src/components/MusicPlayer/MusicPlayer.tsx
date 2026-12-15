@@ -35,6 +35,8 @@ type Layout = {
   h?: number
   /** Tamanho da capa (px), escolhido pela alça dela; vazio = igual aos botões. */
   cover?: number
+  /** Botões soltos em qualquer ponto da caixinha: posição relativa (0–1). */
+  pos?: Partial<Record<ItemId, [number, number]>>
 }
 const ALL_ITEMS: ItemId[] = ['cover', 'prev', 'play', 'next', 'volume', 'list']
 const DEFAULT_LAYOUT: Layout = { order: ALL_ITEMS, hidden: [], size: 'm' }
@@ -61,6 +63,15 @@ function loadLayout(): Layout {
       w: num(saved.w),
       h: num(saved.h),
       cover: num(saved.cover),
+      pos: Object.fromEntries(
+        Object.entries(saved.pos ?? {}).filter(
+          ([id, v]) =>
+            ALL_ITEMS.includes(id as ItemId) &&
+            Array.isArray(v) &&
+            v.length === 2 &&
+            v.every((n) => typeof n === 'number' && n >= 0 && n <= 1),
+        ),
+      ),
     }
   } catch {
     return DEFAULT_LAYOUT
@@ -108,7 +119,20 @@ export function MusicPlayer({
 }: Props) {
   const [open, setOpen] = useState(false)
 
-  const [layout, setLayout] = useState<Layout>(loadLayout)
+  const [stored, setLayout] = useState<Layout>(loadLayout)
+  // No celular fica sempre a versão minimalista (pílula com todos os botões);
+  // a personalização é só para telas maiores.
+  const compactQuery = '(max-width: 640px), (max-height: 520px) and (orientation: landscape)'
+  const [compact, setCompact] = useState(() => window.matchMedia(compactQuery).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(compactQuery)
+    const onChange = () => setCompact(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  const layout: Layout = compact
+    ? { ...DEFAULT_LAYOUT, size: window.innerWidth <= 370 ? 'p' : 'm' }
+    : stored
   const saveLayout = (next: Layout) => {
     setLayout(next)
     try {
@@ -117,7 +141,8 @@ export function MusicPlayer({
       // sem armazenamento: vale só nesta visita
     }
   }
-  const [editing, setEditing] = useState(false)
+  const [editingRaw, setEditing] = useState(false)
+  const editing = editingRaw && !compact
   // Editando, mostra todos (os ocultos aparecem apagados); fora disso, só os visíveis.
   const items = editing ? layout.order : layout.order.filter((id) => !layout.hidden.includes(id))
   const toggleHidden = (id: ItemId) =>
@@ -132,7 +157,7 @@ export function MusicPlayer({
   const barRef = useRef<HTMLDivElement>(null)
   const longPress = useRef(0)
   const onBarPointerDown = () => {
-    if (editing) return
+    if (editing || compact) return
     window.clearTimeout(longPress.current)
     longPress.current = window.setTimeout(() => {
       setEditing(true)
@@ -163,6 +188,10 @@ export function MusicPlayer({
     const rects = els.map((el) => el.getBoundingClientRect())
     const ids = els.map((el) => el.dataset.id as ItemId)
     const dragged = els[ids.indexOf(id)]
+    const box = container.getBoundingClientRect()
+    const own = dragged.getBoundingClientRect()
+    let endX = event.clientX
+    let endY = event.clientY
     const startX = event.clientX
     const startY = event.clientY
     let target: ItemId | null = null
@@ -170,6 +199,8 @@ export function MusicPlayer({
     const move = (e: PointerEvent) => {
       const dx = e.clientX - startX
       const dy = e.clientY - startY
+      endX = e.clientX
+      endY = e.clientY
       if (!dragMoved.current && Math.hypot(dx, dy) < 5) return
       if (!dragMoved.current) {
         dragMoved.current = true
@@ -194,13 +225,36 @@ export function MusicPlayer({
       dragged.style.transform = ''
       setDragId(null)
       setDropTarget(null)
-      if (dragMoved.current && target) {
-        const order = layout.order.filter((o) => o !== id)
-        const at = layout.order.indexOf(target)
-        const from = layout.order.indexOf(id)
-        // vai para o lugar do botão de destino (antes dele ou depois, conforme o sentido)
-        order.splice(from < at ? order.indexOf(target) + 1 : order.indexOf(target), 0, id)
-        saveLayout({ ...layout, order })
+      if (dragMoved.current) {
+        const pos = { ...layout.pos }
+        const inside =
+          endX >= box.left && endX <= box.right && endY >= box.top && endY <= box.bottom
+        if (target) {
+          // largou em cima de outro botão: trocam de lugar
+          const order = layout.order.filter((o) => o !== id)
+          const at = layout.order.indexOf(target)
+          const from = layout.order.indexOf(id)
+          order.splice(from < at ? order.indexOf(target) + 1 : order.indexOf(target), 0, id)
+          const mine = pos[id]
+          const theirs = pos[target]
+          delete pos[id]
+          delete pos[target]
+          if (theirs) pos[id] = theirs
+          if (mine) pos[target] = mine
+          saveLayout({ ...layout, order, pos })
+        } else if (inside) {
+          // largou num espaço vazio: o botão fica exatamente ali
+          const freeW = Math.max(1, box.width - own.width)
+          const freeH = Math.max(1, box.height - own.height)
+          const left = Math.min(freeW, Math.max(0, own.left + endX - startX - box.left))
+          const top = Math.min(freeH, Math.max(0, own.top + endY - startY - box.top))
+          pos[id] = [left / freeW, top / freeH]
+          saveLayout({ ...layout, pos })
+        } else if (pos[id]) {
+          // arrastou para fora da caixinha: volta para a arrumação automática
+          delete pos[id]
+          saveLayout({ ...layout, pos })
+        }
       }
       // o clique que vem logo depois do arraste não deve ocultar o botão
       window.setTimeout(() => (dragMoved.current = false), 0)
@@ -230,10 +284,15 @@ export function MusicPlayer({
   // Os botões se dividem em dois grupos: os que vêm antes da capa e os que vêm
   // depois (na ordem escolhida). A capa fica entre eles, então arrastá-la para
   // o começo, meio ou fim muda o lado em que ela aparece.
-  const hasCover = items.includes('cover')
-  const coverIdx = items.indexOf('cover')
-  const groupA = hasCover ? items.slice(0, coverIdx) : items
-  const groupB = hasCover ? items.slice(coverIdx + 1) : []
+  // Botões soltos (arrastados para um espaço vazio) ficam onde foram largados
+  // e saem da arrumação automática; os outros se reorganizam sozinhos.
+  const isFree = (id: ItemId) => Boolean(layout.pos?.[id])
+  const flowItems = items.filter((id) => !isFree(id))
+  const freeItems = items.filter(isFree)
+  const hasCover = flowItems.includes('cover')
+  const coverIdx = flowItems.indexOf('cover')
+  const groupA = hasCover ? flowItems.slice(0, coverIdx) : flowItems
+  const groupB = hasCover ? flowItems.slice(coverIdx + 1) : []
 
   const groupSize = (k: number, c: number) =>
     k === 0 ? { w: 0, h: 0 } : { w: span(c), h: span(Math.ceil(k / c)) }
@@ -278,7 +337,9 @@ export function MusicPlayer({
     const vw = window.innerWidth
     const vh = window.innerHeight
     const panelRoom = vh - 16 - 12 - HEADER - PANEL_MIN
-    const right = photo ? vw - Math.max(photo.right, card?.right ?? 0) - 40 : vw - 32
+    const arrow = document.querySelector('.hero__arrow--next')?.getBoundingClientRect()
+    const edge = Math.max(photo?.right ?? 0, card?.right ?? 0, arrow?.right ?? 0)
+    const right = edge ? vw - edge - 32 : vw - 32
     if (right >= 200) return { w: Math.min(right, 640), h: Math.min(panelRoom, 420) }
     // embaixo de tudo que é da foto: cartão, legenda e filtros
     const bottom = Math.max(
@@ -327,10 +388,14 @@ export function MusicPlayer({
   }
   // ...e se nem assim couber, a capa diminui até caber.
   let coverShown = coverPx
-  while ((!fitsIn(arr, inW, inH) || arr.needH > roomInH + 0.5) && coverShown > cell) {
+  while (
+    (!fitsIn(arr, inW, inH) || arr.needH > roomInH + 0.5 || arr.needW > roomInW + 0.5) &&
+    coverShown > cell
+  ) {
     coverShown = Math.max(cell, coverShown - 8)
     arr = choose(inW, inH, coverShown)
   }
+  if (layout.pos?.cover) coverShown = Math.min(coverShown, roomInW, roomInH)
   const boxW = Math.round(Math.max(inW, arr.needW) + PAD * 2 + CUSTOM)
   const boxH = Math.round(Math.max(inH, arr.needH) + PAD * 2)
   const minW = PAD * 2 + CUSTOM + cell
@@ -595,6 +660,55 @@ export function MusicPlayer({
     }
   }
 
+  const innerW = boxW - PAD * 2 - CUSTOM
+  const innerH = boxH - PAD * 2
+  const cellStyle = (id: ItemId): CSSProperties | undefined => {
+    const size = id === 'cover' ? coverShown : cell
+    const p = layout.pos?.[id]
+    const base = id === 'cover' ? { width: size, height: size } : {}
+    if (!p) return id === 'cover' ? base : undefined
+    return {
+      ...base,
+      position: 'absolute',
+      left: p[0] * Math.max(0, innerW - size),
+      top: p[1] * Math.max(0, innerH - size),
+    }
+  }
+  // Os botões automáticos desviam dos soltos: ficam na maior faixa livre
+  // (à esquerda, à direita, acima ou abaixo dos soltos).
+  const freeRects = freeItems.map((id) => {
+    const size = id === 'cover' ? coverShown : cell
+    const p = layout.pos![id]!
+    const x = p[0] * Math.max(0, innerW - size)
+    const y = p[1] * Math.max(0, innerH - size)
+    return { l: x, t: y, r: x + size, b: y + size }
+  })
+  const flowArea = (() => {
+    const all = { x: 0, y: 0, w: innerW, h: innerH }
+    if (freeRects.length === 0 || flowItems.length === 0) return { ...all, p: arr }
+    const minL = Math.min(...freeRects.map((r) => r.l))
+    const maxR = Math.max(...freeRects.map((r) => r.r))
+    const minT = Math.min(...freeRects.map((r) => r.t))
+    const maxB = Math.max(...freeRects.map((r) => r.b))
+    const regions = [
+      { x: 0, y: 0, w: minL - SEP, h: innerH },
+      { x: maxR + SEP, y: 0, w: innerW - maxR - SEP, h: innerH },
+      { x: 0, y: 0, w: innerW, h: minT - SEP },
+      { x: 0, y: maxB + SEP, w: innerW, h: innerH - maxB - SEP },
+    ].filter((r) => r.w > 0 && r.h > 0)
+    let best = { ...all, p: arr }
+    let bestScore = Infinity
+    for (const r of regions) {
+      const p = choose(r.w, r.h, coverShown)
+      const over = Math.max(0, p.needW - r.w) + Math.max(0, p.needH - r.h)
+      const score = over * 1e6 - r.w * r.h
+      if (score < bestScore) {
+        bestScore = score
+        best = { ...r, p }
+      }
+    }
+    return best
+  })()
   const renderCell = (id: ItemId) => {
     const hidden = layout.hidden.includes(id)
     return (
@@ -602,7 +716,7 @@ export function MusicPlayer({
         key={id}
         data-id={id}
         className={`music-player__item ${hidden ? 'is-hidden' : ''} ${dragId === id ? 'is-dragging' : ''} ${dropTarget === id ? 'is-target' : ''} `}
-        style={id === 'cover' ? { width: coverShown, height: coverShown } : undefined}
+        style={cellStyle(id)}
         onPointerDown={editing ? (e) => onItemPointerDown(e, id) : undefined}
         onClickCapture={
           editing
@@ -743,8 +857,7 @@ export function MusicPlayer({
               ))}
             </div>
             <span className="music-player__edit-hint">
-              canto branco: player · amarelo: capa · arraste para mudar de lugar · toque para
-              ocultar
+              arraste para qualquer lugar · para fora: volta ao automático · toque oculta
             </span>
             <button
               type="button"
@@ -763,13 +876,25 @@ export function MusicPlayer({
         <div
           className="music-player__items"
           ref={itemsRef}
-          style={{ flexDirection: arr.dir, height: boxH - PAD * 2 }}
+          style={{ width: innerW, height: innerH }}
         >
-          {renderGroup(groupA, arr.colsA)}
-          {hasCover && renderCell('cover')}
-          {renderGroup(groupB, arr.colsB)}
+          <div
+            className="music-player__flow"
+            style={{
+              flexDirection: flowArea.p.dir,
+              left: flowArea.x,
+              top: flowArea.y,
+              width: flowArea.w,
+              height: flowArea.h,
+            }}
+          >
+            {renderGroup(groupA, flowArea.p.colsA)}
+            {hasCover && renderCell('cover')}
+            {renderGroup(groupB, flowArea.p.colsB)}
+          </div>
+          {freeItems.map(renderCell)}
           {/* Botão de personalizar o player (vira "pronto" ao editar). */}
-          {!editing && (
+          {!editing && !compact && (
             <button
               type="button"
               className="music-player__customize"

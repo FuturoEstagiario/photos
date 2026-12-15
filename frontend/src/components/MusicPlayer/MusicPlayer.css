@@ -459,8 +459,14 @@
 
 /* ---------- Personalizar ---------- */
 .music-player__items {
-  /* capa + grupos de botões; a direção (lado a lado / empilhado) vem do
-     componente, conforme o formato da caixinha */
+  /* referência para os botões soltos (posição livre) */
+  position: relative;
+}
+
+/* Arrumação automática: capa + grupos de botões; a direção (lado a lado /
+   empilhado) e a área livre vêm do componente. */
+.music-player__flow {
+  position: absolute;
   display: flex;
   align-items: center;
   justify-content: space-evenly;
@@ -517,7 +523,8 @@
 /* Botão discreto de personalizar, no fim do player. */
 .music-player__customize {
   position: absolute;
-  right: 3px;
+  /* fica na faixa reservada à direita, fora da área dos botões */
+  right: -21px;
   top: 50%;
   display: grid;
   place-items: center;
