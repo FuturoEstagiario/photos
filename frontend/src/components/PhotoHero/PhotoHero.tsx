@@ -967,6 +967,9 @@ export function PhotoHero({
                     height={p.height}
                     // a primeira aparece logo; as outras carregam logo em seguida
                     fetchPriority={i === index ? 'high' : 'low'}
+                    // as fotos longe da atual só carregam quando chegar perto
+                    loading={Math.abs(i - index) <= 2 ? 'eager' : 'lazy'}
+                    decoding="async"
                     draggable={false}
                   />
                   {/* Filme antigo sendo varrido (só durante a troca de filme). */}
