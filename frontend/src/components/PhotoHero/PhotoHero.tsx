@@ -645,11 +645,15 @@ export function PhotoHero({
   }, [])
 
   // ---------- Passagem automática ----------
-  // A cada 10 s vai para a próxima foto. Qualquer toque, arraste ou tecla
-  // reinicia a contagem; com a aba escondida ou "reduzir movimento", não passa.
-  const [cycle, setCycle] = useState(0)
+  // A cada 10 s vai para a próxima foto; cliques e teclas em outros lugares não
+  // mexem na contagem. Ela só pausa com o mouse em cima da foto ou depois de
+  // tocar/clicar nela (outro toque volta a contar), e recomeça a cada foto
+  // nova. Com a aba escondida ou "reduzir movimento", não passa.
   const [pageVisible, setPageVisible] = useState(() => !document.hidden)
-  const restartAuto = () => setCycle((c) => c + 1)
+  const [hoverPhoto, setHoverPhoto] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  const paused = hoverPhoto || pinned
+  const remaining = useRef(AUTO_MS)
   const autoOn =
     started &&
     pageVisible &&
@@ -660,19 +664,21 @@ export function PhotoHero({
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
+  // foto nova: contagem cheia e sem pausa de clique
   useEffect(() => {
-    if (!autoOn) return
-    const timer = window.setTimeout(() => navRef.current.goNext(), AUTO_MS)
-    return () => window.clearTimeout(timer)
-  }, [settled, cycle, autoOn])
+    remaining.current = AUTO_MS
+    setPinned(false)
+    setHoverPhoto(false)
+  }, [settled])
   useEffect(() => {
-    window.addEventListener('pointerdown', restartAuto, { passive: true })
-    window.addEventListener('keydown', restartAuto)
+    if (!autoOn || paused) return
+    const start = performance.now()
+    const timer = window.setTimeout(() => navRef.current.goNext(), remaining.current)
     return () => {
-      window.removeEventListener('pointerdown', restartAuto)
-      window.removeEventListener('keydown', restartAuto)
+      window.clearTimeout(timer)
+      remaining.current = Math.max(0, remaining.current - (performance.now() - start))
     }
-  }, [])
+  }, [settled, autoOn, paused])
 
   const addBurst = (
     setter: typeof setBursts,
@@ -957,8 +963,10 @@ export function PhotoHero({
       window.setTimeout(() => setHearts((list) => list.filter((h) => h.id !== heart.id)), 900)
       addBurst(setBursts, x, y, 22, 110)
       lastTap.current = null
+      setPinned((v) => !v) // o toque duplo é curtida: desfaz a pausa do primeiro toque
     } else {
       lastTap.current = { time: now, x, y }
+      setPinned((v) => !v) // um toque na foto pausa (ou volta a contar)
     }
   }
 
@@ -1032,6 +1040,11 @@ export function PhotoHero({
                   ref={active ? frameRef : undefined}
                   className="hero__frame"
                   onClick={active ? onTap : undefined}
+                  // mouse em cima da foto da frente pausa a passagem automática
+                  onPointerEnter={
+                    active ? (e) => e.pointerType === 'mouse' && setHoverPhoto(true) : undefined
+                  }
+                  onPointerLeave={active ? () => setHoverPhoto(false) : undefined}
                 >
                   {/* Luz ambiente: a própria foto, bem desfocada, atrás dela — como a
                     luz que uma tela joga na parede. Só na foto parada no centro. */}
@@ -1139,13 +1152,18 @@ export function PhotoHero({
                 <circle className="hero__arrow-track" cx="20" cy="20" r="18.5" />
                 {autoOn && (
                   <circle
-                    key={`${settled}-${cycle}`}
+                    key={settled}
                     className="hero__arrow-progress"
                     cx="20"
                     cy="20"
                     r="18.5"
                     pathLength={1}
-                    style={{ animationDuration: `${AUTO_MS}ms` }}
+                    style={{
+                      animationDuration: `${AUTO_MS}ms`,
+                      // continua de onde parou (ex.: voltou para a aba)
+                      animationDelay: `${remaining.current - AUTO_MS}ms`,
+                      animationPlayState: paused ? 'paused' : 'running',
+                    }}
                   />
                 )}
                 <path d="M17 13 L24 20 L17 27" />
