@@ -8,7 +8,7 @@
   flex-direction: column;
   gap: 0.15rem;
   /* espaço que sobra ao lado dos botões do player */
-  max-width: calc(100vw - 18rem);
+  max-width: calc(100vw - 19rem);
   color: #fff;
   font-size: 0.88rem;
   text-decoration: none;
@@ -34,3 +34,11 @@
   }
 }
 
+
+/* Celular: o player ocupa a largura de baixo; a capa já mostra a música
+   (e a lista mostra o nome), então o "tocando agora" sai. */
+@media (max-width: 640px) {
+  .now-playing {
+    display: none;
+  }
+}

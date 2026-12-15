@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -7,8 +8,9 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { useLike } from '../../hooks/useLike'
-import { HeartIcon } from '../Icons/Icons'
+import { HeartIcon, ZoomIcon } from '../Icons/Icons'
 import { Palette } from '../Palette/Palette'
+import { PhotoZoom } from '../PhotoZoom/PhotoZoom'
 import { SoundLine } from '../SoundLine/SoundLine'
 import type { Photo } from '../../config/photos'
 import './PhotoHero.css'
@@ -215,14 +217,69 @@ export function PhotoHero({
     return () => window.clearTimeout(timer)
   }, [loaded, started])
 
-  const nextFilm = () => setFilm((f) => (f + 1) % FILMS.length)
+  // Troca de filme animada: a foto com o filme antigo fica por cima e é
+  // "varrida" para o lado por um feixe de luz, revelando o filme novo.
+  const [filmSwap, setFilmSwap] = useState<{ id: number; filter: string; dir: 1 | -1 } | null>(null)
+  const filmRef = useRef(film)
+  const swapTimer = useRef(0)
+  const changeFilm = (next: number) => {
+    const current = filmRef.current
+    if (next === current) return
+    filmRef.current = next
+    setFilmSwap({
+      id: performance.now(),
+      filter: FILMS[current].filter,
+      dir: next > current ? 1 : -1,
+    })
+    setFilm(next)
+    window.clearTimeout(swapTimer.current)
+    swapTimer.current = window.setTimeout(() => setFilmSwap(null), 950)
+  }
+  const nextFilm = () => changeFilm((filmRef.current + 1) % FILMS.length)
+
+  // ---------- Zoom ----------
+  // Abre a foto em tela cheia para aproximar (botão da lupa, tecla Z ou pinça
+  // com dois dedos em cima da foto).
+  const [zoom, setZoom] = useState<DOMRect | null>(null)
+  const [zoomOpen, setZoomOpen] = useState(false)
+  const openZoom = () => {
+    const img = frameRef.current?.querySelector<HTMLImageElement>('.hero__photo')
+    setZoom(img?.getBoundingClientRect() ?? null)
+    setZoomOpen(true)
+  }
+  const openZoomRef = useRef(openZoom)
+  useEffect(() => {
+    openZoomRef.current = openZoom
+  })
+  const touches = useRef(new Set<number>())
+
+  // Marcador do filme escolhido: uma pílula que desliza até o botão ativo.
+  const filmsRef = useRef<HTMLDivElement>(null)
+  const [filmThumb, setFilmThumb] = useState<{ x: number; w: number } | null>(null)
+  useLayoutEffect(() => {
+    const measure = () => {
+      const btn = filmsRef.current?.children[film + 1] as HTMLElement | undefined
+      if (btn) setFilmThumb({ x: btn.offsetLeft, w: btn.offsetWidth })
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [film])
 
   // Cores da foto (luz da moldura e paleta). A primeira foto carregada também
   // dá a largada na entrada cinematográfica.
+  // As cores de cada foto são lidas uma vez só e guardadas (ler pixels no fim
+  // de cada passada travava o último quadro da animação).
+  const colorCache = useRef(new Map<string, { glow: string; palette: string[] }>())
   const readColors = (img: HTMLImageElement | null | undefined) => {
     if (!img?.complete || !img.naturalWidth) return
-    heroRef.current?.style.setProperty('--glow-color', averageColor(img))
-    setPalette(dominantColors(img))
+    let colors = colorCache.current.get(img.src)
+    if (!colors) {
+      colors = { glow: averageColor(img), palette: dominantColors(img) }
+      colorCache.current.set(img.src, colors)
+    }
+    heroRef.current?.style.setProperty('--glow-color', colors.glow)
+    setPalette(colors.palette)
     setLoaded(true)
   }
   // ---------- Carrossel em profundidade ----------
@@ -262,9 +319,17 @@ export function PhotoHero({
   const lastPos = useRef(index)
   const backward = useRef(false)
 
+  // Largura de cada foto, medida só quando muda (tela ou foto carregada): ler
+  // a largura dentro do laço, depois de mexer no estilo, forçava o navegador a
+  // recalcular a página a cada foto, a cada quadro.
+  const widths = useRef<number[]>([])
+  const measure = () => {
+    widths.current = slideRefs.current.map((el) => el?.offsetWidth || 300)
+  }
   const layout = (p: number) => {
     const stage = stageRef.current
     if (!stage) return
+    if (widths.current.length !== total) measure()
     if (Math.abs(p - lastPos.current) > 0.0005) backward.current = p < lastPos.current
     lastPos.current = p
     for (let i = 0; i < total; i++) {
@@ -272,7 +337,7 @@ export function PhotoHero({
       if (!el) continue
       const d = offsetOf(i, p)
       const back = Math.max(0, d)
-      const w = el.offsetWidth || 300
+      const w = widths.current[i] || 300
       // Atrás (d > 0): quase toda escondida atrás da principal, menor, escura e
       // inclinada como uma foto solta numa pilha. Ao vir para a frente, endireita.
       // Saindo (d < 0): desliza para a esquerda girando de leve, afunda e some.
@@ -292,6 +357,11 @@ export function PhotoHero({
       el.style.zIndex = String(Math.round(d < 0 ? left + d * 10 : 100 - d * 10))
       // Foto já apagada (saiu pela frente) não pode receber toques.
       el.style.pointerEvents = opacity < 0.05 ? 'none' : ''
+      // Foto invisível (longe na fila) sai da tela de vez: o navegador não
+      // precisa desenhar nem compor as 13 fotos a cada quadro.
+      const hidden = opacity < 0.005
+      el.style.visibility = hidden ? 'hidden' : ''
+      el.style.willChange = hidden ? 'auto' : ''
       const tint = tintRefs.current[i]
       if (tint) tint.style.opacity = Math.min(0.85, back * FALLOFF * 1.6).toFixed(3)
     }
@@ -307,8 +377,12 @@ export function PhotoHero({
   }
 
   /** Anima a posição até `target` (desacelerando no fim, como "power3.out"). */
+  // Para onde a animação atual está indo (clicar/girar de novo no meio dela
+  // passa mais uma foto, em vez de repetir a mesma).
+  const tweenTarget = useRef<number | null>(null)
   const tweenTo = (target: number, ms = 750) => {
     window.cancelAnimationFrame(tween.current)
+    tweenTarget.current = target
     heroRef.current?.classList.add('is-scrolling')
     const from = pos.current
     const start = performance.now()
@@ -322,6 +396,7 @@ export function PhotoHero({
         tween.current = window.requestAnimationFrame(step)
         return
       }
+      tweenTarget.current = null
       pos.current = ((target % total) + total) % total
       layout(pos.current)
       heroRef.current?.classList.remove('is-scrolling')
@@ -339,13 +414,17 @@ export function PhotoHero({
     if (Math.abs(delta) < 0.001) return
     tweenTo(pos.current + delta)
   }
-  const goNext = () => tweenTo(Math.round(pos.current) + 1)
-  const goPrev = () => tweenTo(Math.round(pos.current) - 1)
+  const base = () => tweenTarget.current ?? Math.round(pos.current)
+  const goNext = () => tweenTo(base() + 1)
+  const goPrev = () => tweenTo(base() - 1)
 
   // Posição inicial e quando a tela muda de tamanho.
   useEffect(() => {
     layout(pos.current)
-    const onResize = () => layout(pos.current)
+    const onResize = () => {
+      measure()
+      layout(pos.current)
+    }
     window.addEventListener('resize', onResize)
     return () => {
       window.removeEventListener('resize', onResize)
@@ -357,6 +436,14 @@ export function PhotoHero({
   // Foto parou no centro: luz e paleta passam a seguir as cores dela.
   useEffect(() => {
     readColors(photoRefs.current[settled])
+    // Deixa as vizinhas já carregadas e decodificadas antes de virem para a
+    // frente (decodificar no meio da passada dava um tranco).
+    for (const step of [1, -1, 2, -2]) {
+      const img = photoRefs.current[(settled + step + total) % total]
+      if (!img) continue
+      img.loading = 'eager'
+      img.decode?.().catch(() => {})
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settled])
 
@@ -377,6 +464,16 @@ export function PhotoHero({
     return Math.max(60, (el?.offsetWidth ?? 300) * 0.7)
   }
   const onStagePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === 'touch') {
+      touches.current.add(event.pointerId)
+      // dois dedos em cima da foto: pinça → abre o zoom
+      if (touches.current.size === 2) {
+        drag.current = null
+        touches.current.clear()
+        openZoomRef.current()
+        return
+      }
+    }
     dragged.current = false
     if (total < 2 || (event.pointerType === 'mouse' && event.button !== 0)) return
     drag.current = {
@@ -398,6 +495,7 @@ export function PhotoHero({
       if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(dy)) return
       d.on = true
       window.cancelAnimationFrame(tween.current)
+      tweenTarget.current = null
       d.start = pos.current
       d.x = event.clientX
       event.currentTarget.setPointerCapture(event.pointerId)
@@ -411,7 +509,8 @@ export function PhotoHero({
     layout(pos.current)
     notify(focusOf(pos.current))
   }
-  const onStagePointerUp = () => {
+  const onStagePointerUp = (event?: ReactPointerEvent<HTMLDivElement>) => {
+    if (event) touches.current.delete(event.pointerId)
     const d = drag.current
     drag.current = null
     if (!d?.on) return
@@ -423,6 +522,58 @@ export function PhotoHero({
     target = Math.max(Math.round(d.start) - 1, Math.min(Math.round(d.start) + 1, target))
     tweenTo(target, 650)
   }
+
+  // ---------- Girar o celular ----------
+  // O giro em si é do sistema; o site anima o que vem depois. Assim que a tela
+  // muda de em pé para deitada (ou o contrário), o conteúdo some na hora e,
+  // quando o navegador termina de refazer a página, a foto entra virando em
+  // 3D (como um cartão sendo virado), vinda do lado do giro, e o resto do site
+  // aparece em sequência. Se a pessoa girar de novo no meio, recomeça.
+  useEffect(() => {
+    const hero = heroRef.current
+    if (!hero) return
+    const isLandscape = () => window.innerWidth > window.innerHeight
+    const angleNow = () =>
+      screen.orientation?.angle ?? (typeof window.orientation === 'number' ? window.orientation : 0)
+    let landscape = isLandscape()
+    let angle = angleNow()
+    let settleTimer = 0
+    let endTimer = 0
+    const onResize = () => {
+      const now = isLandscape()
+      if (now === landscape && !hero.classList.contains('is-turning')) return
+      if (now !== landscape) {
+        // Girou: esconde tudo já, antes do navegador mostrar o layout novo.
+        const nextAngle = angleNow()
+        let delta = ((((nextAngle - angle) % 360) + 540) % 360) - 180
+        if (!delta) delta = now ? 90 : -90
+        angle = nextAngle
+        landscape = now
+        hero.style.setProperty('--turn', `${delta > 0 ? 1 : -1}`)
+        hero.classList.remove('is-rotating')
+        hero.classList.add('is-turning')
+      }
+      // Espera a tela parar de mudar de tamanho e então anima a entrada.
+      window.clearTimeout(settleTimer)
+      settleTimer = window.setTimeout(() => {
+        layout(pos.current)
+        hero.classList.remove('is-turning')
+        void hero.offsetWidth
+        hero.classList.add('is-rotating')
+        window.clearTimeout(endTimer)
+        endTimer = window.setTimeout(() => hero.classList.remove('is-rotating'), 1700)
+      }, 220)
+    }
+    window.addEventListener('resize', onResize)
+    window.addEventListener('orientationchange', onResize)
+    return () => {
+      window.clearTimeout(settleTimer)
+      window.clearTimeout(endTimer)
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('orientationchange', onResize)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Atalhos ← e → trocam de foto.
   const navRef = useRef({ goNext, goPrev })
@@ -437,6 +588,47 @@ export function PhotoHero({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  // Rodinha do mouse (ou dois dedos no trackpad) passa as fotos: uma por
+  // "giro". A inércia do trackpad continua mandando eventos depois do gesto;
+  // eles são ignorados até haver uma pausa ou passar um tempo.
+  useEffect(() => {
+    let acc = 0
+    let lastEvent = 0
+    let lastStep = 0
+    let stepped = false // já passou uma foto neste gesto
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey) return // pinça do trackpad = zoom do navegador
+      const target = event.target as Element | null
+      // a lista de músicas e o zoom da foto têm a própria rolagem
+      if (target?.closest('.music-player, .photo-zoom')) return
+      event.preventDefault()
+      const now = performance.now()
+      const gap = now - lastEvent
+      lastEvent = now
+      if (gap > 160) {
+        acc = 0
+        stepped = false
+      }
+      const unit = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? 800 : 1
+      const delta =
+        (Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY) * unit
+      // Depois de passar uma foto, o trackpad (deltas pequenos e contínuos) só
+      // passa outra depois de uma pausa no gesto; a rodinha (cliques grandes)
+      // pode passar outra a cada 400 ms girando sem parar.
+      const notch = Math.abs(delta) >= 50
+      if (stepped && !(notch && now - lastStep > 400)) return
+      acc += delta
+      if (Math.abs(acc) < 40) return
+      if (acc > 0) navRef.current.goNext()
+      else navRef.current.goPrev()
+      acc = 0
+      lastStep = now
+      stepped = true
+    }
+    window.addEventListener('wheel', onWheel, { passive: false })
+    return () => window.removeEventListener('wheel', onWheel)
   }, [])
 
   // ---------- Passagem automática ----------
@@ -494,6 +686,7 @@ export function PhotoHero({
       const key = event.key.toLowerCase()
       if (key === 'l') likeRef.current()
       if (key === 'f') nextFilm()
+      if (key === 'z') openZoomRef.current()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -759,7 +952,7 @@ export function PhotoHero({
   return (
     <section
       ref={heroRef}
-      className={`hero ${loaded && started ? 'is-loaded' : ''} ${entered ? 'is-entered' : ''}`}
+      className={`hero ${loaded && started ? 'is-loaded' : ''} ${entered ? 'is-entered' : ''} ${filmSwap ? 'is-film-swap' : ''}`}
       style={{ '--film': FILMS[film].filter } as CSSProperties}
       onPointerDown={onHeroPointerDown}
     >
@@ -845,7 +1038,8 @@ export function PhotoHero({
                     }}
                     onLoad={(e) => {
                       if (i === settled) readColors(e.currentTarget)
-                      layout(pos.current) // agora a foto tem tamanho: reposiciona a fila
+                      measure() // agora a foto tem tamanho: reposiciona a fila
+                      layout(pos.current)
                     }}
                     className="hero__photo"
                     src={p.src}
@@ -854,8 +1048,27 @@ export function PhotoHero({
                     height={p.height}
                     // a primeira aparece logo; as outras carregam logo em seguida
                     fetchPriority={i === index ? 'high' : 'low'}
+                    // as fotos longe da atual só carregam quando chegar perto
+                    loading={Math.abs(i - index) <= 2 ? 'eager' : 'lazy'}
+                    decoding="async"
                     draggable={false}
                   />
+                  {/* Filme antigo sendo varrido (só durante a troca de filme). */}
+                  {active && filmSwap && (
+                    <span
+                      key={filmSwap.id}
+                      className={`hero__film-wipe ${filmSwap.dir < 0 ? 'is-back' : ''}`}
+                      aria-hidden
+                    >
+                      <img
+                        src={p.src}
+                        alt=""
+                        style={{ filter: filmSwap.filter }}
+                        draggable={false}
+                      />
+                      <span className="hero__film-streak" />
+                    </span>
+                  )}
                   {active && (
                     <>
                       <span className="hero__glow" aria-hidden />
@@ -936,6 +1149,15 @@ export function PhotoHero({
             <Palette colors={palette} />
             <button
               type="button"
+              className="hero__zoom"
+              onClick={openZoom}
+              aria-label="Ampliar a foto"
+              title="Ampliar (Z)"
+            >
+              <ZoomIcon size={18} />
+            </button>
+            <button
+              type="button"
               ref={likeButtonRef}
               className={`hero__like ${liked ? 'is-liked' : ''}`}
               onClick={onLikeButton}
@@ -955,7 +1177,16 @@ export function PhotoHero({
             </span>
           </div>
           <div className="hero__tools">
-            <div className="hero__films" role="radiogroup" aria-label="Filme">
+            <div className="hero__films" role="radiogroup" aria-label="Filme" ref={filmsRef}>
+              <span
+                className="hero__films-thumb"
+                aria-hidden
+                style={
+                  filmThumb
+                    ? { width: filmThumb.w, transform: `translateX(${filmThumb.x}px)` }
+                    : { opacity: 0 }
+                }
+              />
               {FILMS.map((f, i) => (
                 <button
                   key={f.id}
@@ -963,7 +1194,7 @@ export function PhotoHero({
                   role="radio"
                   aria-checked={film === i}
                   className={`hero__film ${film === i ? 'is-active' : ''}`}
-                  onClick={() => setFilm(i)}
+                  onClick={() => changeFilm(i)}
                 >
                   {f.label}
                 </button>
@@ -972,6 +1203,15 @@ export function PhotoHero({
           </div>
         </div>
       </figure>
+      {zoomOpen && (
+        <PhotoZoom
+          src={photos[index].src}
+          alt={photos[index].alt}
+          filter={FILMS[film].filter}
+          from={zoom}
+          onClose={() => setZoomOpen(false)}
+        />
+      )}
     </section>
   )
 }

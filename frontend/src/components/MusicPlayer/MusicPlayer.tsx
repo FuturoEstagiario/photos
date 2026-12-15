@@ -1,9 +1,55 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Track } from '../../services/itunes'
 import { APPLE_MUSIC_PLAYLIST_URL } from '../../config/playlist'
-import { CloseIcon, MutedIcon, NextIcon, PlaylistIcon, PrevIcon, VolumeIcon } from '../Icons/Icons'
+import {
+  CloseIcon,
+  MutedIcon,
+  NextIcon,
+  PauseIcon,
+  PlayIcon,
+  PlaylistIcon,
+  PrevIcon,
+  VolumeIcon,
+  VolumeLowIcon,
+} from '../Icons/Icons'
 import ElasticSlider from '../ElasticSlider/ElasticSlider'
 import './MusicPlayer.css'
+
+// ---------- Player ----------
+// Computador: cartão no estilo do demo "Player" do Elastic Slider (React Bits):
+// capa, nome, barra da música, anterior/tocar/próxima e volume elástico, em
+// três tamanhos (P, M, G). Celular: a pílula minimalista do começo do projeto.
+type Size = 'p' | 'm' | 'g'
+const SIZE_KEY = 'photos:player-size'
+/** Cada tamanho tem uma largura ideal e uma mínima (px): em telas menores ele
+ * encolhe até a mínima para caber ao lado da foto; a capa acompanha. */
+const SIZE_SPEC: Record<Size, { max: number; min: number; art: number }> = {
+  p: { max: 360, min: 320, art: 104 },
+  m: { max: 460, min: 380, art: 120 },
+  g: { max: 580, min: 430, art: 150 },
+}
+const WIDTHS: Record<Size, number> = { p: 320, m: 380, g: 430 } // mínimas
+const SIZES: Size[] = ['p', 'm', 'g']
+
+const loadSize = (): Size => {
+  try {
+    const saved = localStorage.getItem(SIZE_KEY)
+    return saved === 'p' || saved === 'm' || saved === 'g' ? saved : 'm'
+  } catch {
+    return 'm'
+  }
+}
+
+/** Capa em boa resolução (a iTunes API aceita outros tamanhos na URL). */
+const artwork = (url: string, px: number) => {
+  const side = Math.min(600, Math.ceil((px * 2) / 100) * 100)
+  return url.replace(/\/\d+x\d+bb\./, `/${side}x${side}bb.`)
+}
+
+const clock = (seconds: number) => {
+  const whole = Math.max(0, Math.floor(seconds))
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+}
 
 type Props = {
   tracks: Track[]
@@ -18,9 +64,14 @@ type Props = {
   onSelect: (index: number) => void
   onNext: () => void
   onPrevious: () => void
-  /** Onde a música está (para o anel de progresso em volta da capa). */
+  onPlayPause: () => void
+  /** Onde a música está (para a barra de progresso). */
   getProgress: () => { position: number; duration: number }
+  /** Pula para um ponto da música (segundos). */
+  onSeek: (seconds: number) => void
 }
+
+const COMPACT_QUERY = '(max-width: 640px), (max-height: 520px) and (orientation: landscape)'
 
 export function MusicPlayer({
   tracks,
@@ -33,24 +84,90 @@ export function MusicPlayer({
   onSelect,
   onNext,
   onPrevious,
+  onPlayPause,
   getProgress,
+  onSeek,
 }: Props) {
   const [open, setOpen] = useState(false)
   const track = index !== null ? tracks[index] : null
+  const isPlaying = playing && !muted
 
-  // Anel em volta da capa: quanto da música (prévia de 30 s) já tocou.
-  const [progress, setProgress] = useState(0)
+  // No celular fica a pílula minimalista; no computador, o cartão.
+  const [compact, setCompact] = useState(() => window.matchMedia(COMPACT_QUERY).matches)
   useEffect(() => {
-    const tick = () => {
-      const { position, duration } = getProgress()
-      setProgress(duration ? Math.min(1, position / duration) : 0)
+    const mq = window.matchMedia(COMPACT_QUERY)
+    const onChange = () => setCompact(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+
+  // Tamanho escolhido (P, M, G), lembrado para a próxima visita.
+  const [size, setSize] = useState<Size>(loadSize)
+  const chooseSize = (next: Size) => {
+    setSize(next)
+    try {
+      localStorage.setItem(SIZE_KEY, next)
+    } catch {
+      // sem armazenamento: vale só nesta visita
     }
+  }
+
+  // Se o tamanho escolhido não couber ao lado da foto (sem cobrir a foto nem a
+  // seta), usa o maior que couber.
+  const [room, setRoom] = useState(Infinity)
+  useEffect(() => {
+    const measure = () => {
+      const rects = ['.hero__slide.is-active .hero__photo', '.hero__card', '.hero__arrow--next']
+        .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
+        .filter((r): r is DOMRect => Boolean(r && r.width))
+      const edge = Math.max(0, ...rects.map((r) => r.right))
+      setRoom(edge ? window.innerWidth - edge - 32 : Infinity)
+    }
+    measure()
+    const late = window.setTimeout(measure, 800)
+    window.addEventListener('resize', measure)
+    return () => {
+      window.clearTimeout(late)
+      window.removeEventListener('resize', measure)
+    }
+  }, [])
+  const fitting = SIZES.filter((s) => WIDTHS[s] <= room)
+  const shown: Size = WIDTHS[size] <= room ? size : (fitting.at(-1) ?? 'p')
+  // nem o P cabe deitado: vira um cartão em pé, mais estreito
+  const narrow = WIDTHS.p > room
+  const spec = SIZE_SPEC[shown]
+  const cardW = Math.round(Math.min(spec.max, Math.max(spec.min, room)))
+  const cardArt = Math.round(spec.art * Math.min(1, Math.max(0.75, cardW / spec.max)))
+
+  const [intro, setIntro] = useState(true)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIntro(false), 3600)
+    return () => window.clearTimeout(timer)
+  }, [])
+
+  // Onde a música está (prévias de 30 s); arrastando a barra, vale o dedo.
+  const [progress, setProgress] = useState({ position: 0, duration: 0 })
+  const [seeking, setSeeking] = useState<number | null>(null)
+  useEffect(() => {
+    const tick = () => setProgress(getProgress())
     tick()
     const timer = window.setInterval(tick, 250)
     return () => window.clearInterval(timer)
   }, [getProgress, index])
-  const listRef = useRef<HTMLUListElement>(null)
+  const position = seeking ?? progress.position
+  const duration = progress.duration || 30
 
+  const listRef = useRef<HTMLUListElement>(null)
+  // A lista abre em cima do player e precisa caber entre ele e o topo da tela.
+  const barRef = useRef<HTMLDivElement>(null)
+  const [barH, setBarH] = useState(72)
+  useEffect(() => {
+    const el = barRef.current
+    if (!el) return
+    const observer = new ResizeObserver(() => setBarH(el.offsetHeight))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [compact])
   // Ao abrir a lista, a música que está tocando aparece no meio dela.
   useEffect(() => {
     if (!open) return
@@ -58,9 +175,8 @@ export function MusicPlayer({
     current?.scrollIntoView({ block: 'center' })
   }, [open])
 
-  // Volume: no computador o controle aparece ao passar o mouse; no celular, o
-  // primeiro toque no alto-falante abre o controle (o segundo liga/desliga o som)
-  // e ele fecha sozinho depois de alguns segundos parado.
+  // Volume da pílula (celular): o primeiro toque no alto-falante abre a barra
+  // vertical (o segundo liga/desliga o som), que fecha sozinha depois de parada.
   const [volumeOpen, setVolumeOpen] = useState(false)
   const closeTimer = useRef(0)
   const keepOpen = () => {
@@ -68,9 +184,6 @@ export function MusicPlayer({
     closeTimer.current = window.setTimeout(() => setVolumeOpen(false), 3500)
   }
   useEffect(() => () => window.clearTimeout(closeTimer.current), [])
-  useEffect(() => {
-    document.documentElement.toggleAttribute('data-volume-open', volumeOpen)
-  }, [volumeOpen])
   const onSpeaker = () => {
     const touch = !window.matchMedia('(hover: hover)').matches
     if (touch && !volumeOpen) {
@@ -82,11 +195,202 @@ export function MusicPlayer({
     onToggleMute()
   }
 
+  const volumeValue = muted ? 0 : Math.round(volume * 100)
+  const listButton = (
+    <button
+      type="button"
+      className={`music-player__button ${open ? 'is-active' : ''}`}
+      onClick={() => setOpen((value) => !value)}
+      aria-expanded={open}
+      aria-label={open ? 'Fechar lista de músicas' : 'Abrir lista de músicas'}
+      title="Músicas"
+    >
+      {open ? <CloseIcon size={compact ? 20 : 18} /> : <PlaylistIcon size={compact ? 20 : 18} />}
+    </button>
+  )
+
+  // ---------- Celular: pílula minimalista ----------
+  const pill = (
+    <div className="music-player__pill" ref={barRef}>
+      <button
+        type="button"
+        className="music-player__button"
+        onClick={onNext}
+        aria-label="Próxima música"
+        title="Próxima"
+      >
+        <NextIcon size={20} />
+      </button>
+      <div className={`music-player__volume ${volumeOpen ? 'is-open' : ''}`}>
+        <button
+          type="button"
+          className="music-player__button"
+          onClick={onSpeaker}
+          aria-pressed={muted}
+          aria-label={muted ? 'Ligar música' : 'Desligar música'}
+          title={muted ? 'Ligar som' : 'Desligar som'}
+        >
+          {muted || volume === 0 ? <MutedIcon size={20} /> : <VolumeIcon size={20} />}
+        </button>
+        <span className="music-player__slider">
+          <ElasticSlider
+            orientation="vertical"
+            value={volumeValue}
+            startingValue={0}
+            maxValue={100}
+            onChange={(v) => {
+              onVolume(v / 100)
+              keepOpen()
+            }}
+            valuePosition="none"
+            thickness={5}
+            activeThickness={10}
+            restOpacity={0.75}
+            maxStretch={24}
+            trackColor="rgb(255 255 255 / 0.16)"
+            rangeColor="rgb(255 255 255 / 0.85)"
+            ariaLabel="Volume"
+          />
+        </span>
+      </div>
+      <span className="music-player__divider" aria-hidden />
+      {listButton}
+    </div>
+  )
+
+  // ---------- Computador: cartão do Elastic Slider ----------
+  const line = {
+    valuePosition: 'none' as const,
+    thickness: 5,
+    activeThickness: 9,
+    restOpacity: 0.75,
+    maxStretch: 30,
+    trackColor: 'rgb(255 255 255 / 0.14)',
+    rangeColor: 'rgb(255 255 255 / 0.85)',
+    iconColor: 'rgb(255 255 255 / 0.55)',
+    style: { width: '100%' },
+  }
+  const artPx = narrow ? 52 : cardArt
+  const card = (
+    <div
+      className={`music-player__card is-${narrow ? 'xs' : shown}`}
+      ref={barRef}
+      style={narrow ? undefined : ({ width: cardW, '--art': `${cardArt}px` } as CSSProperties)}
+    >
+      <button
+        type="button"
+        className="music-player__cover"
+        onClick={() => setOpen((value) => !value)}
+        aria-label={track ? `${track.trackName} · ${track.artistName}` : 'Música'}
+        title="Músicas"
+      >
+        {track?.artworkUrl100 ? (
+          <img src={artwork(track.artworkUrl100, artPx)} alt="" />
+        ) : (
+          <span aria-hidden>♪</span>
+        )}
+      </button>
+
+      <div className="music-player__info">
+        <strong>{track?.trackName ?? 'Carregando…'}</strong>
+        <span>{track?.artistName ?? ''}</span>
+      </div>
+
+      <div className="music-player__tools">
+        <div className="music-player__sizes" role="radiogroup" aria-label="Tamanho do player">
+          {SIZES.map((s) => (
+            <button
+              key={s}
+              type="button"
+              role="radio"
+              aria-checked={size === s}
+              className={shown === s ? 'is-active' : ''}
+              disabled={WIDTHS[s] > room && s !== 'p'}
+              onClick={() => chooseSize(s)}
+              title={WIDTHS[s] > room ? 'Não cabe nesta tela' : undefined}
+            >
+              {s.toUpperCase()}
+            </button>
+          ))}
+        </div>
+        {listButton}
+      </div>
+
+      <div className="music-player__seek">
+        <ElasticSlider
+          {...line}
+          value={Math.min(position, duration)}
+          startingValue={0}
+          maxValue={duration}
+          onChange={(v) => setSeeking(v)}
+          onChangeEnd={(v) => {
+            onSeek(v)
+            setSeeking(null)
+          }}
+          formatValue={clock}
+          ariaLabel="Posição da música"
+        />
+        <div className="music-player__times">
+          <span>{clock(position)}</span>
+          <span>−{clock(duration - position)}</span>
+        </div>
+      </div>
+
+      <div className="music-player__transport">
+        <button
+          type="button"
+          className="music-player__button"
+          onClick={onPrevious}
+          aria-label="Música anterior"
+          title="Anterior"
+        >
+          <PrevIcon size={22} />
+        </button>
+        <button
+          type="button"
+          className="music-player__button is-raised"
+          onClick={onPlayPause}
+          aria-label={isPlaying ? 'Pausar' : 'Tocar'}
+          title={isPlaying ? 'Pausar' : 'Tocar'}
+        >
+          {isPlaying ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
+        </button>
+        <button
+          type="button"
+          className="music-player__button"
+          onClick={onNext}
+          aria-label="Próxima música"
+          title="Próxima"
+        >
+          <NextIcon size={22} />
+        </button>
+      </div>
+
+      <div className="music-player__vol">
+        <ElasticSlider
+          {...line}
+          value={volumeValue}
+          startingValue={0}
+          maxValue={100}
+          onChange={(v) => onVolume(v / 100)}
+          wheel
+          leftIcon={muted || volume === 0 ? <MutedIcon size={18} /> : <VolumeLowIcon size={18} />}
+          rightIcon={narrow ? <VolumeIcon size={18} /> : null}
+          ariaLabel="Volume"
+        />
+      </div>
+    </div>
+  )
+
   return (
     <div
-      className={`music-player ${open ? 'is-open' : ''} ${playing && !muted ? 'is-playing' : ''}`}
+      className={`music-player ${intro ? 'is-intro' : ''} ${open ? 'is-open' : ''} ${isPlaying ? 'is-playing' : ''}`}
     >
-      <div className="music-player__panel" aria-hidden={!open}>
+      <div
+        className="music-player__panel"
+        aria-hidden={!open}
+        style={{ maxHeight: `min(440px, calc(100svh - ${barH + 16 + 12 + 64}px))` }}
+      >
         <div className="music-player__head">
           <span>Playlist</span>
           <span className="music-player__count">
@@ -94,28 +398,28 @@ export function MusicPlayer({
           </span>
         </div>
         <ul className="music-player__list" ref={listRef}>
-          {tracks.map((track, i) => {
+          {tracks.map((item, i) => {
             const current = i === index
             return (
-              <li key={track.previewUrl}>
+              <li key={item.previewUrl}>
                 <button
                   type="button"
                   className={`music-player__track ${current ? 'is-current' : ''}`}
                   onClick={() => onSelect(i)}
                   aria-current={current}
                 >
-                  {track.artworkUrl100 ? (
-                    <img src={track.artworkUrl100} alt="" width={40} height={40} />
+                  {item.artworkUrl100 ? (
+                    <img src={item.artworkUrl100} alt="" width={46} height={46} />
                   ) : (
                     <span className="music-player__art" aria-hidden>
                       ♪
                     </span>
                   )}
                   <span className="music-player__meta">
-                    <span className="music-player__name">{track.trackName}</span>
-                    <span className="music-player__artist">{track.artistName}</span>
+                    <span className="music-player__name">{item.trackName}</span>
+                    <span className="music-player__artist">{item.artistName}</span>
                   </span>
-                  {current && playing && !muted && (
+                  {current && isPlaying && (
                     <span className="music-player__eq" aria-label="tocando">
                       <i />
                       <i />
@@ -137,96 +441,7 @@ export function MusicPlayer({
         </a>
       </div>
 
-      <div className="music-player__buttons">
-        {/* Capa da música, com um anel fino mostrando o progresso. Toque abre a lista. */}
-        <button
-          type="button"
-          className="music-player__cover"
-          onClick={() => setOpen((value) => !value)}
-          aria-label={track ? `${track.trackName} · ${track.artistName}` : 'Música'}
-          title={track ? `${track.trackName} · ${track.artistName}` : undefined}
-        >
-          {track?.artworkUrl100 ? (
-            <img src={track.artworkUrl100} alt="" width={36} height={36} />
-          ) : (
-            <span aria-hidden>♪</span>
-          )}
-          {/* contorno da capa que vai se preenchendo com o progresso da música */}
-          <svg viewBox="0 0 44 44" aria-hidden>
-            <rect className="music-player__ring-track" x="1" y="1" width="42" height="42" rx="11" />
-            <rect
-              className="music-player__ring"
-              x="1"
-              y="1"
-              width="42"
-              height="42"
-              rx="11"
-              pathLength={1}
-              style={{ strokeDashoffset: 1 - progress }}
-            />
-          </svg>
-        </button>
-        <button
-          type="button"
-          className="music-player__button"
-          onClick={onPrevious}
-          aria-label="Música anterior"
-          title="Anterior"
-        >
-          <PrevIcon size={20} />
-        </button>
-        <button
-          type="button"
-          className="music-player__button"
-          onClick={onNext}
-          aria-label="Próxima música"
-          title="Próxima"
-        >
-          <NextIcon size={20} />
-        </button>
-        <div className={`music-player__volume ${volumeOpen ? 'is-open' : ''}`}>
-          <button
-            type="button"
-            className="music-player__button"
-            onClick={onSpeaker}
-            aria-pressed={muted}
-            aria-label={muted ? 'Ligar música' : 'Desligar música'}
-            title={muted ? 'Ligar som' : 'Desligar som'}
-          >
-            {muted || volume === 0 ? <MutedIcon size={20} /> : <VolumeIcon size={20} />}
-          </button>
-          <span className="music-player__slider">
-            <ElasticSlider
-              value={muted ? 0 : Math.round(volume * 100)}
-              startingValue={0}
-              maxValue={100}
-              onChange={(v) => {
-                onVolume(v / 100)
-                keepOpen()
-              }}
-              valuePosition="none"
-              thickness={4}
-              activeThickness={9}
-              restOpacity={0.7}
-              maxStretch={24}
-              trackColor="rgb(255 255 255 / 0.16)"
-              rangeColor="rgb(255 255 255 / 0.85)"
-              ariaLabel="Volume"
-            />
-          </span>
-        </div>
-        <span className="music-player__divider" aria-hidden />
-        <button
-          type="button"
-          className={`music-player__button ${open ? 'is-active' : ''}`}
-          onClick={() => setOpen((value) => !value)}
-          aria-expanded={open}
-          aria-label={open ? 'Fechar lista de músicas' : 'Abrir lista de músicas'}
-          title="Músicas"
-        >
-          {open ? <CloseIcon size={20} /> : <PlaylistIcon size={20} />}
-        </button>
-      </div>
+      {compact ? pill : card}
     </div>
   )
 }

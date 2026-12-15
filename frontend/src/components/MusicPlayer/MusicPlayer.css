@@ -205,11 +205,14 @@
 
 /* Barra de controles: uma pílula de vidro fosco com ícones em linha fina. */
 .music-player__buttons {
+  position: relative;
+  box-sizing: border-box;
   pointer-events: auto;
   display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 5px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 10px;
   border: 1px solid rgb(255 255 255 / 0.1);
   border-radius: 999px;
   background: rgb(20 20 22 / 0.5);
@@ -221,8 +224,8 @@
 .music-player__button {
   display: grid;
   place-content: center;
-  width: 2.9rem;
-  height: 2.9rem;
+  width: 3.2rem;
+  height: 3.2rem;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -257,8 +260,9 @@
   background: rgb(255 255 255 / 0.14);
 }
 
-/* Aparece com calma depois da abertura, junto com o resto do site. */
-.music-player {
+/* Aparece com calma depois da abertura, junto com o resto do site (só na
+   primeira vez: girar a tela ou mudar o tamanho não repete a entrada). */
+.music-player.is-intro {
   animation: player-in 1.2s ease 2.2s both;
 }
 
@@ -269,47 +273,72 @@
   }
 }
 
-/* ---------- Volume ---------- */
+/* ---------- Volume (barra vertical que abre acima do alto-falante) ---------- */
 .music-player__volume {
+  position: relative;
   display: flex;
   align-items: center;
 }
 
-/* Controle deslizante escondido (largura zero) até abrir. */
 .music-player__slider {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
   display: flex;
-  align-items: center;
-  width: 0;
-  overflow: hidden;
+  justify-content: center;
+  width: 46px;
+  height: 150px;
+  padding: 12px 0;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 999px;
+  background: rgb(20 20 22 / 0.5);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.5);
+  box-sizing: border-box;
   opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(-50%, 8px) scale(0.96);
+  transform-origin: bottom center;
   transition:
-    width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 0.25s ease;
+    opacity 0.22s ease,
+    transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0.22s;
+}
+
+/* ponte invisível entre o botão e a barra, para o hover não "cair" no meio */
+.music-player__slider::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 12px;
 }
 
 .music-player__volume.is-open .music-player__slider {
-  width: 92px;
   opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(-50%, 0) scale(1);
 }
 
 @media (hover: hover) {
   .music-player__volume:hover .music-player__slider,
   .music-player__volume:focus-within .music-player__slider {
-    width: 92px;
     opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate(-50%, 0) scale(1);
   }
 }
 
 .music-player__slider .elastic-slider {
-  width: 84px;
-  margin: 0 8px 0 2px;
+  height: 100%;
 }
 
 /* No celular, com o volume aberto, o "tocando agora" sai para dar espaço. */
-:root[data-volume-open] .now-playing {
-  opacity: 0;
-  pointer-events: none;
-}
 
 .now-playing {
   transition: opacity 0.25s ease;
@@ -320,8 +349,8 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 2.9rem;
-  height: 2.9rem;
+  width: 3.6rem;
+  height: 3.6rem;
   padding: 0;
   border: 0;
   border-radius: 12px;
@@ -335,9 +364,9 @@
 .music-player__cover > span {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
   object-fit: cover;
   background: rgb(255 255 255 / 0.08);
   font-size: 0.85rem;
@@ -365,16 +394,318 @@
   transition: stroke-dashoffset 0.25s linear;
 }
 
-/* Celular: botões um pouco menores, para sobrar espaço para o nome da música. */
-@media (max-width: 640px) {
-  .music-player__button,
-  .music-player__cover {
-    width: 2.6rem;
-    height: 2.6rem;
-  }
-  .music-player__cover img,
-  .music-player__cover > span {
-    width: 32px;
-    height: 32px;
-  }
+/* ---------- Celular: pílula minimalista ---------- */
+.music-player__pill {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 999px;
+  background: rgb(20 20 22 / 0.5);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.5);
+}
+
+.music-player__pill .music-player__button {
+  width: 2.9rem;
+  height: 2.9rem;
+}
+
+/* ---------- Computador: cartão (demo "Player" do Elastic Slider) ---------- */
+.music-player__card {
+  pointer-events: auto;
+  box-sizing: border-box;
+  display: grid;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 24px;
+  background: rgb(20 20 22 / 0.55);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: 0 18px 48px -12px rgb(0 0 0 / 0.6);
+}
+
+.music-player__card .music-player__cover {
+  grid-area: art;
+  width: var(--art);
+  height: var(--art);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.music-player__card .music-player__cover img,
+.music-player__card .music-player__cover > span {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+
+.music-player__info {
+  grid-area: meta;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.music-player__info strong,
+.music-player__info span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.music-player__info strong {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.music-player__info span {
+  font-size: 0.85rem;
+  opacity: 0.55;
+}
+
+.music-player__tools {
+  grid-area: tools;
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 4px;
+}
+
+.music-player__tools .music-player__button {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+.music-player__sizes {
+  display: flex;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 999px;
+}
+
+.music-player__sizes button {
+  min-width: 1.45rem;
+  height: 1.45rem;
+  padding: 0 0.3rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(255 255 255 / 0.55);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.music-player__sizes button:hover:not(:disabled) {
+  color: #fff;
+}
+
+.music-player__sizes button.is-active {
+  background: rgb(255 255 255 / 0.15);
+  color: #fff;
+}
+
+.music-player__sizes button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.music-player__seek {
+  grid-area: seek;
+  min-width: 0;
+}
+
+.music-player__times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -4px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.55;
+}
+
+.music-player__transport {
+  grid-area: transport;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.music-player__transport .music-player__button {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
+/* tocar/pausar em destaque, como no demo */
+.music-player__transport .music-player__button.is-raised {
+  width: 3rem;
+  height: 3rem;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+
+.music-player__transport .music-player__button.is-raised:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.music-player__vol {
+  grid-area: vol;
+  align-self: center;
+  min-width: 0;
+}
+
+/* Cartão deitado (como o demo do Elastic Slider): capa à esquerda; à direita
+   o nome, a barra da música e, embaixo, os controles com o volume ao lado.
+   P, M e G mudam o tamanho da capa e a largura. */
+.music-player__card.is-p,
+.music-player__card.is-m,
+.music-player__card.is-g {
+  /* o volume fica com todo o espaço que sobra ao lado dos controles */
+  grid-template-columns: var(--art) auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto auto;
+  grid-template-areas:
+    'art meta meta'
+    'art . .'
+    'art seek seek'
+    'art transport vol';
+  position: relative;
+  column-gap: var(--gap);
+  padding: var(--pad);
+}
+
+.music-player__card :is(.music-player__info) {
+  align-self: start;
+  padding-top: 4px;
+}
+
+.music-player__card:not(.is-xs) .music-player__tools {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.music-player__card:not(.is-xs) .music-player__info {
+  padding-right: 104px;
+}
+
+.music-player__card .music-player__tools {
+  justify-self: end;
+  align-self: start;
+  opacity: 0.55;
+  transition: opacity 0.2s ease;
+}
+
+.music-player__card:hover .music-player__tools,
+.music-player__card .music-player__tools:focus-within {
+  opacity: 1;
+}
+
+.music-player__card .music-player__seek {
+  align-self: end;
+  margin-top: 6px;
+}
+
+.music-player__card .music-player__times {
+  margin-top: -2px;
+  font-family: inherit;
+  font-size: 0.78rem;
+}
+
+.music-player__card .music-player__transport {
+  justify-content: flex-start;
+  gap: 2px;
+  margin: 6px 0 0 -8px;
+}
+
+.music-player__card .music-player__vol {
+  margin-top: 6px;
+  margin-left: 10px;
+}
+
+/* tocar/pausar: quadrado de cantos arredondados em relevo, como na foto */
+.music-player__card .music-player__transport .music-player__button.is-raised {
+  width: var(--play);
+  height: var(--play);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.1);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.08),
+    0 6px 16px -8px rgb(0 0 0 / 0.6);
+}
+
+.music-player__card.is-g {
+  --art: 150px;
+  --gap: 22px;
+  --pad: 16px 22px 16px 16px;
+  --play: 50px;
+  width: 560px;
+}
+
+.music-player__card.is-g .music-player__info strong {
+  font-size: 1.15rem;
+}
+
+.music-player__card.is-m {
+  --art: 120px;
+  --gap: 18px;
+  --pad: 14px 18px 14px 14px;
+  --play: 46px;
+  width: 460px;
+}
+
+.music-player__card.is-p {
+  --art: 104px;
+  --gap: 14px;
+  --pad: 12px 14px 12px 12px;
+  --play: 40px;
+  width: 360px;
+}
+
+.music-player__card.is-p .music-player__info strong {
+  font-size: 0.9rem;
+}
+
+.music-player__card.is-p .music-player__info span {
+  font-size: 0.76rem;
+}
+
+.music-player__card.is-p .music-player__transport .music-player__button {
+  width: 2.2rem;
+  height: 2.2rem;
+}
+
+.music-player__card .music-player__cover {
+  align-self: center;
+}
+
+/* Tela estreita demais até para o P deitado: cartão em pé. */
+.music-player__card.is-xs {
+  --art: 52px;
+  --play: 42px;
+  width: 300px;
+  grid-template-columns: var(--art) minmax(0, 1fr);
+  grid-template-areas:
+    'art meta'
+    'tools tools'
+    'seek seek'
+    'transport transport'
+    'vol vol';
+  gap: 8px 12px;
+  padding: 14px 16px;
+}
+
+.music-player__card.is-xs .music-player__transport {
+  justify-content: center;
+  margin-left: 0;
 }

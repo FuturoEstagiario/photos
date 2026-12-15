@@ -1,0 +1,90 @@
+.photo-zoom {
+  --fade: 1;
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  overflow: hidden;
+  background: rgb(8 8 10 / calc(0.94 * var(--fade)));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.photo-zoom.is-open {
+  opacity: 1;
+}
+
+.photo-zoom__stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: zoom-in;
+  user-select: none;
+  -webkit-user-select: none;
+  /* entrada: a foto sai do lugar dela na página e cresce até a tela */
+  transform: translate(var(--from-x, 0), var(--from-y, 0)) scale(0.55);
+  transition: transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.photo-zoom.is-open .photo-zoom__stage {
+  transform: none;
+}
+
+.photo-zoom__stage img {
+  max-width: 100vw;
+  max-height: 100svh;
+  object-fit: contain;
+  transform-origin: center;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.photo-zoom__close {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 14px);
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 50%;
+  background: rgb(20 20 22 / 0.55);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #fff;
+  cursor: pointer;
+}
+
+.photo-zoom__bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 2rem);
+  padding: 6px 14px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 999px;
+  background: rgb(20 20 22 / 0.55);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: rgb(255 255 255 / 0.85);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.photo-zoom__hint {
+  overflow: hidden;
+  color: rgb(255 255 255 / 0.5);
+  font-family: var(--font-sans);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

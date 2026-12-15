@@ -2,6 +2,11 @@
   /* Altura máxima da foto: a tela menos topo, linha de som, legenda, ficha,
      ferramentas e o espaço dos controles de música embaixo. */
   --photo-h: calc(100svh - env(safe-area-inset-top) - 21.5rem);
+  /* Setas dos lados da foto: tamanho e distância (mudam por tamanho de tela). */
+  --arrow-size: 40px;
+  --arrow-gap: 2.6rem;
+  /* Largura máxima da foto: a tela menos o espaço das duas setas. */
+  --photo-w: calc(100vw - 2 * (var(--arrow-size) + var(--arrow-gap)) - 1rem);
   --glow: 0;
   --glow-color: 255 255 255;
   --px: 0;
@@ -102,7 +107,7 @@
   flex-direction: column;
   gap: 0.9rem;
   /* mesma largura da foto atual (altura máxima × proporção, sem passar da tela) */
-  width: min(100%, calc(var(--photo-h) * var(--ar, 0.75)));
+  width: min(100%, var(--photo-w), calc(var(--photo-h) * var(--ar, 0.75)));
   margin-top: 1.1rem;
   position: relative;
   z-index: 1;
@@ -180,7 +185,7 @@
   /* "Filme" escolhido (troca com transição suave). */
   filter: var(--film);
   transition: filter 0.9s ease;
-  max-width: calc(100vw - 2.5rem);
+  max-width: var(--photo-w);
   max-height: var(--photo-h);
   width: auto;
   height: auto;
@@ -579,6 +584,7 @@
 }
 
 .hero__films {
+  position: relative;
   display: flex;
   gap: 2px;
   padding: 2px;
@@ -588,6 +594,8 @@
 }
 
 .hero__film {
+  position: relative;
+  z-index: 1;
   padding: 0.28rem 0.5rem;
   border: 0;
   border-radius: 999px;
@@ -607,8 +615,130 @@
 }
 
 .hero__film.is-active {
-  background: rgb(255 255 255 / 0.12);
   color: #fff;
+}
+
+/* Pílula que desliza até o filme escolhido. */
+.hero__films-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.13);
+  transition:
+    transform 0.42s cubic-bezier(0.3, 1.3, 0.5, 1),
+    width 0.42s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+/* ---------- Troca de filme ---------- */
+/* Durante a troca, a foto já fica com o filme novo (sem transição) e a cópia
+   com o filme antigo, por cima, é varrida para o lado. */
+.hero.is-film-swap .hero__photo {
+  transition: none;
+}
+
+.hero__film-wipe {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: var(--radius);
+  pointer-events: none;
+}
+
+.hero__film-wipe img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: var(--radius);
+  clip-path: inset(0 0 0 0);
+  animation: film-wipe 0.85s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.hero__film-wipe.is-back img {
+  animation-name: film-wipe-back;
+}
+
+@keyframes film-wipe {
+  to {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+@keyframes film-wipe-back {
+  to {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+/* Feixe de luz que passa na linha da troca, como luz vazando no filme. */
+.hero__film-streak {
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: 0;
+  width: 22%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(255 236 210 / 0.18) 35%,
+    rgb(255 248 235 / 0.55) 50%,
+    rgb(255 236 210 / 0.18) 65%,
+    transparent
+  );
+  mix-blend-mode: screen;
+  transform: translateX(-60%);
+  animation: film-streak 0.85s cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.hero__film-wipe.is-back .hero__film-streak {
+  animation-name: film-streak-back;
+}
+
+@keyframes film-streak {
+  0% {
+    left: 0;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes film-streak-back {
+  0% {
+    left: 100%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    left: 0;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__film-wipe {
+    display: none;
+  }
+  .hero.is-film-swap .hero__photo {
+    transition: filter 0.4s ease;
+  }
 }
 
 /* No celular as ferramentas quebram em duas linhas: um pouco menos de foto. */
@@ -634,9 +764,10 @@
   text-overflow: ellipsis;
 }
 
-/* Computador: os controles de música ficam nos cantos, longe da foto centralizada,
-   então dá para usar quase toda a altura da tela. */
-@media (min-width: 900px) {
+/* Telas largas: os controles de música ficam no canto, longe da foto
+   centralizada, então dá para usar quase toda a altura da tela. (Em telas
+   médias, como tablets e notebooks pequenos, sobra o espaço de baixo para eles.) */
+@media (min-width: 1200px) {
   .hero {
     padding-bottom: 1.5rem;
   }
@@ -683,9 +814,9 @@
 /* Finas e discretas, dos lados da foto; acendem no hover. A da direita tem um
    anel que vai se fechando até a próxima troca automática. */
 .hero__arrow {
-  --card-w: min(100vw - 2.5rem, var(--photo-h) * var(--ar, 0.75));
-  --size: 40px;
-  --gap: 2.6rem;
+  --card-w: min(var(--photo-w), var(--photo-h) * var(--ar, 0.75));
+  --size: var(--arrow-size);
+  --gap: var(--arrow-gap);
   position: absolute;
   top: calc((var(--photo-h) + 8px) / 2 - var(--size) / 2);
   z-index: 3;
@@ -705,11 +836,11 @@
 }
 
 .hero__arrow--prev {
-  left: max(0.1rem, calc(50% - var(--card-w) / 2 - var(--gap) - var(--size)));
+  left: max(-1rem, calc(50% - var(--card-w) / 2 - var(--gap) - var(--size)));
 }
 
 .hero__arrow--next {
-  right: max(0.1rem, calc(50% - var(--card-w) / 2 - var(--gap) - var(--size)));
+  right: max(-1rem, calc(50% - var(--card-w) / 2 - var(--gap) - var(--size)));
 }
 
 .hero__arrow svg {
@@ -799,9 +930,9 @@
 
 /* Celular: setas um pouco menores, e os textos verticais saem para dar lugar a elas. */
 @media (max-width: 640px) {
-  .hero__arrow {
-    --size: 32px;
-    --gap: 0.6rem;
+  .hero {
+    --arrow-size: 32px;
+    --arrow-gap: 0.5rem;
   }
   .hero__side {
     display: none;
@@ -857,3 +988,124 @@
   }
 }
 
+/* Tablets e telas médias: setas um pouco mais perto da foto. */
+@media (min-width: 641px) and (max-width: 1199px) {
+  .hero {
+    --arrow-gap: 1.6rem;
+  }
+}
+
+/* Celular deitado / telas bem baixas: menos coisas em volta da foto para ela
+   não ficar minúscula (sem linha de som e sem filtros). */
+@media (max-height: 520px) and (orientation: landscape) {
+  .hero {
+    --photo-h: calc(100svh - env(safe-area-inset-top) - 9.5rem);
+    padding-top: calc(env(safe-area-inset-top) + 0.75rem);
+    padding-bottom: 1rem;
+  }
+  .sound-line,
+  .hero__tools,
+  .hero__side,
+  .hero__caption .palette {
+    display: none;
+  }
+  .hero__card {
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+  }
+}
+
+/* ---------- Girar o celular ---------- */
+/* Enquanto a tela está girando: tudo escondido (o navegador está refazendo). */
+.hero.is-turning :is(.hero__carousel, .hero__header, .hero__card, .hero__arrow, .hero__side) {
+  opacity: 0;
+  transition: none;
+}
+
+/* Depois: a foto entra virando em 3D, vinda do lado do giro (--turn = 1 ou -1),
+   passa um pouquinho do ponto e assenta; o resto aparece em sequência. */
+.hero.is-rotating .hero__carousel {
+  animation: turn-in 1.15s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.hero.is-rotating .hero__header {
+  animation: turn-ui-in 0.6s ease 0.45s both;
+}
+
+.hero.is-rotating :is(.hero__card, .hero__side) {
+  animation: turn-ui-in 0.6s ease 0.6s both;
+}
+
+.hero.is-rotating .hero__arrow {
+  animation: turn-arrow-in 0.6s cubic-bezier(0.2, 0.9, 0.25, 1) 0.7s both;
+}
+
+.hero.is-rotating .hero__backdrop {
+  animation: turn-backdrop 1.2s ease both;
+}
+
+@keyframes turn-in {
+  0% {
+    opacity: 0;
+    filter: blur(10px) brightness(1.6);
+    transform: perspective(900px) rotateY(calc(var(--turn, 1) * 85deg))
+      rotateZ(calc(var(--turn, 1) * -18deg)) scale(0.6);
+  }
+  35% {
+    opacity: 1;
+    filter: blur(2px) brightness(1.15);
+  }
+  70% {
+    transform: perspective(900px) rotateY(calc(var(--turn, 1) * -6deg))
+      rotateZ(calc(var(--turn, 1) * 1.5deg)) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+@keyframes turn-ui-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
+  }
+}
+
+@keyframes turn-arrow-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes turn-backdrop {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero.is-rotating .hero__carousel,
+  .hero.is-rotating :is(.hero__header, .hero__card, .hero__arrow, .hero__side) {
+    animation: turn-ui-in 0.4s ease both;
+  }
+}
+
+/* Lupa (ampliar a foto), ao lado do coração. */
+.hero__zoom {
+  display: grid;
+  place-content: center;
+  padding: 0.25rem;
+  border: 0;
+  background: none;
+  color: rgb(255 255 255 / 0.6);
+  cursor: zoom-in;
+  transition: color 0.2s ease;
+}
+
+.hero__zoom:hover {
+  color: #fff;
+}
