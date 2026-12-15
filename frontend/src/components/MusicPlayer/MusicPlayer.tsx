@@ -71,7 +71,10 @@ type Props = {
   onSeek: (seconds: number) => void
 }
 
-const COMPACT_QUERY = '(max-width: 640px), (max-height: 520px) and (orientation: landscape)'
+// Celulares e tablets (tela de toque, sem mouse) e telas estreitas ou baixas
+// usam sempre a pílula minimalista.
+const COMPACT_QUERY =
+  '(max-width: 900px), (max-height: 520px) and (orientation: landscape), (pointer: coarse) and (hover: none)'
 
 export function MusicPlayer({
   tracks,
@@ -134,7 +137,9 @@ export function MusicPlayer({
   const fitting = SIZES.filter((s) => WIDTHS[s] <= room)
   const shown: Size = WIDTHS[size] <= room ? size : (fitting.at(-1) ?? 'p')
   // nem o P cabe deitado: vira um cartão em pé, mais estreito
+  // nem o P cabe ao lado da foto: fica a pílula minimalista também
   const narrow = WIDTHS.p > room
+  const minimal = compact || narrow
   const spec = SIZE_SPEC[shown]
   const cardW = Math.round(Math.min(spec.max, Math.max(spec.min, room)))
   const cardArt = Math.round(spec.art * Math.min(1, Math.max(0.75, cardW / spec.max)))
@@ -167,7 +172,7 @@ export function MusicPlayer({
     const observer = new ResizeObserver(() => setBarH(el.offsetHeight))
     observer.observe(el)
     return () => observer.disconnect()
-  }, [compact])
+  }, [minimal])
   // Ao abrir a lista, a música que está tocando aparece no meio dela.
   useEffect(() => {
     if (!open) return
@@ -205,7 +210,7 @@ export function MusicPlayer({
       aria-label={open ? 'Fechar lista de músicas' : 'Abrir lista de músicas'}
       title="Músicas"
     >
-      {open ? <CloseIcon size={compact ? 20 : 18} /> : <PlaylistIcon size={compact ? 20 : 18} />}
+      {open ? <CloseIcon size={minimal ? 20 : 18} /> : <PlaylistIcon size={minimal ? 20 : 18} />}
     </button>
   )
 
@@ -441,7 +446,7 @@ export function MusicPlayer({
         </a>
       </div>
 
-      {compact ? pill : card}
+      {minimal ? pill : card}
     </div>
   )
 }
