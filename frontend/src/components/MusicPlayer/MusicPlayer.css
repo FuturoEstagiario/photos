@@ -394,358 +394,119 @@
   transition: stroke-dashoffset 0.25s linear;
 }
 
-/* Celular: botões um pouco menores, para sobrar espaço para o nome da música. */
-@media (max-width: 640px) {
-  .music-player__button,
-  .music-player__cover {
-    width: 2.8rem;
-    height: 2.8rem;
-  }
-  .music-player__cover {
-    width: 3.1rem;
-    height: 3.1rem;
-  }
-  .music-player__cover img,
-  .music-player__cover > span {
-    width: 40px;
-    height: 40px;
-  }
-}
-
-/* Telas bem estreitas (iPhone SE e menores): player mais compacto para caber. */
-@media (max-width: 370px) {
-  .music-player {
-    right: 0.5rem;
-    bottom: 0.75rem;
-  }
-  .music-player__buttons {
-    gap: 0;
-    padding: 4px;
-  }
-  .music-player__button {
-    width: 2.45rem;
-    height: 2.45rem;
-  }
-  .music-player__cover {
-    width: 2.7rem;
-    height: 2.7rem;
-  }
-  .music-player__cover img,
-  .music-player__cover > span {
-    width: 34px;
-    height: 34px;
-  }
-}
-
-/* Celular deitado: player menor no canto, para não cobrir a foto. */
-@media (max-height: 520px) and (orientation: landscape) {
-  .music-player__button {
-    width: 2.4rem;
-    height: 2.4rem;
-  }
-  .music-player__cover {
-    width: 2.6rem;
-    height: 2.6rem;
-  }
-  .music-player__cover img,
-  .music-player__cover > span {
-    width: 32px;
-    height: 32px;
-  }
-  .music-player__panel {
-    max-height: calc(100svh - 5.5rem);
-  }
-}
-
-/* ---------- Personalizar ---------- */
-.music-player__items {
-  /* referência para os botões soltos (posição livre) */
-  position: relative;
-}
-
-/* Arrumação automática: capa + grupos de botões; a direção (lado a lado /
-   empilhado) e a área livre vêm do componente. */
-.music-player__flow {
-  position: absolute;
+/* ---------- Celular: pílula minimalista ---------- */
+.music-player__pill {
+  pointer-events: auto;
   display: flex;
   align-items: center;
-  justify-content: space-evenly;
-  gap: 8px;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 999px;
+  background: rgb(20 20 22 / 0.5);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.5);
 }
 
-.music-player__group {
+.music-player__pill .music-player__button {
+  width: 2.9rem;
+  height: 2.9rem;
+}
+
+/* ---------- Computador: cartão (demo "Player" do Elastic Slider) ---------- */
+.music-player__card {
+  pointer-events: auto;
+  box-sizing: border-box;
   display: grid;
-  grid-auto-rows: var(--cell);
-  gap: 3px;
-  justify-items: center;
-  align-items: center;
-  /* cada grupo ocupa a sua parte da área e espalha os botões por igual,
-     para a arrumação ficar simétrica */
-  flex: 1 1 0;
-  align-self: stretch;
-  justify-content: space-evenly;
-  align-content: space-evenly;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 24px;
+  background: rgb(20 20 22 / 0.55);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: 0 18px 48px -12px rgb(0 0 0 / 0.6);
 }
 
-/* Cada botão ocupa uma célula da grade; o tamanho da célula (--cell) é
-   calculado para os botões caberem do maior tamanho possível na caixinha. */
-.music-player__item {
-  width: var(--cell);
-  height: var(--cell);
+.music-player__card .music-player__cover {
+  grid-area: art;
+  width: var(--art);
+  height: var(--art);
+  border-radius: 14px;
+  overflow: hidden;
 }
 
-.music-player__item > :is(button, .music-player__volume),
-.music-player__item .music-player__volume > button {
+.music-player__card .music-player__cover img,
+.music-player__card .music-player__cover > span {
   width: 100%;
   height: 100%;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
 }
 
-.music-player__item .music-player__button svg {
-  width: calc(var(--cell) * 0.46);
-  height: calc(var(--cell) * 0.46);
-}
-
-.music-player__item .music-player__cover img,
-.music-player__item .music-player__cover > span {
-  width: calc(100% - 8px);
-  height: calc(100% - 8px);
-  object-fit: cover;
-}
-
-/* Caixinha alta: a capa é um quadrado grande à esquerda, centralizado. */
-/* Arrastando: o botão de destino ganha um contorno. */
-.music-player__item.is-target {
-  outline: 1.5px dashed rgb(255 255 255 / 0.55);
-  outline-offset: 2px;
-  border-radius: 12px;
-}
-
-.music-player__item {
-  position: relative;
+.music-player__info {
+  grid-area: meta;
   display: flex;
-  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-/* Botão discreto de personalizar, no fim do player. */
-.music-player__customize {
-  position: absolute;
-  /* fica na faixa reservada à direita, fora da área dos botões */
-  right: -21px;
-  top: 50%;
-  display: grid;
-  place-items: center;
-  width: 12px;
-  height: 2rem;
-  transform: translateY(-50%);
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: rgb(255 255 255 / 0.35);
-  fill: currentColor;
-  cursor: pointer;
-  transition: color 0.2s ease;
-}
-
-.music-player__customize:hover {
-  color: rgb(255 255 255 / 0.85);
-}
-
-/* Editando: a pílula vira uma caixinha, os botões tremem de leve (como os
-   ícones do iPhone) e dá para arrastá-los. */
-.music-player__buttons.is-editing {
-  border-radius: 22px;
-  background: rgb(20 20 22 / 0.7);
-}
-
-.music-player__buttons.is-editing .music-player__item {
-  cursor: grab;
-  touch-action: none;
-  animation: item-wiggle 0.32s ease-in-out infinite alternate;
-}
-
-.music-player__buttons.is-editing .music-player__item:nth-child(2n) {
-  animation-delay: -0.16s;
-}
-
-.music-player__buttons.is-editing .music-player__item > * {
-  pointer-events: none;
-}
-
-.music-player__item.is-dragging {
-  z-index: 2;
-  cursor: grabbing;
-  transition: none;
-  animation: none !important;
-  filter: drop-shadow(0 6px 12px rgb(0 0 0 / 0.5));
-}
-
-.music-player__item.is-hidden {
-  opacity: 0.3;
-}
-
-@keyframes item-wiggle {
-  from {
-    rotate: -2deg;
-  }
-  to {
-    rotate: 2deg;
-  }
-}
-
-/* Bolinha de ocultar (−) / mostrar (+) no canto de cada botão. */
-.music-player__badge {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  display: grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: rgb(255 255 255 / 0.9);
-  color: #111;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-  pointer-events: none;
-}
-
-.music-player__item.is-hidden .music-player__badge {
-  opacity: 1;
-}
-
-/* Linha de cima da caixinha: tamanho · dica · pronto */
-.music-player__edit {
-  /* não alarga a caixinha: ocupa só a largura da fileira de botões */
-  width: 0;
-  min-width: 100%;
-  box-sizing: border-box;
-  display: flex;
-  flex-wrap: wrap;
-  row-gap: 6px;
-  align-items: center;
-  gap: 8px;
-  padding: 0 2px;
-  font-size: 0.7rem;
-}
-
-.music-player__edit-hint {
-  flex: 1 1 120px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
   min-width: 0;
+}
+
+.music-player__info strong,
+.music-player__info span {
   overflow: hidden;
-  color: rgb(255 255 255 / 0.45);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.music-player__done {
-  padding: 0.25rem 0.7rem;
-  border: 0;
-  border-radius: 999px;
-  background: #fff;
-  color: #111;
-  font: inherit;
+.music-player__info strong {
+  font-size: 1rem;
   font-weight: 600;
-  cursor: pointer;
+  letter-spacing: -0.01em;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .music-player__buttons.is-editing .music-player__item {
-    animation: none;
-  }
+.music-player__info span {
+  font-size: 0.85rem;
+  opacity: 0.55;
 }
 
-/* Caixinha com mais de uma linha: cantos menos arredondados. */
-.music-player__buttons {
-  border-radius: min(999px, calc(var(--cell) * 0.5 + 10px));
+.music-player__tools {
+  grid-area: tools;
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 4px;
 }
 
-/* Alça de redimensionar: canto de cima à esquerda, só editando. */
-.music-player__resize {
-  position: absolute;
-  left: -7px;
-  top: -7px;
-  z-index: 3;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
-  cursor: nwse-resize;
-  touch-action: none;
-}
-
-.music-player__resize::after {
-  content: '';
-  position: absolute;
-  inset: 7px;
-  border-top: 2px solid #111;
-  border-left: 2px solid #111;
-  border-radius: 2px 0 0 0;
-}
-
-.music-player__reset {
-  padding: 0.25rem 0.6rem;
-  border: 1px solid rgb(255 255 255 / 0.15);
-  border-radius: 999px;
-  background: transparent;
-  color: rgb(255 255 255 / 0.75);
-  font: inherit;
-  cursor: pointer;
-}
-
-/* Alça da capa (canto de cima à direita da capa): muda só o tamanho dela. */
-.music-player__buttons.is-editing .music-player__item > .music-player__cover-resize,
-.music-player__cover-resize {
-  position: absolute;
-  right: -6px;
-  top: -6px;
-  z-index: 4;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #ffd36b;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.45);
-  cursor: nesw-resize;
-  touch-action: none;
-  pointer-events: auto;
-}
-
-.music-player__cover-resize::after {
-  content: '';
-  position: absolute;
-  inset: 6px;
-  border-top: 2px solid #111;
-  border-right: 2px solid #111;
-  border-radius: 0 2px 0 0;
-}
-
-/* a bolinha de ocultar da capa vai para o outro canto, para não brigar com a alça */
-.music-player__item[data-id='cover'] .music-player__badge {
-  right: auto;
-  left: -3px;
+.music-player__tools .music-player__button {
+  width: 2.2rem;
+  height: 2.2rem;
 }
 
 .music-player__sizes {
   display: flex;
-  flex: none;
-  gap: 2px;
+  gap: 1px;
   padding: 2px;
   border: 1px solid rgb(255 255 255 / 0.1);
   border-radius: 999px;
 }
 
 .music-player__sizes button {
-  min-width: 1.5rem;
-  padding: 0.12rem 0.35rem;
+  min-width: 1.45rem;
+  height: 1.45rem;
+  padding: 0 0.3rem;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: rgb(255 255 255 / 0.6);
+  color: rgb(255 255 255 / 0.55);
   font: inherit;
+  font-size: 0.68rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+.music-player__sizes button:hover:not(:disabled) {
+  color: #fff;
 }
 
 .music-player__sizes button.is-active {
@@ -753,27 +514,130 @@
   color: #fff;
 }
 
-/* Celular: pílula minimalista, com um traço separando a lista de músicas. */
-.music-player__buttons.is-compact {
-  border-radius: 999px;
+.music-player__sizes button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
 }
 
-.music-player__buttons.is-compact .music-player__item[data-id='list'] {
-  position: relative;
-  margin-left: 10px;
+.music-player__seek {
+  grid-area: seek;
+  min-width: 0;
 }
 
-.music-player__buttons.is-compact .music-player__item[data-id='list']::before {
-  content: '';
-  position: absolute;
-  left: -9px;
-  top: 28%;
-  bottom: 28%;
-  width: 1px;
-  background: rgb(255 255 255 / 0.16);
+.music-player__times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -4px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.55;
 }
 
-.music-player__buttons.is-compact .music-player__group {
+.music-player__transport {
+  grid-area: transport;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  column-gap: 6px;
+  gap: 14px;
+}
+
+.music-player__transport .music-player__button {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
+/* tocar/pausar em destaque, como no demo */
+.music-player__transport .music-player__button.is-raised {
+  width: 3rem;
+  height: 3rem;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+}
+
+.music-player__transport .music-player__button.is-raised:hover {
+  background: rgb(255 255 255 / 0.18);
+}
+
+.music-player__vol {
+  grid-area: vol;
+  align-self: center;
+  min-width: 0;
+}
+
+/* P: compacto — capa pequena, controles e volume lado a lado */
+.music-player__card.is-p {
+  --art: 46px;
+  width: 300px;
+  grid-template-columns: var(--art) minmax(0, 1fr) auto;
+  grid-template-areas:
+    'art meta tools'
+    'seek seek seek'
+    'transport transport transport'
+    'vol vol vol';
+  gap: 8px 12px;
+  padding: 14px 16px 14px;
+}
+
+.music-player__card.is-p .music-player__info strong {
+  font-size: 0.9rem;
+}
+
+.music-player__card.is-p .music-player__info span {
+  font-size: 0.76rem;
+}
+
+.music-player__card.is-p .music-player__transport {
+  gap: 8px;
+}
+
+/* M: igual ao demo no formato em pé */
+.music-player__card.is-m {
+  --art: 64px;
+  width: 360px;
+  grid-template-columns: var(--art) minmax(0, 1fr) auto;
+  grid-template-areas:
+    'art meta tools'
+    'seek seek seek'
+    'transport transport transport'
+    'vol vol vol';
+  gap: 12px 14px;
+  padding: 18px 20px;
+}
+
+/* G: igual ao demo deitado — capa grande à esquerda */
+.music-player__card.is-g {
+  --art: 150px;
+  width: 560px;
+  grid-template-columns: var(--art) minmax(0, 1fr) 150px;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    'art meta tools'
+    'art seek seek'
+    'art transport vol';
+  gap: 10px 22px;
+  padding: 16px 22px 16px 16px;
+}
+
+.music-player__card.is-g .music-player__cover {
+  border-radius: 16px;
+}
+
+.music-player__card.is-g .music-player__info {
+  align-self: start;
+  padding-top: 6px;
+}
+
+.music-player__card.is-g .music-player__info strong {
+  font-size: 1.1rem;
+}
+
+.music-player__card.is-g .music-player__seek {
+  align-self: end;
+}
+
+.music-player__card.is-g .music-player__transport {
+  justify-content: flex-start;
+  gap: 8px;
+  margin-left: -8px;
 }

@@ -120,6 +120,7 @@ function App() {
           onPrevious={music.previous}
           onPlayPause={() => music.setMuted(music.playing && !music.muted)}
           getProgress={music.getProgress}
+          onSeek={music.seek}
         />
       )}
     </>
