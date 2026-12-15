@@ -1014,3 +1014,55 @@
     margin-top: 0.4rem;
   }
 }
+
+/* ---------- Girar o celular ---------- */
+/* A foto assenta com inércia (vem um pouco girada para o lado contrário do
+   giro); os textos e controles reaparecem logo depois. --turn é 1 ou -1. */
+.hero.is-rotating .hero__carousel {
+  animation: rotate-settle 0.9s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+.hero.is-rotating :is(.hero__header, .hero__card, .hero__arrow, .hero__side) {
+  animation: rotate-ui-in 0.7s ease 0.25s both;
+}
+
+.hero.is-rotating .hero__backdrop {
+  animation: rotate-backdrop 0.9s ease both;
+}
+
+@keyframes rotate-settle {
+  0% {
+    opacity: 0.35;
+    filter: blur(6px);
+    transform: rotate(calc(var(--turn, 1) * -14deg)) scale(0.86);
+  }
+  55% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+@keyframes rotate-ui-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes rotate-backdrop {
+  from {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero.is-rotating .hero__carousel,
+  .hero.is-rotating :is(.hero__header, .hero__card, .hero__arrow, .hero__side) {
+    animation: rotate-ui-in 0.4s ease both;
+  }
+}

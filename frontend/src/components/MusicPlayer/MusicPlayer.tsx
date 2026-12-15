@@ -47,6 +47,11 @@ export function MusicPlayer({
   getProgress,
 }: Props) {
   const [open, setOpen] = useState(false)
+  const [intro, setIntro] = useState(true)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIntro(false), 3600)
+    return () => window.clearTimeout(timer)
+  }, [])
   const track = index !== null ? tracks[index] : null
 
   // Anel em volta da capa: quanto da música (prévia de 30 s) já tocou.
@@ -92,7 +97,7 @@ export function MusicPlayer({
 
   return (
     <div
-      className={`music-player ${open ? 'is-open' : ''} ${playing && !muted ? 'is-playing' : ''}`}
+      className={`music-player ${intro ? 'is-intro' : ''} ${open ? 'is-open' : ''} ${playing && !muted ? 'is-playing' : ''}`}
     >
       <div className="music-player__panel" aria-hidden={!open}>
         <div className="music-player__head">

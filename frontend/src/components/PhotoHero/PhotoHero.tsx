@@ -456,6 +456,51 @@ export function PhotoHero({
     tweenTo(target, 650)
   }
 
+  // ---------- Girar o celular ----------
+  // Quando o celular deita ou levanta, o navegador refaz a página de uma vez.
+  // Para a troca não ser seca, a foto "assenta" com inércia: começa levemente
+  // girada para o lado contrário do giro, um pouco menor e desfocada, e se
+  // acomoda no lugar como um objeto físico; os textos voltam em seguida.
+  useEffect(() => {
+    const hero = heroRef.current
+    if (!hero) return
+    const angleNow = () =>
+      screen.orientation?.angle ?? (typeof window.orientation === 'number' ? window.orientation : 0)
+    let last = angleNow()
+    let lastLandscape = window.matchMedia('(orientation: landscape)').matches
+    let timer = 0
+    const onRotate = () => {
+      // Espera o navegador terminar de refazer o layout.
+      window.setTimeout(() => {
+        const landscape = window.matchMedia('(orientation: landscape)').matches
+        const angle = angleNow()
+        if (landscape === lastLandscape && angle === last) return
+        let delta = ((((angle - last) % 360) + 540) % 360) - 180 // -180..180
+        if (!delta) delta = landscape ? 90 : -90
+        last = angle
+        lastLandscape = landscape
+        hero.style.setProperty('--turn', `${delta > 0 ? 1 : -1}`)
+        hero.classList.remove('is-rotating')
+        void hero.offsetWidth // reinicia a animação se girar de novo rápido
+        hero.classList.add('is-rotating')
+        layout(pos.current)
+        window.clearTimeout(timer)
+        timer = window.setTimeout(() => hero.classList.remove('is-rotating'), 1100)
+      }, 60)
+    }
+    screen.orientation?.addEventListener?.('change', onRotate)
+    window.addEventListener('orientationchange', onRotate)
+    const mq = window.matchMedia('(orientation: landscape)')
+    mq.addEventListener('change', onRotate)
+    return () => {
+      window.clearTimeout(timer)
+      screen.orientation?.removeEventListener?.('change', onRotate)
+      window.removeEventListener('orientationchange', onRotate)
+      mq.removeEventListener('change', onRotate)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // Atalhos ← e → trocam de foto.
   const navRef = useRef({ goNext, goPrev })
   useEffect(() => {

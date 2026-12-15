@@ -257,8 +257,9 @@
   background: rgb(255 255 255 / 0.14);
 }
 
-/* Aparece com calma depois da abertura, junto com o resto do site. */
-.music-player {
+/* Aparece com calma depois da abertura, junto com o resto do site (só na
+   primeira vez: girar a tela ou mudar o tamanho não repete a entrada). */
+.music-player.is-intro {
   animation: player-in 1.2s ease 2.2s both;
 }
 
