@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { SuggestionStatus } from '../../services/suggestionsApi'
 import {
   CuradoriaError,
   approveSuggestion,
   listSuggestions,
   rejectSuggestion,
   type Suggestion,
-  type SuggestionStatus,
-} from '../../services/suggestionsApi'
+} from './api'
 import { SUGGESTED_PLAYLIST_URL } from '../../config/playlist'
 import './Curadoria.css'
 
