@@ -56,7 +56,7 @@ export default function Curadoria() {
           // ignore
         }
       } else if (e instanceof CuradoriaError && e.status === 503) {
-        setError('Curadoria desligada: falta a chave no servidor.')
+        setError('Desligado: falta a chave no servidor.')
       } else {
         setError('Não deu para carregar. A API pode estar acordando: tente de novo em 1 minuto.')
       }
@@ -96,7 +96,7 @@ export default function Curadoria() {
     return (
       <main className="curadoria curadoria--login">
         <form className="curadoria__login" onSubmit={login}>
-          <h1>photos · curadoria</h1>
+          <h1>photos</h1>
           <p>Sugestões de música dos visitantes.</p>
           <input
             type="password"
