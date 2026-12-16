@@ -90,7 +90,7 @@ function App() {
         />
       </main>
 
-      <Intro onOpen={() => setStarted(true)} />
+      <Intro onOpen={() => setStarted(true)} onPick={setPhotoIndex} />
 
       {started && music.current && music.playing && !music.muted && (
         <a

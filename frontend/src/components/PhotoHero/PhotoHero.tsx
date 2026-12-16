@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -295,9 +296,9 @@ export function PhotoHero({
   const tintRefs = useRef<(HTMLSpanElement | null)[]>([])
   const [settled, setSettled] = useState(index)
   const indexRef = useRef(index)
-  useEffect(() => {
-    indexRef.current = index
-  }, [index])
+  // indexRef acompanha o índice que o próprio carrossel escolheu; ver o efeito
+  // "mudou de fora" mais abaixo.
+
   const pos = useRef(index)
   const tween = useRef(0)
 
@@ -418,6 +419,19 @@ export function PhotoHero({
   const goNext = () => tweenTo(base() + 1)
   const goPrev = () => tweenTo(base() - 1)
 
+  // Índice mudou de fora (ex.: clicaram numa foto do muro da abertura): pula
+  // direto para ela, sem animação (a abertura ainda cobre a tela).
+  useEffect(() => {
+    if (indexRef.current === index) return
+    indexRef.current = index
+    window.cancelAnimationFrame(tween.current)
+    tweenTarget.current = null
+    pos.current = index
+    layout(index)
+    setSettled(index)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index])
+
   // Posição inicial e quando a tela muda de tamanho.
   useEffect(() => {
     layout(pos.current)
@@ -464,6 +478,12 @@ export function PhotoHero({
     return Math.max(60, (el?.offsetWidth ?? 300) * 0.7)
   }
   const onStagePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    // Só arrasta (ou abre o zoom na pinça) começando em cima de uma foto: a área
+    // do carrossel ocupa a largura toda da tela, e arrastar no vazio trocava a foto.
+    if (!(event.target as Element).closest('.hero__slide')) {
+      drag.current = null
+      return
+    }
     if (event.pointerType === 'touch') {
       touches.current.add(event.pointerId)
       // dois dedos em cima da foto: pinça → abre o zoom
@@ -500,6 +520,7 @@ export function PhotoHero({
       d.x = event.clientX
       event.currentTarget.setPointerCapture(event.pointerId)
       heroRef.current?.classList.add('is-scrolling')
+      setAuto({ dragging: true })
     }
     const now = performance.now()
     d.v = (event.clientX - d.lastX) / Math.max(1, now - d.lastT)
@@ -515,6 +536,7 @@ export function PhotoHero({
     drag.current = null
     if (!d?.on) return
     dragged.current = true
+    setAuto({ dragging: false })
     // Embalo: projeta para onde a fila iria com a velocidade do dedo.
     const projected = pos.current - (d.v * 180) / stepPx()
     let target = Math.round(projected)
@@ -632,11 +654,14 @@ export function PhotoHero({
   }, [])
 
   // ---------- Passagem automática ----------
-  // A cada 10 s vai para a próxima foto. Qualquer toque, arraste ou tecla
-  // reinicia a contagem; com a aba escondida ou "reduzir movimento", não passa.
-  const [cycle, setCycle] = useState(0)
+  // A cada 10 s vai para a próxima foto; cliques e teclas em outros lugares não
+  // mexem na contagem. Ela só pausa com o mouse em cima da foto ou depois de
+  // tocar/clicar nela (outro toque volta a contar), e recomeça a cada foto
+  // nova. Com a aba escondida ou "reduzir movimento", não passa.
+  // Tudo por referência (sem estado do React): pausar/retomar não redesenha o
+  // componente inteiro — antes, passar o mouse na foto dava uma travada — e o
+  // anel da seta é pausado direto no elemento, sem pular.
   const [pageVisible, setPageVisible] = useState(() => !document.hidden)
-  const restartAuto = () => setCycle((c) => c + 1)
   const autoOn =
     started &&
     pageVisible &&
@@ -647,18 +672,88 @@ export function PhotoHero({
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
-  useEffect(() => {
-    if (!autoOn) return
-    const timer = window.setTimeout(() => navRef.current.goNext(), AUTO_MS)
-    return () => window.clearTimeout(timer)
-  }, [settled, cycle, autoOn])
-  useEffect(() => {
-    window.addEventListener('pointerdown', restartAuto, { passive: true })
-    window.addEventListener('keydown', restartAuto)
-    return () => {
-      window.removeEventListener('pointerdown', restartAuto)
-      window.removeEventListener('keydown', restartAuto)
+  const ringRef = useRef<SVGCircleElement | null>(null)
+  const ringAnim = useRef<Animation | null>(null)
+  const auto = useRef({
+    on: false, // passagem automática ligada
+    hover: false, // mouse em cima da foto
+    pinned: false, // tocou/clicou na foto
+    dragging: false, // arrastando a foto
+    zoom: false, // foto ampliada (zoom aberto)
+    remaining: AUTO_MS, // quanto falta (ms)
+    startedAt: 0, // quando a contagem atual começou a correr
+    timer: 0,
+  })
+  const autoRunning = () => {
+    const a = auto.current
+    return a.on && !a.hover && !a.pinned && !a.dragging && !a.zoom
+  }
+  /** Para ou volta a contar conforme o estado atual (chamar depois de mudar algo). */
+  const syncAuto = () => {
+    const a = auto.current
+    const ring = ringRef.current
+    if (a.timer) {
+      window.clearTimeout(a.timer)
+      a.timer = 0
+      a.remaining = Math.max(0, a.remaining - (performance.now() - a.startedAt))
     }
+    if (autoRunning()) {
+      a.startedAt = performance.now()
+      a.timer = window.setTimeout(() => {
+        a.timer = 0
+        a.remaining = 0
+        navRef.current.goNext()
+      }, a.remaining)
+    }
+    if (ring) {
+      // anel da seta: animação controlada à mão, sempre na posição da contagem
+      if (
+        !ringAnim.current ||
+        (ringAnim.current.effect as KeyframeEffect | null)?.target !== ring
+      ) {
+        ringAnim.current?.cancel()
+        ringAnim.current = ring.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], {
+          duration: AUTO_MS,
+          fill: 'forwards',
+        })
+      }
+      const anim = ringAnim.current
+      anim.currentTime = AUTO_MS - a.remaining
+      if (autoRunning()) anim.play()
+      else anim.pause()
+    }
+  }
+  const setAuto = (patch: Partial<typeof auto.current>) => {
+    const a = auto.current
+    const changed = Object.entries(patch).some(([k, v]) => a[k as keyof typeof a] !== v)
+    if (!changed) return
+    Object.assign(a, patch)
+    syncAuto()
+  }
+  // foto nova: contagem cheia, sem pausa de clique, anel do zero
+  useEffect(() => {
+    Object.assign(auto.current, { remaining: AUTO_MS, pinned: false, hover: false })
+    syncAuto()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settled])
+  // com o zoom aberto, a passagem automática fica parada
+  useEffect(() => {
+    setAuto({ zoom: zoomOpen })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoomOpen])
+  useEffect(() => {
+    setAuto({ on: autoOn })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOn])
+  useEffect(() => () => window.clearTimeout(auto.current.timer), [])
+  // anel (re)aparece já na posição certa da contagem
+  const syncRef = useRef(syncAuto)
+  useEffect(() => {
+    syncRef.current = syncAuto
+  })
+  const setRing = useCallback((el: SVGCircleElement | null) => {
+    ringRef.current = el
+    if (el) syncRef.current()
   }, [])
 
   const addBurst = (
@@ -944,8 +1039,10 @@ export function PhotoHero({
       window.setTimeout(() => setHearts((list) => list.filter((h) => h.id !== heart.id)), 900)
       addBurst(setBursts, x, y, 22, 110)
       lastTap.current = null
+      setAuto({ pinned: !auto.current.pinned }) // toque duplo é curtida: desfaz a pausa do 1º toque
     } else {
       lastTap.current = { time: now, x, y }
+      setAuto({ pinned: !auto.current.pinned }) // um toque na foto pausa (ou volta a contar)
     }
   }
 
@@ -1019,6 +1116,13 @@ export function PhotoHero({
                   ref={active ? frameRef : undefined}
                   className="hero__frame"
                   onClick={active ? onTap : undefined}
+                  // mouse em cima da foto da frente pausa a passagem automática
+                  onPointerEnter={
+                    active
+                      ? (e) => e.pointerType === 'mouse' && setAuto({ hover: true })
+                      : undefined
+                  }
+                  onPointerLeave={active ? () => setAuto({ hover: false }) : undefined}
                 >
                   {/* Luz ambiente: a própria foto, bem desfocada, atrás dela — como a
                     luz que uma tela joga na parede. Só na foto parada no centro. */}
@@ -1126,13 +1230,12 @@ export function PhotoHero({
                 <circle className="hero__arrow-track" cx="20" cy="20" r="18.5" />
                 {autoOn && (
                   <circle
-                    key={`${settled}-${cycle}`}
+                    ref={setRing}
                     className="hero__arrow-progress"
                     cx="20"
                     cy="20"
                     r="18.5"
                     pathLength={1}
-                    style={{ animationDuration: `${AUTO_MS}ms` }}
                   />
                 )}
                 <path d="M17 13 L24 20 L17 27" />
@@ -1218,6 +1321,9 @@ export function PhotoHero({
           filter={FILMS[film].filter}
           from={zoom}
           onClose={() => setZoomOpen(false)}
+          onPrev={total > 1 ? goPrev : undefined}
+          onNext={total > 1 ? goNext : undefined}
+          counter={`${String(index + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`}
         />
       )}
     </section>

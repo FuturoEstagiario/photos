@@ -88,3 +88,73 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* Setas para trocar de foto sem sair do zoom: nas laterais, no espaço escuro. */
+.photo-zoom__nav {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 50%;
+  background: rgb(20 20 22 / 0.5);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: rgb(255 255 255 / 0.8);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.photo-zoom__nav:hover,
+.photo-zoom__nav:focus-visible {
+  background: rgb(40 40 44 / 0.7);
+  color: #fff;
+  outline: none;
+}
+
+.photo-zoom__nav:active {
+  transform: translateY(-50%) scale(0.94);
+}
+
+.photo-zoom__nav svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* no meio do espaço escuro entre a borda da tela e a foto */
+.photo-zoom__nav--prev {
+  left: max(14px, calc((100vw - min(100vw, 100svh * 0.75)) / 4 - 26px));
+}
+
+.photo-zoom__nav--next {
+  right: max(14px, calc((100vw - min(100vw, 100svh * 0.75)) / 4 - 26px));
+}
+
+@media (max-width: 640px) {
+  .photo-zoom__nav {
+    width: 42px;
+    height: 42px;
+  }
+}
+
+/* foto nova entrando no zoom */
+.photo-zoom__stage img.is-swapped {
+  animation: zoom-swap 0.35s ease both;
+}
+
+@keyframes zoom-swap {
+  from {
+    opacity: 0;
+  }
+}

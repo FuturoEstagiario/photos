@@ -373,7 +373,7 @@
 }
 
 /* A foto aparece de forma natural: vem chegando do desfoque, um pouco mais
-   perto e escura, enquanto o fluido da abertura se dissolve por cima dela. */
+   perto e escura, enquanto o muro da abertura se dissolve por cima dela. */
 @keyframes focus-in {
   0% {
     opacity: 0;
@@ -883,13 +883,7 @@
   stroke-dashoffset: 1;
   transform: rotate(-90deg);
   transform-origin: 20px 20px;
-  animation: arrow-progress linear forwards;
-}
-
-@keyframes arrow-progress {
-  to {
-    stroke-dashoffset: 0;
-  }
+  /* o avanço do anel é animado pelo componente (pausa junto com a contagem) */
 }
 
 .hero__arrow:hover,
