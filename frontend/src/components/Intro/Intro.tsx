@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import DriftWall from '../DriftWall/DriftWall'
 import { PHOTOS } from '../../config/photos'
+import { isTyping } from '../../utils/typing'
 import './Intro.css'
 
 type Props = {
@@ -97,15 +98,19 @@ export function Intro({ onOpen, onPick }: Props) {
   useEffect(() => {
     openRef.current = open
   })
+  // (Só enquanto a abertura está na tela: depois, a tecla é de quem estiver
+  // digitando, como na busca de sugestões.)
   useEffect(() => {
+    if (gone) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event)) return
+      window.removeEventListener('keydown', onKey)
       event.preventDefault()
       openRef.current()
     }
-    window.addEventListener('keydown', onKey, { once: true })
+    window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [gone])
 
   if (gone) return null
 

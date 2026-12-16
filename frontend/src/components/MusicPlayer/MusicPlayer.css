@@ -188,10 +188,16 @@
   }
 }
 
-.music-player__apple {
-  display: block;
-  padding: 0.7rem 1rem 0.85rem;
+.music-player__links {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.55rem 1rem 0.8rem;
   border-top: 1px solid rgb(255 255 255 / 0.06);
+}
+
+.music-player__links a {
+  padding: 0.15rem 0;
   color: inherit;
   font-size: 0.74rem;
   opacity: 0.65;
@@ -199,8 +205,26 @@
   transition: opacity 0.2s ease;
 }
 
-.music-player__apple:hover {
+.music-player__links a:hover {
   opacity: 1;
+}
+
+.music-player__suggest {
+  align-self: flex-start;
+  margin-top: 0.4rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.music-player__suggest:hover {
+  background: rgb(255 255 255 / 0.14);
 }
 
 /* Barra de controles: uma pílula de vidro fosco com ícones em linha fina. */

@@ -1,0 +1,223 @@
+.song-suggest {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.song-suggest__bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.75rem 0.75rem 0.5rem;
+}
+
+.song-suggest__back {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.song-suggest__back:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.song-suggest__input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: 16px; /* 16px: o iPhone não dá zoom ao focar */
+  outline: none;
+}
+
+.song-suggest__input:focus {
+  border-color: rgb(255 255 255 / 0.3);
+}
+
+.song-suggest__list {
+  flex: 1;
+  min-height: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.18) transparent;
+}
+
+.song-suggest__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px;
+  border-radius: 12px;
+}
+
+.song-suggest__item:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+
+/* Capa: toque para ouvir a prévia de 30 s */
+.song-suggest__preview {
+  --p: 0;
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+  cursor: pointer;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.song-suggest__preview img,
+.song-suggest__art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.song-suggest__play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.28);
+  transition: background 0.15s ease;
+}
+
+.song-suggest__play svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+}
+
+.song-suggest__preview:hover .song-suggest__play,
+.song-suggest__preview.is-playing .song-suggest__play {
+  background: rgb(0 0 0 / 0.45);
+}
+
+/* quanto da prévia já tocou: barrinha na base da capa */
+.song-suggest__preview.is-playing::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: calc(var(--p) * 100%);
+  background: #fff;
+  transition: width 0.25s linear;
+}
+
+.song-suggest__preview:focus-visible,
+.song-suggest__action:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.6);
+  outline-offset: 2px;
+}
+
+.song-suggest__meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.song-suggest__name,
+.song-suggest__artist {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.song-suggest__name {
+  font-size: 0.86rem;
+}
+
+.song-suggest__artist {
+  font-size: 0.74rem;
+  opacity: 0.55;
+}
+
+.song-suggest__explicit {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-left: 6px;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.25);
+  color: #111;
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-decoration: none;
+  vertical-align: 1px;
+}
+
+.song-suggest__action {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.song-suggest__action:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.song-suggest__item.is-sent .song-suggest__action {
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.9);
+  color: #111;
+}
+
+.song-suggest__state {
+  margin: 0;
+  padding: 0.5rem 1rem 1rem;
+  font-size: 0.78rem;
+  opacity: 0.55;
+  text-align: center;
+}
+
+/* o "×" azul que o navegador põe no campo de busca */
+.song-suggest__input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+/* Na busca o painel fica mais escuro: a lista é lida em cima da foto. */
+.music-player__panel:has(.song-suggest) {
+  background: rgb(18 18 20 / 0.86);
+}

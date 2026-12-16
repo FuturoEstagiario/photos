@@ -21,3 +21,10 @@ export const PLAYLIST: PlaylistSong[] = [
 
 /** Playlist completa no Apple Music. */
 export const APPLE_MUSIC_PLAYLIST_URL = 'https://music.apple.com/br/playlist/pl.u-yZyVEjLCdAZ1ode'
+
+/**
+ * Playlist do Apple Music com as músicas sugeridas pelos visitantes que o Bruno
+ * aprovou (ele adiciona as aprovadas nela pela página /#admin). Vazio: o link
+ * não aparece.
+ */
+export const SUGGESTED_PLAYLIST_URL = ''

@@ -1,0 +1,114 @@
+using Microsoft.EntityFrameworkCore;
+using Photos.Application.Suggestions;
+using Photos.Domain.Suggestions;
+
+namespace Photos.Infrastructure.Persistence;
+
+public sealed class SuggestionStore(PhotosDbContext db) : ISuggestionStore
+{
+    public Task<bool> ExistsAsync(long trackId, CancellationToken ct) =>
+        db.SongSuggestions.AnyAsync(x => x.TrackId == trackId, ct);
+
+    public Task<int> CountRecentAsync(Guid visitorId, string? ipv4Hash, DateTimeOffset since, CancellationToken ct) =>
+        db.SongSuggestionVotes.CountAsync(
+            x => x.CreatedAt >= since && (x.VisitorId == visitorId || (ipv4Hash != null && x.Ipv4Hash == ipv4Hash)),
+            ct);
+
+    public async Task<bool> AddAsync(
+        SongInfo? song,
+        long trackId,
+        Guid visitorId,
+        string? ipv4Hash,
+        string? ipv6Hash,
+        CancellationToken ct)
+    {
+        if (song is not null)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO song_suggestions
+                  (track_id, track_name, artist_name, artwork_url, preview_url, track_view_url, explicit)
+                VALUES
+                  ({song.TrackId}, {song.TrackName}, {song.ArtistName}, {song.ArtworkUrl},
+                   {song.PreviewUrl}, {song.TrackViewUrl}, {song.Explicit})
+                ON CONFLICT (track_id) DO NOTHING
+                """,
+                ct);
+        }
+
+        // A mesma pessoa sugerindo de novo não soma no contador.
+        var inserted = await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+            INSERT INTO song_suggestion_votes (track_id, visitor_id, ipv4_hash, ipv6_hash)
+            VALUES ({trackId}, {visitorId}, {ipv4Hash}, {ipv6Hash})
+            ON CONFLICT (track_id, visitor_id) DO NOTHING
+            """,
+            ct);
+        return inserted > 0;
+    }
+
+    public async Task<IReadOnlyList<MySuggestion>> MineAsync(Guid visitorId, CancellationToken ct)
+    {
+        var rows = await (
+                from v in db.SongSuggestionVotes
+                join s in db.SongSuggestions on v.TrackId equals s.TrackId
+                where v.VisitorId == visitorId
+                orderby v.CreatedAt descending
+                select new { v.TrackId, s.Status })
+            .Take(500)
+            .ToListAsync(ct);
+        return rows.Select(x => new MySuggestion(x.TrackId, x.Status)).ToList();
+    }
+
+    public async Task<IReadOnlyList<ApprovedNotice>> TakeApprovedNoticesAsync(
+        Guid visitorId, string? ipv4Hash, CancellationToken ct)
+    {
+        var pending =
+            from v in db.SongSuggestionVotes
+            join s in db.SongSuggestions on v.TrackId equals s.TrackId
+            where s.Status == SuggestionStatus.Approved
+                  && v.NotifiedAt == null
+                  && (v.VisitorId == visitorId || (ipv4Hash != null && v.Ipv4Hash == ipv4Hash))
+            select new { v.TrackId, v.VisitorId, s.TrackName, s.ArtistName, s.ArtworkUrl };
+        var rows = await pending.ToListAsync(ct);
+        if (rows.Count == 0) return [];
+
+        var trackIds = rows.Select(x => x.TrackId).Distinct().ToList();
+        var visitorIds = rows.Select(x => x.VisitorId).Distinct().ToList();
+        await db.SongSuggestionVotes
+            .Where(v => trackIds.Contains(v.TrackId) && visitorIds.Contains(v.VisitorId) && v.NotifiedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(v => v.NotifiedAt, DateTimeOffset.UtcNow), ct);
+
+        return rows
+            .DistinctBy(x => x.TrackId)
+            .Select(x => new ApprovedNotice(x.TrackId, x.TrackName, x.ArtistName, x.ArtworkUrl))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<SuggestionView>> ListAsync(string status, CancellationToken ct)
+    {
+        var rows = await db.SongSuggestions
+            .Where(s => s.Status == status)
+            .Select(s => new
+            {
+                Song = s,
+                Votes = db.SongSuggestionVotes.Count(v => v.TrackId == s.TrackId),
+            })
+            .OrderByDescending(x => x.Votes)
+            .ThenByDescending(x => x.Song.CreatedAt)
+            .Take(500)
+            .ToListAsync(ct);
+        return rows
+            .Select(x => new SuggestionView(
+                x.Song.TrackId, x.Song.TrackName, x.Song.ArtistName, x.Song.ArtworkUrl, x.Song.PreviewUrl,
+                x.Song.TrackViewUrl, x.Song.Explicit, x.Song.Status, x.Votes, x.Song.CreatedAt, x.Song.DecidedAt))
+            .ToList();
+    }
+
+    public async Task<bool> SetStatusAsync(long trackId, string status, CancellationToken ct) =>
+        await db.SongSuggestions
+            .Where(s => s.TrackId == trackId)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(s => s.Status, status)
+                .SetProperty(s => s.DecidedAt, DateTimeOffset.UtcNow), ct) > 0;
+}
