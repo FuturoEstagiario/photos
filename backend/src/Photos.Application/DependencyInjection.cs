@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Photos.Application.Gallery;
 using Photos.Application.Likes;
 using Photos.Application.Suggestions;
 
@@ -11,6 +12,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<LikeService>();
         services.AddScoped<SuggestionService>();
+        services.AddScoped<GalleryService>();
         return services;
     }
 }

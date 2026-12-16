@@ -1,3 +1,4 @@
+using Photos.Domain.Gallery;
 using Microsoft.EntityFrameworkCore;
 using Photos.Domain.Likes;
 using Photos.Domain.Suggestions;
@@ -10,6 +11,7 @@ public sealed class PhotosDbContext(DbContextOptions<PhotosDbContext> options) :
     public DbSet<PhotoLike> PhotoLikes => Set<PhotoLike>();
     public DbSet<SongSuggestion> SongSuggestions => Set<SongSuggestion>();
     public DbSet<SongSuggestionVote> SongSuggestionVotes => Set<SongSuggestionVote>();
+    public DbSet<GalleryPhoto> GalleryPhotos => Set<GalleryPhoto>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -48,5 +50,32 @@ public sealed class PhotosDbContext(DbContextOptions<PhotosDbContext> options) :
         vote.Property(x => x.Ipv6).HasColumnName("ipv6");
         vote.Property(x => x.CreatedAt).HasColumnName("created_at");
         vote.Property(x => x.NotifiedAt).HasColumnName("notified_at");
+
+        var photo = modelBuilder.Entity<GalleryPhoto>();
+        photo.ToTable("gallery_photos");
+        photo.HasKey(x => x.Id);
+        photo.Property(x => x.Id).HasColumnName("id").HasMaxLength(60);
+        photo.Property(x => x.Caption).HasColumnName("caption");
+        photo.Property(x => x.Alt).HasColumnName("alt");
+        photo.Property(x => x.Width).HasColumnName("width");
+        photo.Property(x => x.Height).HasColumnName("height");
+        photo.Property(x => x.Position).HasColumnName("position");
+        photo.Property(x => x.ImageKey).HasColumnName("image_key");
+        photo.Property(x => x.ThumbKey).HasColumnName("thumb_key");
+        photo.Property(x => x.WallKey).HasColumnName("wall_key");
+        photo.Property(x => x.BlurBgKey).HasColumnName("blur_bg_key");
+        photo.Property(x => x.BlurAmbKey).HasColumnName("blur_amb_key");
+        photo.Property(x => x.Camera).HasColumnName("camera");
+        photo.Property(x => x.Lens).HasColumnName("lens");
+        photo.Property(x => x.FocalLength).HasColumnName("focal_length");
+        photo.Property(x => x.FocalLength35).HasColumnName("focal_length_35");
+        photo.Property(x => x.Aperture).HasColumnName("aperture");
+        photo.Property(x => x.Exposure).HasColumnName("exposure");
+        photo.Property(x => x.Iso).HasColumnName("iso");
+        photo.Property(x => x.TakenAt).HasColumnName("taken_at");
+        photo.Property(x => x.CreatedAt).HasColumnName("created_at");
+        // calculados a partir das colunas acima, não são colunas
+        photo.Ignore(x => x.Keys);
+        photo.Ignore(x => x.Exif);
     }
 }
