@@ -17,7 +17,15 @@ export type SongResult = {
 export async function searchSongs(term: string): Promise<SongResult[]> {
   const params = new URLSearchParams({ term, country: 'br', entity: 'song', limit: '15' })
   const data = await jsonp<{ results: SongResult[] }>(`https://itunes.apple.com/search?${params}`)
-  return data.results.filter((t) => t.trackId && t.trackName)
+  // a Apple repete a mesma música em vários álbuns (single, deluxe…): fica a primeira
+  const seen = new Set<string>()
+  return data.results.filter((t) => {
+    if (!t.trackId || !t.trackName) return false
+    const key = `${t.trackName}|${t.artistName}`.toLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 export type SuggestOutcome = 'sent' | 'limit' | 'error'
