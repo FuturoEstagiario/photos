@@ -22,7 +22,11 @@ public sealed record SuggestionView(
     string Status,
     int Votes,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? DecidedAt);
+    DateTimeOffset? DecidedAt,
+    IReadOnlyList<SuggestionVoter> Voters);
+
+/// <summary>Quem sugeriu: quando e de qual IP (vazio nas sugestões antigas).</summary>
+public sealed record SuggestionVoter(DateTimeOffset At, string? Ipv4, string? Ipv6);
 
 /// <summary>Aviso para o visitante: uma música que ele sugeriu foi aprovada.</summary>
 public sealed record ApprovedNotice(long TrackId, string TrackName, string ArtistName, string? ArtworkUrl);
@@ -56,7 +60,7 @@ public interface ISuggestionStore
     /// Guarda a música (se ainda não existe) e o voto desta pessoa (se ainda não votou).
     /// Retorna false se a pessoa já tinha votado.
     /// </summary>
-    Task<bool> AddAsync(SongInfo? song, long trackId, Guid visitorId, string? ipv4Hash, string? ipv6Hash, CancellationToken ct);
+    Task<bool> AddAsync(SongInfo? song, long trackId, Guid visitorId, string? ipv4Hash, string? ipv6Hash, string? ipv4, string? ipv6, CancellationToken ct);
 
     /// <summary>Aprovadas que esta pessoa (navegador ou IPv4) sugeriu e ainda não viu; marca como vistas.</summary>
     Task<IReadOnlyList<ApprovedNotice>> TakeApprovedNoticesAsync(Guid visitorId, string? ipv4Hash, CancellationToken ct);

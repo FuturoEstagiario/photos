@@ -162,6 +162,50 @@
   font-size: 0.75rem !important;
 }
 
+.curadoria__voters summary {
+  cursor: pointer;
+  opacity: 0.65;
+  width: fit-content;
+}
+
+.curadoria__voters[open] summary {
+  opacity: 1;
+}
+
+.curadoria__voters ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.curadoria__voters li {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  row-gap: 2px;
+}
+
+.curadoria__voters time {
+  opacity: 0.5;
+  white-space: nowrap;
+}
+
+.curadoria__voters code {
+  font: inherit;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.curadoria__no-ip {
+  font-style: normal;
+  opacity: 0.5;
+}
+
 .curadoria__info audio {
   width: min(260px, 100%);
   height: 32px;

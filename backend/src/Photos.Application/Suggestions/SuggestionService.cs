@@ -36,7 +36,8 @@ public sealed class SuggestionService(
             if (song is null) return SuggestResult.NotFound;
         }
 
-        return await store.AddAsync(song, trackId, who.VisitorId, ipv4Hash, ipv6Hash, ct)
+        return await store.AddAsync(
+                song, trackId, who.VisitorId, ipv4Hash, ipv6Hash, ipv4?.ToString(), ipv6?.ToString(), ct)
             ? SuggestResult.Sent
             : SuggestResult.AlreadySent;
     }
