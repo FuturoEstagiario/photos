@@ -7,12 +7,13 @@ import '@fontsource/ibm-plex-mono/400.css'
 import './index.css'
 import App from './App.tsx'
 
-// Página do admin (aprovar sugestões de música): photos…/#admin. Carregada só
+// Página do admin (aprovar sugestões de música): photos…/#morte_vida_severina. Carregada só
 // quando aberta, para não pesar no site.
 const Admin = lazy(() => import('./components/Admin/Admin'))
-const isAdmin = window.location.hash === '#admin'
+const ADMIN_HASH = '#morte_vida_severina'
+const isAdmin = window.location.hash === ADMIN_HASH
 window.addEventListener('hashchange', () => {
-  if ((window.location.hash === '#admin') !== isAdmin) window.location.reload()
+  if ((window.location.hash === ADMIN_HASH) !== isAdmin) window.location.reload()
 })
 
 createRoot(document.getElementById('root')!).render(

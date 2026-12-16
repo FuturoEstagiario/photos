@@ -24,7 +24,7 @@ export const APPLE_MUSIC_PLAYLIST_URL = 'https://music.apple.com/br/playlist/pl.
 
 /**
  * Playlist do Apple Music com as músicas sugeridas pelos visitantes que o Bruno
- * aprovou (ele adiciona as aprovadas nela pela página /#admin). Vazio: o link
+ * aprovou (ele adiciona as aprovadas nela pela página /#morte_vida_severina). Vazio: o link
  * não aparece.
  */
 export const SUGGESTED_PLAYLIST_URL = ''
