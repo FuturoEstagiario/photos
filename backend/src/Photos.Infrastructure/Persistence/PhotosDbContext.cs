@@ -44,6 +44,8 @@ public sealed class PhotosDbContext(DbContextOptions<PhotosDbContext> options) :
         vote.Property(x => x.VisitorId).HasColumnName("visitor_id");
         vote.Property(x => x.Ipv4Hash).HasColumnName("ipv4_hash");
         vote.Property(x => x.Ipv6Hash).HasColumnName("ipv6_hash");
+        vote.Property(x => x.Ipv4).HasColumnName("ipv4");
+        vote.Property(x => x.Ipv6).HasColumnName("ipv6");
         vote.Property(x => x.CreatedAt).HasColumnName("created_at");
         vote.Property(x => x.NotifiedAt).HasColumnName("notified_at");
     }

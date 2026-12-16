@@ -33,6 +33,9 @@ public sealed class SongSuggestionVote
     public Guid VisitorId { get; private set; }
     public string? Ipv4Hash { get; private set; }
     public string? Ipv6Hash { get; private set; }
+    /// <summary>IP de quem sugeriu, como chegou (para a página da chave). Vazio nas sugestões antigas.</summary>
+    public string? Ipv4 { get; private set; }
+    public string? Ipv6 { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? NotifiedAt { get; private set; }
 

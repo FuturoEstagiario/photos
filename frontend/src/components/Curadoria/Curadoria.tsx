@@ -32,6 +32,8 @@ const bigArt = (url?: string) => url?.replace(/\/\d+x\d+bb\./, '/200x200bb.')
  * Página do Bruno para aprovar ou recusar as músicas sugeridas. Entra com a
  * chave de curadoria (ADMIN_KEY no Render), que fica guardada só neste navegador.
  */
+const when = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+
 export default function Curadoria() {
   const [key, setKey] = useState(readKey)
   const [draft, setDraft] = useState('')
@@ -170,9 +172,23 @@ export default function Curadoria() {
                 {song.explicit && <abbr title="Explícita"> E</abbr>}
               </strong>
               <span>{song.artistName}</span>
-              <span className="curadoria__votes">
-                {song.votes} {song.votes === 1 ? 'pessoa sugeriu' : 'pessoas sugeriram'}
-              </span>
+              <details className="curadoria__voters">
+                <summary className="curadoria__votes">
+                  {song.votes} {song.votes === 1 ? 'pessoa sugeriu' : 'pessoas sugeriram'}
+                </summary>
+                <ul>
+                  {song.voters?.map((voter, k) => (
+                    <li key={k}>
+                      <time dateTime={voter.at}>{when.format(new Date(voter.at))}</time>
+                      {voter.ipv4 && <code>IPv4 {voter.ipv4}</code>}
+                      {voter.ipv6 && <code>IPv6 {voter.ipv6}</code>}
+                      {!voter.ipv4 && !voter.ipv6 && (
+                        <em className="curadoria__no-ip">IP não guardado (sugestão antiga)</em>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </details>
               {song.previewUrl && <audio controls preload="none" src={song.previewUrl} />}
             </div>
             <div className="curadoria__actions">

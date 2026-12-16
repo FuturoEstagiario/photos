@@ -129,6 +129,8 @@ export type Suggestion = {
   votes: number
   createdAt: string
   decidedAt?: string
+  /** Quem sugeriu, mais recentes primeiro. IPs vazios nas sugestões antigas. */
+  voters?: { at: string; ipv4?: string | null; ipv6?: string | null }[]
 }
 
 export class CuradoriaError extends Error {

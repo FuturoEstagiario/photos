@@ -20,6 +20,8 @@ public sealed class SuggestionStore(PhotosDbContext db) : ISuggestionStore
         Guid visitorId,
         string? ipv4Hash,
         string? ipv6Hash,
+        string? ipv4,
+        string? ipv6,
         CancellationToken ct)
     {
         if (song is not null)
@@ -39,8 +41,8 @@ public sealed class SuggestionStore(PhotosDbContext db) : ISuggestionStore
         // A mesma pessoa sugerindo de novo não soma no contador.
         var inserted = await db.Database.ExecuteSqlInterpolatedAsync(
             $"""
-            INSERT INTO song_suggestion_votes (track_id, visitor_id, ipv4_hash, ipv6_hash)
-            VALUES ({trackId}, {visitorId}, {ipv4Hash}, {ipv6Hash})
+            INSERT INTO song_suggestion_votes (track_id, visitor_id, ipv4_hash, ipv6_hash, ipv4, ipv6)
+            VALUES ({trackId}, {visitorId}, {ipv4Hash}, {ipv6Hash}, {ipv4}, {ipv6})
             ON CONFLICT (track_id, visitor_id) DO NOTHING
             """,
             ct);
@@ -98,10 +100,21 @@ public sealed class SuggestionStore(PhotosDbContext db) : ISuggestionStore
             .ThenByDescending(x => x.Song.CreatedAt)
             .Take(500)
             .ToListAsync(ct);
+
+        // quem sugeriu cada uma (mais recentes primeiro)
+        var trackIds = rows.Select(x => x.Song.TrackId).ToList();
+        var voters = (await db.SongSuggestionVotes
+                .Where(v => trackIds.Contains(v.TrackId))
+                .OrderByDescending(v => v.CreatedAt)
+                .Select(v => new { v.TrackId, v.CreatedAt, v.Ipv4, v.Ipv6 })
+                .ToListAsync(ct))
+            .ToLookup(v => v.TrackId, v => new SuggestionVoter(v.CreatedAt, v.Ipv4, v.Ipv6));
+
         return rows
             .Select(x => new SuggestionView(
                 x.Song.TrackId, x.Song.TrackName, x.Song.ArtistName, x.Song.ArtworkUrl, x.Song.PreviewUrl,
-                x.Song.TrackViewUrl, x.Song.Explicit, x.Song.Status, x.Votes, x.Song.CreatedAt, x.Song.DecidedAt))
+                x.Song.TrackViewUrl, x.Song.Explicit, x.Song.Status, x.Votes, x.Song.CreatedAt, x.Song.DecidedAt,
+                voters[x.Song.TrackId].ToList()))
             .ToList();
     }
 
