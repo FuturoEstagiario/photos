@@ -203,7 +203,7 @@ export function PhotoHero({
   const [buttonBursts, setButtonBursts] = useState<Burst[]>([])
   const [loaded, setLoaded] = useState(false)
   const photoRefs = useRef<(HTMLImageElement | null)[]>([])
-  const { liked, like, toggle } = useLike(id)
+  const { liked, count: likeCount, like, toggle } = useLike(id)
   const time = useCuritibaTime()
   const [entered, setEntered] = useState(false)
   const [palette, setPalette] = useState<string[]>([])
@@ -1162,9 +1162,17 @@ export function PhotoHero({
               className={`hero__like ${liked ? 'is-liked' : ''}`}
               onClick={onLikeButton}
               aria-pressed={liked}
-              aria-label={liked ? 'Descurtir foto' : 'Curtir foto'}
+              aria-label={
+                (liked ? 'Descurtir foto' : 'Curtir foto') +
+                (likeCount ? ` (${likeCount} curtida${likeCount === 1 ? '' : 's'})` : '')
+              }
             >
               <HeartIcon filled={liked} />
+              {likeCount ? (
+                <span className="hero__like-count" aria-hidden>
+                  {likeCount}
+                </span>
+              ) : null}
               {buttonBursts.map((burst) => (
                 <BurstView key={burst.id} burst={burst} />
               ))}

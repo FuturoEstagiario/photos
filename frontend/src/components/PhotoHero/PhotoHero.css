@@ -468,6 +468,23 @@
   position: relative;
 }
 
+/* total de curtidas (de todo mundo), ao lado do coração */
+.hero__like-count {
+  position: absolute;
+  left: calc(100% - 2px);
+  top: 50%;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: rgb(255 255 255 / 0.7);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.hero__like.is-liked .hero__like-count {
+  color: #ff8fa3;
+}
+
 /* ---------- Layout editorial (teste) ---------- */
 .hero__header {
   display: flex;
