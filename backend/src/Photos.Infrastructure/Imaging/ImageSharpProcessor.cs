@@ -76,7 +76,8 @@ public sealed class ImageSharpProcessor : IImageProcessor
                     variants[PhotoVariants.BlurBg] = Webp(bg, 60);
 
                 using (var amb = image.Clone(x => x.Resize(360, 0).GaussianBlur(18).Saturate(1.4f)))
-                    variants[PhotoVariants.BlurAmb] = Webp(amb, 70);
+                using (var light = FadeEdges(amb))
+                    variants[PhotoVariants.BlurAmb] = Webp(light, 70);
 
                 return new ProcessedPhoto(image.Width, image.Height, variants, exif, location);
             }
@@ -101,6 +102,32 @@ public sealed class ImageSharpProcessor : IImageProcessor
             Method = WebpEncodingMethod.Level2,
         });
         return output.ToArray();
+    }
+
+    /// <summary>
+    /// A luz em volta da foto some suavemente nas bordas (transparência), como
+    /// nas versões que já existiam: um retângulo recuado 1/6 de cada lado,
+    /// desfocado com raio de 1/12 da largura. Sem isso aparece a quina da imagem.
+    /// </summary>
+    private static Image<Rgba32> FadeEdges(Image<Rgb24> source)
+    {
+        int w = source.Width, h = source.Height;
+        int insetX = w / 6, insetY = h / 6;
+        using var mask = new Image<L8>(w, h);
+        for (var y = insetY; y < h - insetY; y++)
+        for (var x = insetX; x < w - insetX; x++)
+            mask[x, y] = new L8(255);
+        mask.Mutate(m => m.GaussianBlur(w / 12f));
+
+        var result = source.CloneAs<Rgba32>();
+        for (var y = 0; y < h; y++)
+        for (var x = 0; x < w; x++)
+        {
+            var pixel = result[x, y];
+            pixel.A = mask[x, y].PackedValue;
+            result[x, y] = pixel;
+        }
+        return result;
     }
 
     private static async Task<Stream> CopyToMemory(Stream source, CancellationToken ct)
