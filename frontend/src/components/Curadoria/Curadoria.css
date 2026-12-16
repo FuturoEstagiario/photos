@@ -1,4 +1,4 @@
-.admin {
+.curadoria {
   box-sizing: border-box;
   min-height: 100svh;
   max-width: 760px;
@@ -7,32 +7,32 @@
   color: #fff;
 }
 
-.admin h1 {
+.curadoria h1 {
   margin: 0;
   font-size: 1.3rem;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
-.admin--login {
+.curadoria--login {
   display: grid;
   place-items: center;
 }
 
-.admin__login {
+.curadoria__login {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   width: min(320px, 100%);
 }
 
-.admin__login p {
+.curadoria__login p {
   margin: 0;
   opacity: 0.6;
   font-size: 0.9rem;
 }
 
-.admin input {
+.curadoria input {
   height: 42px;
   padding: 0 14px;
   border: 1px solid rgb(255 255 255 / 0.15);
@@ -44,7 +44,7 @@
   outline: none;
 }
 
-.admin button {
+.curadoria button {
   height: 38px;
   padding: 0 16px;
   border: 1px solid rgb(255 255 255 / 0.15);
@@ -56,16 +56,16 @@
   cursor: pointer;
 }
 
-.admin button:hover:not(:disabled) {
+.curadoria button:hover:not(:disabled) {
   background: rgb(255 255 255 / 0.16);
 }
 
-.admin button:disabled {
+.curadoria button:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
-.admin__header {
+.curadoria__header {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -73,44 +73,44 @@
   margin-bottom: 1.25rem;
 }
 
-.admin__header a,
-.admin__actions a {
+.curadoria__header a,
+.curadoria__actions a {
   color: inherit;
   font-size: 0.82rem;
   opacity: 0.7;
 }
 
-.admin__tabs {
+.curadoria__tabs {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 1rem;
 }
 
-.admin__tabs button.is-active {
+.curadoria__tabs button.is-active {
   border-color: transparent;
   background: #fff;
   color: #111;
 }
 
-.admin__refresh {
+.curadoria__refresh {
   margin-left: auto;
 }
 
-.admin__note,
-.admin__empty {
+.curadoria__note,
+.curadoria__empty {
   margin: 0 0 1rem;
   font-size: 0.85rem;
   opacity: 0.6;
 }
 
-.admin__error {
+.curadoria__error {
   margin: 0 0 1rem;
   color: #ff8fa3;
   font-size: 0.85rem;
 }
 
-.admin__list {
+.curadoria__list {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -119,7 +119,7 @@
   list-style: none;
 }
 
-.admin__item {
+.curadoria__item {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -129,8 +129,8 @@
   background: rgb(255 255 255 / 0.04);
 }
 
-.admin__item img,
-.admin__art {
+.curadoria__item img,
+.curadoria__art {
   flex: none;
   display: grid;
   place-items: center;
@@ -140,7 +140,7 @@
   background: rgb(255 255 255 / 0.08);
 }
 
-.admin__info {
+.curadoria__info {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -148,27 +148,27 @@
   gap: 2px;
 }
 
-.admin__info strong {
+.curadoria__info strong {
   font-weight: 600;
 }
 
-.admin__info span {
+.curadoria__info span {
   font-size: 0.85rem;
   opacity: 0.65;
 }
 
-.admin__votes {
+.curadoria__votes {
   font-family: var(--font-mono);
   font-size: 0.75rem !important;
 }
 
-.admin__info audio {
+.curadoria__info audio {
   width: min(260px, 100%);
   height: 32px;
   margin-top: 6px;
 }
 
-.admin__actions {
+.curadoria__actions {
   flex: none;
   display: flex;
   flex-direction: column;
@@ -177,18 +177,18 @@
   text-align: center;
 }
 
-.admin__approve {
+.curadoria__approve {
   border-color: transparent !important;
   background: #fff !important;
   color: #111 !important;
 }
 
 @media (max-width: 560px) {
-  .admin__item {
+  .curadoria__item {
     flex-wrap: wrap;
   }
 
-  .admin__actions {
+  .curadoria__actions {
     flex-direction: row;
     flex-wrap: wrap;
     width: 100%;

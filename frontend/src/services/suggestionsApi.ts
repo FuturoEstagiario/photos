@@ -115,7 +115,7 @@ export async function takeApprovedNotices(): Promise<ApprovedNotice[]> {
   }
 }
 
-// ---------- Admin ----------
+// ---------- Curadoria ----------
 export type SuggestionStatus = 'pending' | 'approved' | 'rejected'
 export type Suggestion = {
   trackId: number
@@ -131,26 +131,26 @@ export type Suggestion = {
   decidedAt?: string
 }
 
-export class AdminError extends Error {
+export class CuradoriaError extends Error {
   status: number
   constructor(status: number) {
-    super(`admin ${status}`)
+    super(`curadoria ${status}`)
     this.status = status
   }
 }
 
-async function admin<T>(key: string, path: string, method = 'GET'): Promise<T> {
-  const response = await fetch(`${API_URL}/admin/suggestions${path}`, {
+async function curadoria<T>(key: string, path: string, method = 'GET'): Promise<T> {
+  const response = await fetch(`${API_URL}/curadoria/suggestions${path}`, {
     method,
-    headers: { 'X-Admin-Key': key },
+    headers: { 'X-Curadoria-Key': key },
   })
-  if (!response.ok) throw new AdminError(response.status)
+  if (!response.ok) throw new CuradoriaError(response.status)
   return (response.status === 204 ? undefined : await response.json()) as T
 }
 
 export const listSuggestions = (key: string, status: SuggestionStatus) =>
-  admin<Suggestion[]>(key, `?status=${status}`)
+  curadoria<Suggestion[]>(key, `?status=${status}`)
 export const approveSuggestion = (key: string, trackId: number) =>
-  admin<void>(key, `/${trackId}/approve`, 'POST')
+  curadoria<void>(key, `/${trackId}/approve`, 'POST')
 export const rejectSuggestion = (key: string, trackId: number) =>
-  admin<void>(key, `/${trackId}/reject`, 'POST')
+  curadoria<void>(key, `/${trackId}/reject`, 'POST')

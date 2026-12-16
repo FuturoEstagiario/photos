@@ -25,7 +25,7 @@ var origins = new HashSet<string>(
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .SetIsOriginAllowed(origin => origins.Contains(origin) || previewOrigin.IsMatch(origin))
     .WithMethods("GET", "POST", "PUT", "DELETE")
-    .WithHeaders("Content-Type", "X-Admin-Key")));
+    .WithHeaders("Content-Type", "X-Curadoria-Key")));
 
 var app = builder.Build();
 

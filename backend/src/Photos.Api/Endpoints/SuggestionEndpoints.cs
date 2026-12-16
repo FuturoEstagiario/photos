@@ -12,9 +12,9 @@ namespace Photos.Api.Endpoints;
 ///   POST /suggestions                 sugere uma música  (corpo: { "visitor", "trackId" })
 ///   GET  /suggestions/mine?visitor=  músicas que este navegador já sugeriu, com o status
 ///   POST /suggestions/notices         avisos de músicas aprovadas que ele sugeriu (corpo: { "visitor" })
-/// Admin (cabeçalho X-Admin-Key):
-///   GET  /admin/suggestions?status=pending|approved|rejected
-///   POST /admin/suggestions/{trackId}/approve | /reject
+/// Curadoria (cabeçalho X-Curadoria-Key; a chave é a variável ADMIN_KEY do Render):
+///   GET  /curadoria/suggestions?status=pending|approved|rejected
+///   POST /curadoria/suggestions/{trackId}/approve | /reject
 /// </summary>
 public static class SuggestionEndpoints
 {
@@ -28,7 +28,7 @@ public static class SuggestionEndpoints
         app.MapGet("/suggestions/mine", Mine).RequireRateLimiting(RateLimits.Likes);
         app.MapPost("/suggestions/notices", Notices).RequireRateLimiting(RateLimits.Likes);
 
-        var admin = app.MapGroup("/admin/suggestions")
+        var admin = app.MapGroup("/curadoria/suggestions")
             .AddEndpointFilter(RequireAdminKey)
             .RequireRateLimiting(RateLimits.Admin);
         admin.MapGet("", List);
@@ -88,7 +88,7 @@ public static class SuggestionEndpoints
         var expected = http.RequestServices.GetRequiredService<IConfiguration>()["ADMIN_KEY"];
         if (string.IsNullOrWhiteSpace(expected) || expected.Length < 16)
             return Results.StatusCode(StatusCodes.Status503ServiceUnavailable); // admin desligado
-        var given = http.Request.Headers["X-Admin-Key"].ToString();
+        var given = http.Request.Headers["X-Curadoria-Key"].ToString();
         var ok = CryptographicOperations.FixedTimeEquals(
             SHA256.HashData(Encoding.UTF8.GetBytes(given)),
             SHA256.HashData(Encoding.UTF8.GetBytes(expected)));

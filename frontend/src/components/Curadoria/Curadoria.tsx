@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  AdminError,
+  CuradoriaError,
   approveSuggestion,
   listSuggestions,
   rejectSuggestion,
@@ -8,9 +8,9 @@ import {
   type SuggestionStatus,
 } from '../../services/suggestionsApi'
 import { SUGGESTED_PLAYLIST_URL } from '../../config/playlist'
-import './Admin.css'
+import './Curadoria.css'
 
-const KEY_STORAGE = 'photos:admin-key'
+const KEY_STORAGE = 'photos:curadoria'
 const TABS: { id: SuggestionStatus; label: string }[] = [
   { id: 'pending', label: 'Pendentes' },
   { id: 'approved', label: 'Aprovadas' },
@@ -30,9 +30,9 @@ const bigArt = (url?: string) => url?.replace(/\/\d+x\d+bb\./, '/200x200bb.')
 
 /**
  * Página do Bruno para aprovar ou recusar as músicas sugeridas. Entra com a
- * chave de admin (ADMIN_KEY no Render), que fica guardada só neste navegador.
+ * chave de curadoria (ADMIN_KEY no Render), que fica guardada só neste navegador.
  */
-export default function Admin() {
+export default function Curadoria() {
   const [key, setKey] = useState(readKey)
   const [draft, setDraft] = useState('')
   const [tab, setTab] = useState<SuggestionStatus>('pending')
@@ -47,7 +47,7 @@ export default function Admin() {
       setItems(await listSuggestions(key, tab))
     } catch (e) {
       setItems(null)
-      if (e instanceof AdminError && e.status === 401) {
+      if (e instanceof CuradoriaError && e.status === 401) {
         setError('Chave errada.')
         setKey('')
         try {
@@ -55,8 +55,8 @@ export default function Admin() {
         } catch {
           // ignore
         }
-      } else if (e instanceof AdminError && e.status === 503) {
-        setError('Admin desligado: falta a variável ADMIN_KEY no Render.')
+      } else if (e instanceof CuradoriaError && e.status === 503) {
+        setError('Curadoria desligada: falta a chave no servidor.')
       } else {
         setError('Não deu para carregar. A API pode estar acordando: tente de novo em 1 minuto.')
       }
@@ -94,33 +94,33 @@ export default function Admin() {
 
   if (!key) {
     return (
-      <main className="admin admin--login">
-        <form className="admin__login" onSubmit={login}>
-          <h1>photos · admin</h1>
+      <main className="curadoria curadoria--login">
+        <form className="curadoria__login" onSubmit={login}>
+          <h1>photos · curadoria</h1>
           <p>Sugestões de música dos visitantes.</p>
           <input
             type="password"
             autoComplete="current-password"
-            placeholder="Chave de admin"
-            aria-label="Chave de admin"
+            placeholder="Chave"
+            aria-label="Chave"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
           />
           <button type="submit">Entrar</button>
-          {error && <p className="admin__error">{error}</p>}
+          {error && <p className="curadoria__error">{error}</p>}
         </form>
       </main>
     )
   }
 
   return (
-    <main className="admin">
-      <header className="admin__header">
+    <main className="curadoria">
+      <header className="curadoria__header">
         <h1>Sugestões de música</h1>
         <a href="#">← voltar ao site</a>
       </header>
 
-      <nav className="admin__tabs" aria-label="Status">
+      <nav className="curadoria__tabs" aria-label="Status">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -132,13 +132,13 @@ export default function Admin() {
             {t.label}
           </button>
         ))}
-        <button type="button" className="admin__refresh" onClick={() => void load()}>
+        <button type="button" className="curadoria__refresh" onClick={() => void load()}>
           Atualizar
         </button>
       </nav>
 
       {tab === 'approved' && (
-        <p className="admin__note">
+        <p className="curadoria__note">
           Adicione as aprovadas na sua playlist de sugeridas no Apple Music pelo botão “Abrir no
           Apple Music”.
           {!SUGGESTED_PLAYLIST_URL &&
@@ -146,36 +146,36 @@ export default function Admin() {
         </p>
       )}
 
-      {error && <p className="admin__error">{error}</p>}
-      {items === null && !error && <p className="admin__empty">Carregando…</p>}
+      {error && <p className="curadoria__error">{error}</p>}
+      {items === null && !error && <p className="curadoria__empty">Carregando…</p>}
       {items?.length === 0 && (
-        <p className="admin__empty">
+        <p className="curadoria__empty">
           {tab === 'pending' ? 'Nenhuma sugestão esperando.' : 'Nada por aqui ainda.'}
         </p>
       )}
 
-      <ul className="admin__list">
+      <ul className="curadoria__list">
         {items?.map((song) => (
-          <li key={song.trackId} className="admin__item">
+          <li key={song.trackId} className="curadoria__item">
             {song.artworkUrl ? (
               <img src={bigArt(song.artworkUrl)} alt="" width={72} height={72} />
             ) : (
-              <span className="admin__art" aria-hidden>
+              <span className="curadoria__art" aria-hidden>
                 ♪
               </span>
             )}
-            <div className="admin__info">
+            <div className="curadoria__info">
               <strong>
                 {song.trackName}
                 {song.explicit && <abbr title="Explícita"> E</abbr>}
               </strong>
               <span>{song.artistName}</span>
-              <span className="admin__votes">
+              <span className="curadoria__votes">
                 {song.votes} {song.votes === 1 ? 'pessoa sugeriu' : 'pessoas sugeriram'}
               </span>
               {song.previewUrl && <audio controls preload="none" src={song.previewUrl} />}
             </div>
-            <div className="admin__actions">
+            <div className="curadoria__actions">
               {song.trackViewUrl && (
                 <a href={song.trackViewUrl} target="_blank" rel="noreferrer">
                   Abrir no Apple Music ↗
@@ -184,7 +184,7 @@ export default function Admin() {
               {tab !== 'approved' && (
                 <button
                   type="button"
-                  className="admin__approve"
+                  className="curadoria__approve"
                   disabled={busy === song.trackId}
                   onClick={() => void decide(song, true)}
                 >
@@ -194,7 +194,7 @@ export default function Admin() {
               {tab !== 'rejected' && (
                 <button
                   type="button"
-                  className="admin__reject"
+                  className="curadoria__reject"
                   disabled={busy === song.trackId}
                   onClick={() => void decide(song, false)}
                 >
