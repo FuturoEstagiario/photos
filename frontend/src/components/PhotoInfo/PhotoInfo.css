@@ -51,8 +51,11 @@ button.photo-info__text[aria-expanded='true'] {
   z-index: 20;
   display: grid;
   gap: 7px;
-  min-width: 230px;
-  max-width: min(320px, 86vw);
+  width: max-content;
+  min-width: 220px;
+  /* cabe na tela do celular: a linha começa um pouco depois da borda */
+  max-width: min(320px, calc(100vw - 6rem));
+  white-space: normal;
   margin: 0;
   padding: 14px 16px;
   border: 1px solid rgb(255 255 255 / 0.12);
@@ -78,6 +81,7 @@ button.photo-info__text[aria-expanded='true'] {
 .photo-info__panel dd {
   margin: 0;
   text-align: right;
+  overflow-wrap: anywhere;
 }
 
 @keyframes photo-info-in {

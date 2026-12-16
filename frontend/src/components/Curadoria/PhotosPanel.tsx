@@ -194,7 +194,11 @@ export function PhotosPanel({ apiKey, onAuthError }: Props) {
         <ul className="photos-panel__queue">
           {queue.map((item) => (
             <li key={item.id} className={`is-${item.state}`}>
-              <img src={item.preview} alt="" />
+              <img
+                src={item.preview}
+                alt=""
+                onError={(e) => (e.currentTarget.style.visibility = 'hidden')}
+              />
               <span>{item.name}</span>
               <em>
                 {item.state === 'waiting' && 'na fila'}

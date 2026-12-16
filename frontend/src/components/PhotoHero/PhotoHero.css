@@ -683,6 +683,12 @@
   opacity: 0.45;
 }
 
+/* Ficha da foto aberta: o bloco de baixo sobe acima das fotos do carrossel
+   (que ficam no nível 90) só enquanto ela está aberta. */
+.hero__card:has(.photo-info__panel) {
+  z-index: 100;
+}
+
 /* ---------- Ferramentas: paleta e filmes ---------- */
 .hero__tools {
   display: flex;
