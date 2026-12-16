@@ -33,6 +33,8 @@ type Props = {
   getSpectrum: (out: Float32Array) => boolean
   /** A pessoa já passou pela tela de abertura? A entrada só começa depois disso. */
   started: boolean
+  /** Pessoas com o site aberto agora (null/0: não mostra). */
+  online?: number | null
 }
 
 type Particle = { dx: number; dy: number; size: number; delay: number; duration: number }
@@ -192,6 +194,7 @@ export function PhotoHero({
   getMusicPulse,
   getSpectrum,
   started,
+  online,
 }: Props) {
   const total = photos.length
   const { id, caption, meta } = photos[index]
@@ -1074,7 +1077,15 @@ export function PhotoHero({
       ))}
 
       <header className="hero__header">
-        <h1>{title}</h1>
+        <div className="hero__brand">
+          <h1>{title}</h1>
+          {online ? (
+            <p className="hero__online" aria-live="polite">
+              <span className="hero__online-dot" aria-hidden />
+              {online} online
+            </p>
+          ) : null}
+        </div>
         <span className="hero__place">
           Curitiba, PR <span className="hero__dot">·</span> {time}
         </span>

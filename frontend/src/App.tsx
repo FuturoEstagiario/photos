@@ -9,6 +9,7 @@ import { PHOTOS } from './config/photos'
 import { Toaster, showToast } from './components/Toast/Toast'
 import { takeApprovedNotices } from './services/suggestionsApi'
 import { isTyping } from './utils/typing'
+import { useOnline } from './hooks/useOnline'
 import './App.css'
 
 // Usada se a busca na iTunes API falhar.
@@ -44,6 +45,7 @@ function App() {
   const [photoIndex, setPhotoIndex] = useState(0)
   // Tela de abertura: o site só faz a entrada depois do primeiro toque.
   const [started, setStarted] = useState(false)
+  const online = useOnline(started)
 
   // Quem sugeriu uma música que o Bruno aprovou recebe o aviso ao entrar.
   useEffect(() => {
@@ -107,6 +109,7 @@ function App() {
           getMusicPulse={music.getMusicPulse}
           getSpectrum={music.getSpectrum}
           started={started}
+          online={online}
         />
       </main>
 
