@@ -65,32 +65,77 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
-  padding: 6px 8px;
-  border: 0;
+  padding: 5px 6px;
   border-radius: 12px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 
-.song-suggest__item:hover,
-.song-suggest__item:focus-visible {
-  background: rgb(255 255 255 / 0.07);
-  outline: none;
+.song-suggest__item:hover {
+  background: rgb(255 255 255 / 0.05);
 }
 
-.song-suggest__item img,
-.song-suggest__art {
+/* Capa: toque para ouvir a prévia de 30 s */
+.song-suggest__preview {
+  --p: 0;
+  position: relative;
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
   border-radius: 8px;
   background: rgb(255 255 255 / 0.08);
+  color: #fff;
+  cursor: pointer;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.song-suggest__preview img,
+.song-suggest__art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.song-suggest__play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.28);
+  transition: background 0.15s ease;
+}
+
+.song-suggest__play svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+}
+
+.song-suggest__preview:hover .song-suggest__play,
+.song-suggest__preview.is-playing .song-suggest__play {
+  background: rgb(0 0 0 / 0.45);
+}
+
+/* quanto da prévia já tocou: barrinha na base da capa */
+.song-suggest__preview.is-playing::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: calc(var(--p) * 100%);
+  background: #fff;
+  transition: width 0.25s linear;
+}
+
+.song-suggest__preview:focus-visible,
+.song-suggest__action:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.6);
+  outline-offset: 2px;
 }
 
 .song-suggest__meta {
@@ -135,20 +180,28 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid rgb(255 255 255 / 0.18);
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.22);
   border-radius: 50%;
-  font-size: 1rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.05rem;
   line-height: 1;
-  opacity: 0.8;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.song-suggest__action:hover {
+  background: rgb(255 255 255 / 0.1);
 }
 
 .song-suggest__item.is-sent .song-suggest__action {
   border-color: transparent;
   background: rgb(255 255 255 / 0.9);
   color: #111;
-  opacity: 1;
 }
 
 .song-suggest__state {
@@ -157,4 +210,14 @@
   font-size: 0.78rem;
   opacity: 0.55;
   text-align: center;
+}
+
+/* o "×" azul que o navegador põe no campo de busca */
+.song-suggest__input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+/* Na busca o painel fica mais escuro: a lista é lida em cima da foto. */
+.music-player__panel:has(.song-suggest) {
+  background: rgb(18 18 20 / 0.86);
 }

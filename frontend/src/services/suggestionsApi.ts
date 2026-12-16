@@ -28,7 +28,29 @@ export async function searchSongs(term: string): Promise<SongResult[]> {
   })
 }
 
-export type SuggestOutcome = 'sent' | 'limit' | 'error'
+export type SuggestOutcome = 'sent' | 'already' | 'limit' | 'error'
+
+// Ids das músicas já sugeridas neste navegador: marcam a busca na hora, antes
+// da API responder (e se ela estiver fora do ar).
+const SENT_KEY = 'photos:suggested'
+
+export function loadSentIds(): Set<number> {
+  try {
+    const ids = JSON.parse(localStorage.getItem(SENT_KEY) ?? '[]') as unknown
+    return new Set(Array.isArray(ids) ? ids.filter((id) => typeof id === 'number') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function rememberSent(trackId: number) {
+  try {
+    const ids = [trackId, ...[...loadSentIds()].filter((id) => id !== trackId)].slice(0, 500)
+    localStorage.setItem(SENT_KEY, JSON.stringify(ids))
+  } catch {
+    // sem armazenamento: a API ainda sabe
+  }
+}
 
 export async function suggestSong(trackId: number): Promise<SuggestOutcome> {
   if (!API_URL) return 'error'
@@ -39,9 +61,27 @@ export async function suggestSong(trackId: number): Promise<SuggestOutcome> {
       body: JSON.stringify({ visitor: visitorId(), trackId }),
     })
     if (response.status === 429) return 'limit'
-    return response.ok ? 'sent' : 'error'
+    if (!response.ok) return 'error'
+    rememberSent(trackId)
+    const body = (await response.json().catch(() => null)) as { already?: boolean } | null
+    return body?.already ? 'already' : 'sent'
   } catch {
     return 'error'
+  }
+}
+
+/** Músicas que este navegador já sugeriu (id → pending | approved | rejected). */
+export async function mySuggestions(): Promise<Map<number, SuggestionStatus>> {
+  if (!API_URL) return new Map()
+  try {
+    const params = new URLSearchParams({ visitor: visitorId() })
+    const response = await fetch(`${API_URL}/suggestions/mine?${params}`)
+    if (!response.ok) return new Map()
+    const rows = (await response.json()) as { trackId: number; status: SuggestionStatus }[]
+    rows.forEach((row) => rememberSent(row.trackId))
+    return new Map(rows.map((row) => [row.trackId, row.status]))
+  } catch {
+    return new Map()
   }
 }
 

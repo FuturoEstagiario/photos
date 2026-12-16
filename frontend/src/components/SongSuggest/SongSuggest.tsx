@@ -1,28 +1,51 @@
-import { useEffect, useRef, useState } from 'react'
-import { searchSongs, suggestSong, type SongResult } from '../../services/suggestionsApi'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import {
+  loadSentIds,
+  mySuggestions,
+  searchSongs,
+  suggestSong,
+  type SongResult,
+  type SuggestionStatus,
+} from '../../services/suggestionsApi'
 import { showToast } from '../Toast/Toast'
 import './SongSuggest.css'
 
 type Props = {
   /** Volta para a playlist. */
   onBack: () => void
+  /** Uma prévia começou (true) ou parou (false): a música de fundo pausa enquanto isso. */
+  onPreview?: (active: boolean) => void
 }
 
 /**
  * Busca no catálogo da Apple Music e envia a sugestão para a API. Ao enviar,
  * só avisa "Sugestão enviada!"; quando o Bruno aprovar, quem sugeriu recebe o
- * aviso de aprovada na próxima visita.
+ * aviso de aprovada na próxima visita. Tocar na capa toca a prévia de 30 s.
  */
-export function SongSuggest({ onBack }: Props) {
+export function SongSuggest({ onBack, onPreview }: Props) {
   const [term, setTerm] = useState('')
   const [results, setResults] = useState<SongResult[]>([])
   const [state, setState] = useState<'idle' | 'loading' | 'empty' | 'error'>('idle')
-  const [sent, setSent] = useState<Set<number>>(() => new Set())
+  // já sugeridas por este navegador: primeiro o que ficou salvo aqui, depois a API confirma
+  const [mine, setMine] = useState<Map<number, SuggestionStatus>>(
+    () => new Map([...loadSentIds()].map((id) => [id, 'pending' as const])),
+  )
   const [sending, setSending] = useState<number | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     inputRef.current?.focus({ preventScroll: true })
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    mySuggestions().then((fromApi) => {
+      if (cancelled || fromApi.size === 0) return
+      setMine((local) => new Map([...local, ...fromApi]))
+    })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   // busca enquanto digita (espera a pessoa parar 350 ms)
@@ -50,14 +73,79 @@ export function SongSuggest({ onBack }: Props) {
     }
   }, [term])
 
+  // ---------- prévia de 30 s ----------
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const [previewing, setPreviewing] = useState<number | null>(null)
+  const [previewProgress, setPreviewProgress] = useState(0)
+  const onPreviewRef = useRef(onPreview)
+  useEffect(() => {
+    onPreviewRef.current = onPreview
+  })
+
+  const stopPreview = () => {
+    const audio = audioRef.current
+    if (!audio) return
+    audio.pause()
+    audio.removeAttribute('src')
+    audioRef.current = null
+    setPreviewing(null)
+    setPreviewProgress(0)
+    onPreviewRef.current?.(false)
+  }
+  const stopRef = useRef(stopPreview)
+  useEffect(() => {
+    stopRef.current = stopPreview
+  })
+  // fechou a busca (ou o painel): para a prévia e a música de fundo volta
+  useEffect(() => () => stopRef.current(), [])
+
+  const togglePreview = (song: SongResult) => {
+    if (previewing === song.trackId) {
+      stopPreview()
+      return
+    }
+    if (!song.previewUrl) {
+      showToast('Essa música não tem prévia.')
+      return
+    }
+    const wasPlaying = audioRef.current !== null
+    audioRef.current?.pause()
+    const audio = new Audio(song.previewUrl)
+    audioRef.current = audio
+    audio.ontimeupdate = () => setPreviewProgress(audio.currentTime / (audio.duration || 30))
+    audio.onended = () => audioRef.current === audio && stopPreview()
+    audio.onerror = () => {
+      if (audioRef.current !== audio) return
+      stopPreview()
+      showToast('Não deu para tocar a prévia.')
+    }
+    setPreviewing(song.trackId)
+    setPreviewProgress(0)
+    if (!wasPlaying) onPreviewRef.current?.(true)
+    audio.play().catch(() => audioRef.current === audio && stopPreview())
+  }
+
+  // ---------- enviar ----------
   const send = async (song: SongResult) => {
-    if (sending !== null || sent.has(song.trackId)) return
+    if (sending !== null) return
+    if (mine.has(song.trackId)) {
+      showToast(
+        mine.get(song.trackId) === 'approved'
+          ? 'Essa música já foi aprovada!'
+          : 'Você já sugeriu essa música.',
+        song.artworkUrl100,
+      )
+      return
+    }
     setSending(song.trackId)
     const outcome = await suggestSong(song.trackId)
     setSending(null)
-    if (outcome === 'sent') {
-      setSent((s) => new Set(s).add(song.trackId))
-      showToast('Sugestão enviada!', song.artworkUrl100)
+    if (outcome === 'sent' || outcome === 'already') {
+      setMine((m) => new Map(m).set(song.trackId, 'pending'))
+      showToast(
+        outcome === 'sent' ? 'Sugestão enviada!' : 'Você já sugeriu essa música.',
+        song.artworkUrl100,
+      )
     } else if (outcome === 'limit') {
       showToast('Muitas sugestões seguidas. Tente de novo daqui a pouco.')
     } else {
@@ -82,46 +170,81 @@ export function SongSuggest({ onBack }: Props) {
           type="search"
           inputMode="search"
           enterKeyHint="search"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
           placeholder="Buscar música ou artista"
           aria-label="Buscar música ou artista no Apple Music"
           value={term}
           onChange={(e) => setTerm(e.target.value)}
+          onKeyDown={(e) => {
+            // "Buscar" no teclado do celular: só fecha o teclado para ver a lista
+            if (e.key === 'Enter') e.currentTarget.blur()
+          }}
         />
       </div>
 
-      <ul className="song-suggest__list">
+      <ul
+        className="song-suggest__list"
+        // arrastou a lista com o dedo: fecha o teclado para ver mais resultados
+        onTouchMove={() => inputRef.current?.blur()}
+      >
         {results.map((song) => {
-          const done = sent.has(song.trackId)
+          const status = mine.get(song.trackId)
+          const done = status !== undefined
+          const playingThis = previewing === song.trackId
           return (
-            <li key={song.trackId}>
+            <li key={song.trackId} className={`song-suggest__item ${done ? 'is-sent' : ''}`}>
               <button
                 type="button"
-                className={`song-suggest__item ${done ? 'is-sent' : ''}`}
-                onClick={() => send(song)}
-                disabled={sending === song.trackId}
-                aria-label={`${done ? 'Sugerida' : 'Sugerir'}: ${song.trackName}, ${song.artistName}`}
+                className={`song-suggest__preview ${playingThis ? 'is-playing' : ''}`}
+                onClick={() => togglePreview(song)}
+                aria-label={`${playingThis ? 'Parar' : 'Ouvir'} prévia: ${song.trackName}`}
+                style={{ '--p': playingThis ? previewProgress : 0 } as CSSProperties}
               >
                 {song.artworkUrl100 ? (
-                  <img src={song.artworkUrl100} alt="" width={40} height={40} loading="lazy" />
+                  <img src={song.artworkUrl100} alt="" width={44} height={44} loading="lazy" />
                 ) : (
                   <span className="song-suggest__art" aria-hidden>
                     ♪
                   </span>
                 )}
-                <span className="song-suggest__meta">
-                  <span className="song-suggest__name">
-                    {song.trackName}
-                    {song.trackExplicitness === 'explicit' && (
-                      <abbr className="song-suggest__explicit" title="Explícita">
-                        E
-                      </abbr>
-                    )}
-                  </span>
-                  <span className="song-suggest__artist">{song.artistName}</span>
+                <span className="song-suggest__play" aria-hidden>
+                  {playingThis ? (
+                    <svg viewBox="0 0 16 16">
+                      <rect x="3.5" y="3" width="3" height="10" rx="1" />
+                      <rect x="9.5" y="3" width="3" height="10" rx="1" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 16 16">
+                      <path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5Z" />
+                    </svg>
+                  )}
                 </span>
-                <span className="song-suggest__action" aria-hidden>
-                  {sending === song.trackId ? '…' : done ? '✓' : '+'}
+              </button>
+              <span className="song-suggest__meta">
+                <span className="song-suggest__name">
+                  {song.trackName}
+                  {song.trackExplicitness === 'explicit' && (
+                    <abbr className="song-suggest__explicit" title="Explícita">
+                      E
+                    </abbr>
+                  )}
                 </span>
+                <span className="song-suggest__artist">
+                  {status === 'approved' ? 'Aprovada · ' : done ? 'Você já sugeriu · ' : ''}
+                  {song.artistName}
+                </span>
+              </span>
+              <button
+                type="button"
+                className="song-suggest__action"
+                onClick={() => send(song)}
+                disabled={sending === song.trackId}
+                aria-label={`${done ? 'Já sugerida' : 'Sugerir'}: ${song.trackName}, ${song.artistName}`}
+              >
+                {sending === song.trackId ? '…' : done ? '✓' : '+'}
               </button>
             </li>
           )
@@ -138,7 +261,9 @@ export function SongSuggest({ onBack }: Props) {
         </p>
       )}
       {state === 'idle' && results.length === 0 && (
-        <p className="song-suggest__state">Digite o nome de uma música para sugerir.</p>
+        <p className="song-suggest__state">
+          Busque uma música para sugerir. Toque na capa para ouvir a prévia.
+        </p>
       )}
     </div>
   )

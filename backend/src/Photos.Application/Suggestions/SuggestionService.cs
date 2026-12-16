@@ -36,8 +36,9 @@ public sealed class SuggestionService(
             if (song is null) return SuggestResult.NotFound;
         }
 
-        await store.AddAsync(song, trackId, who.VisitorId, ipv4Hash, ipv6Hash, ct);
-        return SuggestResult.Sent;
+        return await store.AddAsync(song, trackId, who.VisitorId, ipv4Hash, ipv6Hash, ct)
+            ? SuggestResult.Sent
+            : SuggestResult.AlreadySent;
     }
 
     public Task<IReadOnlyList<ApprovedNotice>> TakeApprovedNoticesAsync(Liker who, CancellationToken ct)
@@ -45,6 +46,9 @@ public sealed class SuggestionService(
         var (ipv4, _) = LikeService.Split(who.Ip);
         return store.TakeApprovedNoticesAsync(who.VisitorId, ipv4 is null ? null : hasher.Hash(ipv4), ct);
     }
+
+    public Task<IReadOnlyList<MySuggestion>> MineAsync(Guid visitorId, CancellationToken ct) =>
+        store.MineAsync(visitorId, ct);
 
     public Task<IReadOnlyList<SuggestionView>> ListAsync(string status, CancellationToken ct) =>
         store.ListAsync(status, ct);

@@ -99,6 +99,41 @@ export function MusicPlayer({
   useEffect(() => {
     if (!open) setSuggesting(false)
   }, [open])
+
+  // Prévia de uma música na busca: a música de fundo pausa e volta depois.
+  const pausedForPreview = useRef(false)
+  const onPreview = (active: boolean) => {
+    if (active && playing && !muted) {
+      pausedForPreview.current = true
+      onPlayPause()
+    } else if (!active && pausedForPreview.current) {
+      pausedForPreview.current = false
+      onPlayPause()
+    }
+  }
+
+  // Teclado do celular aberto na busca: o painel sobe junto com ele e encolhe
+  // para caber no que sobra da tela (no iPhone o teclado cobre a página em vez
+  // de encolhê-la, então quem diz a área visível é o visualViewport).
+  const [viewport, setViewport] = useState({ keyboard: 0, height: 0 })
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv || !suggesting) {
+      setViewport({ keyboard: 0, height: 0 })
+      return
+    }
+    const update = () => {
+      const keyboard = Math.round(window.innerHeight - vv.height - vv.offsetTop)
+      setViewport({ keyboard: keyboard > 60 ? keyboard : 0, height: Math.round(vv.height) })
+    }
+    update()
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    return () => {
+      vv.removeEventListener('resize', update)
+      vv.removeEventListener('scroll', update)
+    }
+  }, [suggesting])
   const track = index !== null ? tracks[index] : null
   const isPlaying = playing && !muted
 
@@ -397,14 +432,19 @@ export function MusicPlayer({
   return (
     <div
       className={`music-player ${intro ? 'is-intro' : ''} ${open ? 'is-open' : ''} ${isPlaying ? 'is-playing' : ''}`}
+      style={viewport.keyboard ? { bottom: `calc(1rem + ${viewport.keyboard}px)` } : undefined}
     >
       <div
         className="music-player__panel"
         aria-hidden={!open}
-        style={{ maxHeight: `min(440px, calc(100svh - ${barH + 16 + 12 + 64}px))` }}
+        style={{
+          maxHeight: viewport.height
+            ? `${Math.max(140, Math.min(440, viewport.height - barH - 16 - 12 - 16))}px`
+            : `min(440px, calc(100svh - ${barH + 16 + 12 + 64}px))`,
+        }}
       >
         {suggesting ? (
-          <SongSuggest onBack={() => setSuggesting(false)} />
+          <SongSuggest onBack={() => setSuggesting(false)} onPreview={onPreview} />
         ) : (
           <>
             <div className="music-player__head">

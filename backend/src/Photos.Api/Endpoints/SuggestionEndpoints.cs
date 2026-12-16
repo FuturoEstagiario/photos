@@ -10,6 +10,7 @@ namespace Photos.Api.Endpoints;
 /// <summary>
 /// Visitantes:
 ///   POST /suggestions                 sugere uma música  (corpo: { "visitor", "trackId" })
+///   GET  /suggestions/mine?visitor=  músicas que este navegador já sugeriu, com o status
 ///   POST /suggestions/notices         avisos de músicas aprovadas que ele sugeriu (corpo: { "visitor" })
 /// Admin (cabeçalho X-Admin-Key):
 ///   GET  /admin/suggestions?status=pending|approved|rejected
@@ -19,10 +20,12 @@ public static class SuggestionEndpoints
 {
     public sealed record SuggestRequest(Guid Visitor, long TrackId);
     public sealed record NoticesRequest(Guid Visitor);
+    public sealed record SuggestResponse(bool Already);
 
     public static IEndpointRouteBuilder MapSuggestionEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPost("/suggestions", Suggest).RequireRateLimiting(RateLimits.Suggestions);
+        app.MapGet("/suggestions/mine", Mine).RequireRateLimiting(RateLimits.Likes);
         app.MapPost("/suggestions/notices", Notices).RequireRateLimiting(RateLimits.Likes);
 
         var admin = app.MapGroup("/admin/suggestions")
@@ -36,7 +39,7 @@ public static class SuggestionEndpoints
         return app;
     }
 
-    private static async Task<Results<Ok, BadRequest<string>, NotFound<string>, StatusCodeHttpResult>> Suggest(
+    private static async Task<Results<Ok<SuggestResponse>, BadRequest<string>, NotFound<string>, StatusCodeHttpResult>> Suggest(
         SuggestRequest body, HttpContext http, SuggestionService suggestions, CancellationToken ct)
     {
         if (body.Visitor == Guid.Empty) return TypedResults.BadRequest("visitor inválido");
@@ -44,10 +47,18 @@ public static class SuggestionEndpoints
         var result = await suggestions.SuggestAsync(body.TrackId, new Liker(body.Visitor, ClientIp.From(http)), ct);
         return result switch
         {
-            SuggestResult.Sent => TypedResults.Ok(),
+            SuggestResult.Sent => TypedResults.Ok(new SuggestResponse(false)),
+            SuggestResult.AlreadySent => TypedResults.Ok(new SuggestResponse(true)),
             SuggestResult.NotFound => TypedResults.NotFound("música não encontrada na Apple Music"),
             _ => TypedResults.StatusCode(StatusCodes.Status429TooManyRequests),
         };
+    }
+
+    private static async Task<Results<Ok<IReadOnlyList<MySuggestion>>, BadRequest<string>>> Mine(
+        Guid? visitor, SuggestionService suggestions, CancellationToken ct)
+    {
+        if (visitor is null || visitor == Guid.Empty) return TypedResults.BadRequest("visitor inválido");
+        return TypedResults.Ok(await suggestions.MineAsync(visitor.Value, ct));
     }
 
     private static async Task<Results<Ok<IReadOnlyList<ApprovedNotice>>, BadRequest<string>>> Notices(

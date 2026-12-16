@@ -14,7 +14,7 @@ public sealed class SuggestionStore(PhotosDbContext db) : ISuggestionStore
             x => x.CreatedAt >= since && (x.VisitorId == visitorId || (ipv4Hash != null && x.Ipv4Hash == ipv4Hash)),
             ct);
 
-    public async Task AddAsync(
+    public async Task<bool> AddAsync(
         SongInfo? song,
         long trackId,
         Guid visitorId,
@@ -37,13 +37,27 @@ public sealed class SuggestionStore(PhotosDbContext db) : ISuggestionStore
         }
 
         // A mesma pessoa sugerindo de novo não soma no contador.
-        await db.Database.ExecuteSqlInterpolatedAsync(
+        var inserted = await db.Database.ExecuteSqlInterpolatedAsync(
             $"""
             INSERT INTO song_suggestion_votes (track_id, visitor_id, ipv4_hash, ipv6_hash)
             VALUES ({trackId}, {visitorId}, {ipv4Hash}, {ipv6Hash})
             ON CONFLICT (track_id, visitor_id) DO NOTHING
             """,
             ct);
+        return inserted > 0;
+    }
+
+    public async Task<IReadOnlyList<MySuggestion>> MineAsync(Guid visitorId, CancellationToken ct)
+    {
+        var rows = await (
+                from v in db.SongSuggestionVotes
+                join s in db.SongSuggestions on v.TrackId equals s.TrackId
+                where v.VisitorId == visitorId
+                orderby v.CreatedAt descending
+                select new { v.TrackId, s.Status })
+            .Take(500)
+            .ToListAsync(ct);
+        return rows.Select(x => new MySuggestion(x.TrackId, x.Status)).ToList();
     }
 
     public async Task<IReadOnlyList<ApprovedNotice>> TakeApprovedNoticesAsync(

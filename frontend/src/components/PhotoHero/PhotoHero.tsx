@@ -14,6 +14,7 @@ import { Palette } from '../Palette/Palette'
 import { PhotoZoom } from '../PhotoZoom/PhotoZoom'
 import { SoundLine } from '../SoundLine/SoundLine'
 import type { Photo } from '../../config/photos'
+import { isTyping } from '../../utils/typing'
 import './PhotoHero.css'
 
 type Props = {
@@ -604,7 +605,7 @@ export function PhotoHero({
   })
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event)) return
       if (event.key === 'ArrowRight') navRef.current.goNext()
       if (event.key === 'ArrowLeft') navRef.current.goPrev()
     }
@@ -777,7 +778,7 @@ export function PhotoHero({
   const likeRef = useRef<() => void>(() => {})
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event)) return
       const key = event.key.toLowerCase()
       if (key === 'l') likeRef.current()
       if (key === 'f') nextFilm()

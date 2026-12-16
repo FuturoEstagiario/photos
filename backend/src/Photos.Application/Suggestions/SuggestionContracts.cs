@@ -27,9 +27,14 @@ public sealed record SuggestionView(
 /// <summary>Aviso para o visitante: uma música que ele sugeriu foi aprovada.</summary>
 public sealed record ApprovedNotice(long TrackId, string TrackName, string ArtistName, string? ArtworkUrl);
 
+/// <summary>Música que este visitante já sugeriu, com o status atual.</summary>
+public sealed record MySuggestion(long TrackId, string Status);
+
 public enum SuggestResult
 {
     Sent,
+    /// <summary>Esta pessoa já tinha sugerido a música: o contador não muda.</summary>
+    AlreadySent,
     NotFound,
     DailyLimit,
 }
@@ -47,11 +52,17 @@ public interface ISuggestionStore
     /// <summary>Quantas sugestões este navegador ou este IPv4 fez desde <paramref name="since"/>.</summary>
     Task<int> CountRecentAsync(Guid visitorId, string? ipv4Hash, DateTimeOffset since, CancellationToken ct);
 
-    /// <summary>Guarda a música (se ainda não existe) e o voto desta pessoa (se ainda não votou).</summary>
-    Task AddAsync(SongInfo? song, long trackId, Guid visitorId, string? ipv4Hash, string? ipv6Hash, CancellationToken ct);
+    /// <summary>
+    /// Guarda a música (se ainda não existe) e o voto desta pessoa (se ainda não votou).
+    /// Retorna false se a pessoa já tinha votado.
+    /// </summary>
+    Task<bool> AddAsync(SongInfo? song, long trackId, Guid visitorId, string? ipv4Hash, string? ipv6Hash, CancellationToken ct);
 
     /// <summary>Aprovadas que esta pessoa (navegador ou IPv4) sugeriu e ainda não viu; marca como vistas.</summary>
     Task<IReadOnlyList<ApprovedNotice>> TakeApprovedNoticesAsync(Guid visitorId, string? ipv4Hash, CancellationToken ct);
+
+    /// <summary>Músicas que este navegador já sugeriu (as mais recentes primeiro).</summary>
+    Task<IReadOnlyList<MySuggestion>> MineAsync(Guid visitorId, CancellationToken ct);
 
     Task<IReadOnlyList<SuggestionView>> ListAsync(string status, CancellationToken ct);
 

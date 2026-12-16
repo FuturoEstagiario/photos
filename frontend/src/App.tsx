@@ -8,6 +8,7 @@ import { APPLE_MUSIC_PLAYLIST_URL, PLAYLIST } from './config/playlist'
 import { PHOTOS } from './config/photos'
 import { Toaster, showToast } from './components/Toast/Toast'
 import { takeApprovedNotices } from './services/suggestionsApi'
+import { isTyping } from './utils/typing'
 import './App.css'
 
 // Usada se a busca na iTunes API falhar.
@@ -74,7 +75,7 @@ function App() {
   const { muted, playing, setMuted, next } = music
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event)) return
       // Espaço num botão focado já aciona o botão; não repete.
       if (event.key === ' ' && (event.target as HTMLElement).closest('button')) return
       if (event.key === ' ' || event.key.toLowerCase() === 'm') {
