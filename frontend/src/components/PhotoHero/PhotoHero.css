@@ -669,13 +669,18 @@
 
 .hero.is-entered .hero__meta {
   animation: none;
-  opacity: 0.45;
+  opacity: 1;
 }
 
 @keyframes meta-in {
   to {
-    opacity: 0.45;
+    opacity: 1;
   }
+}
+
+/* a transparência fica em cada texto: a ficha da foto (PhotoInfo) abre nítida */
+.hero__meta > .hero__nav {
+  opacity: 0.45;
 }
 
 /* ---------- Ferramentas: paleta e filmes ---------- */
@@ -863,10 +868,8 @@
   white-space: nowrap;
 }
 
-.hero__meta > span:first-child {
+.hero__meta > :first-child {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* Telas largas: os controles de música ficam no canto, longe da foto

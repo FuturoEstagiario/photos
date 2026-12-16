@@ -13,7 +13,8 @@ import { HeartIcon, ZoomIcon } from '../Icons/Icons'
 import { Palette } from '../Palette/Palette'
 import { PhotoZoom } from '../PhotoZoom/PhotoZoom'
 import { SoundLine } from '../SoundLine/SoundLine'
-import type { Photo } from '../../config/photos'
+import { blurOf, type Photo } from '../../config/photos'
+import { PhotoInfo } from '../PhotoInfo/PhotoInfo'
 import { isTyping } from '../../utils/typing'
 import './PhotoHero.css'
 
@@ -182,8 +183,6 @@ type Ripple = { id: number; x: number; y: number }
 const AUTO_MS = 10_000
 
 /** Versões já desfocadas da foto (geradas de antemão: desfocar na hora pesa no celular). */
-const blurred = (src: string, kind: 'bg' | 'amb') =>
-  src.replace('/photos/', '/photos/blur/').replace(/\.\w+$/, `-${kind}.webp`)
 
 export function PhotoHero({
   photos,
@@ -197,7 +196,7 @@ export function PhotoHero({
   online,
 }: Props) {
   const total = photos.length
-  const { id, caption, meta } = photos[index]
+  const { id, caption } = photos[index]
   const heroRef = useRef<HTMLElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const lastTap = useRef<{ time: number; x: number; y: number } | null>(null)
@@ -1063,7 +1062,7 @@ export function PhotoHero({
           <div
             key={p.id}
             className={`hero__backdrop-layer ${i === index ? 'is-active' : ''}`}
-            style={{ backgroundImage: `url(${blurred(p.src, 'bg')})` }}
+            style={{ backgroundImage: `url(${blurOf(p, 'bg')})` }}
           />
         ))}
       </div>
@@ -1142,7 +1141,7 @@ export function PhotoHero({
                   {active && (
                     <img
                       className="hero__ambient"
-                      src={blurred(p.src, 'amb')}
+                      src={blurOf(p, 'amb')}
                       alt=""
                       aria-hidden
                       draggable={false}
@@ -1298,7 +1297,7 @@ export function PhotoHero({
             </button>
           </figcaption>
           <div className="hero__meta">
-            <span>{meta}</span>
+            <PhotoInfo photo={photos[index]} />
             <span className="hero__nav">
               {String(index + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}
             </span>

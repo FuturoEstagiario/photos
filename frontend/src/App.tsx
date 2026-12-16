@@ -1,15 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MusicPlayer } from './components/MusicPlayer/MusicPlayer'
 import { PhotoHero } from './components/PhotoHero/PhotoHero'
 import { Intro } from './components/Intro/Intro'
 import { useBackgroundMusic } from './hooks/useBackgroundMusic'
 import { findTracks, type Track } from './services/itunes'
 import { APPLE_MUSIC_PLAYLIST_URL, PLAYLIST } from './config/playlist'
-import { PHOTOS } from './config/photos'
 import { Toaster, showToast } from './components/Toast/Toast'
 import { takeApprovedNotices } from './services/suggestionsApi'
 import { isTyping } from './utils/typing'
 import { useOnline } from './hooks/useOnline'
+import { useGallery } from './hooks/useGallery'
 import './App.css'
 
 // Usada se a busca na iTunes API falhar.
@@ -42,7 +42,21 @@ function App() {
   })
 
   // Galeria: foto atual, com volta ao início depois da última.
+  const photos = useGallery()
   const [photoIndex, setPhotoIndex] = useState(0)
+  // Chegaram as fotos enviadas (entram antes das do código): continua na mesma foto.
+  const shownPhotos = useRef(photos)
+  useEffect(() => {
+    const before = shownPhotos.current
+    shownPhotos.current = photos
+    if (before === photos) return
+    setPhotoIndex((i) =>
+      Math.max(
+        0,
+        photos.findIndex((p) => p.id === before[i]?.id),
+      ),
+    )
+  }, [photos])
   // Tela de abertura: o site só faz a entrada depois do primeiro toque.
   const [started, setStarted] = useState(false)
   const online = useOnline(started)
@@ -66,11 +80,11 @@ function App() {
 
   // Pré-carrega as fotos para a troca ser imediata.
   useEffect(() => {
-    PHOTOS.forEach((p) => {
+    photos.forEach((p) => {
       const img = new Image()
       img.src = p.src
     })
-  }, [])
+  }, [photos])
 
   // Atalhos de teclado: espaço ou M liga/desliga o som, N pula a música.
   // (← e → trocam de foto: ficam com a própria galeria.)
@@ -101,7 +115,7 @@ function App() {
     <>
       <main>
         <PhotoHero
-          photos={PHOTOS}
+          photos={photos}
           index={photoIndex}
           onSelect={setPhotoIndex}
           musicOn={music.playing && !music.muted}
@@ -113,7 +127,7 @@ function App() {
         />
       </main>
 
-      <Intro onOpen={() => setStarted(true)} onPick={setPhotoIndex} />
+      <Intro photos={photos} onOpen={() => setStarted(true)} onPick={setPhotoIndex} />
 
       {started && music.current && music.playing && !music.muted && (
         <a

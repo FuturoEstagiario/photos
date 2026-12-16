@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import DriftWall from '../DriftWall/DriftWall'
-import { PHOTOS } from '../../config/photos'
+import { wallOf, type Photo } from '../../config/photos'
 import { isTyping } from '../../utils/typing'
 import './Intro.css'
 
 type Props = {
+  /** As fotos do site, na mesma ordem da galeria (o índice escolhido vale para ela). */
+  photos: Photo[]
   /** Chamado quando a foto deve começar a aparecer. */
   onOpen: () => void
   /** Clicaram numa foto do muro: o site abre direto nela. */
@@ -17,13 +19,14 @@ const REVEAL_AT = 150
 
 /** As fotos do site, em tamanho pequeno, para o muro da abertura. */
 // Repetidas 3 vezes para cada coluna ter fotos variadas mesmo com muitas colunas.
-const WALL_ITEMS = Array.from({ length: 3 }, () =>
-  PHOTOS.map((photo, i) => ({
-    image: photo.src.replace('/photos/', '/photos/wall/'),
-    title: photo.caption,
-    id: String(i),
-  })),
-).flat()
+const wallItems = (photos: Photo[]) =>
+  Array.from({ length: 3 }, () =>
+    photos.map((photo, i) => ({
+      image: wallOf(photo),
+      title: photo.caption,
+      id: String(i),
+    })),
+  ).flat()
 
 /** Tamanho dos quadros conforme a tela (celular, tablet, computador). */
 // O muro é inclinado, então o lado que fica "longe" encolhe: sobram colunas
@@ -71,7 +74,8 @@ const pickTile = (event: { target: EventTarget | null; clientX?: number; clientY
  * sob o cursor. No toque o muro avança, se desfoca e some, e a foto aparece
  * por trás. O toque também libera o som no iPhone.
  */
-export function Intro({ onOpen, onPick }: Props) {
+export function Intro({ photos, onOpen, onPick }: Props) {
+  const items = useMemo(() => wallItems(photos), [photos])
   const [opening, setOpening] = useState(false)
   const [gone, setGone] = useState(false)
   const opened = useRef(false)
@@ -123,7 +127,7 @@ export function Intro({ onOpen, onPick }: Props) {
     >
       <span className="intro__wall" aria-hidden>
         <DriftWall
-          items={WALL_ITEMS}
+          items={items}
           {...size}
           radius={12}
           tilt={18}
