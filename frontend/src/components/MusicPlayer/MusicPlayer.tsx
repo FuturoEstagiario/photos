@@ -372,6 +372,9 @@ export function MusicPlayer({
           onChange={(v) => setSeeking(v)}
           onChangeEnd={(v) => {
             onSeek(v)
+            // já mostra o ponto novo: esperar a próxima leitura (0,25 s) fazia a
+            // barra voltar para onde a música estava e depois pular de novo
+            setProgress(getProgress())
             setSeeking(null)
           }}
           formatValue={clock}

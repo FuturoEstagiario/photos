@@ -560,18 +560,28 @@ export function useBackgroundMusic(
     if (engine.current === 'webaudio' && ctx && voice) {
       const offset = Math.min(Math.max(0, seconds), Math.max(0, voice.duration - 0.05))
       // Uma fonte de áudio não volta no tempo: cria outra começando do ponto
-      // escolhido, no mesmo volume, e para a antiga.
+      // escolhido e para a antiga. O volume desce e sobe bem rápido em volta da
+      // troca, senão o corte seco dá um estalo.
+      const DIP = 0.03
+      const now = ctx.currentTime
+      const at = now + DIP
+      const gain = voice.gain.gain
+      const level = gain.value
+      gain.cancelScheduledValues(now)
+      gain.setValueAtTime(level, now)
+      gain.linearRampToValueAtTime(0, at)
+      gain.linearRampToValueAtTime(level, at + 0.08)
       const source = ctx.createBufferSource()
       source.buffer = voice.source.buffer
       source.connect(voice.gain)
-      source.start(0, offset)
+      source.start(at, offset)
       try {
-        voice.source.stop()
+        voice.source.stop(at)
       } catch {
         // já tinha parado
       }
       voice.source = source
-      voice.startedAt = ctx.currentTime - offset
+      voice.startedAt = at - offset
       advancing.current = false
       return
     }
