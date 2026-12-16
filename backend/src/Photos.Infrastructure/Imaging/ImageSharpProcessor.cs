@@ -28,12 +28,19 @@ public sealed class ImageSharpProcessor : IImageProcessor
         await OneAtATime.WaitAsync(ct);
         try
         {
-            // Já abre reduzida (no JPEG isso economiza muita memória).
-            var options = new DecoderOptions { TargetSize = new Size(LongSide, LongSide) };
             Image<Rgb24> image;
             try
             {
-                image = await Image.LoadAsync<Rgb24>(options, original, ct);
+                // Lê só o cabeçalho para saber o tamanho: foto grande já abre
+                // reduzida (no JPEG isso economiza muita memória); pequena abre
+                // como está — nunca amplia.
+                var stream = original.CanSeek ? original : await CopyToMemory(original, ct);
+                var info = await Image.IdentifyAsync(stream, ct);
+                stream.Position = 0;
+                var options = Math.Max(info.Width, info.Height) > LongSide
+                    ? new DecoderOptions { TargetSize = new Size(LongSide, LongSide) }
+                    : new DecoderOptions();
+                image = await Image.LoadAsync<Rgb24>(options, stream, ct);
             }
             catch (Exception e) when (e is UnknownImageFormatException or InvalidImageContentException
                                           or NotSupportedException)
@@ -80,11 +87,28 @@ public sealed class ImageSharpProcessor : IImageProcessor
         }
     }
 
+    /// <summary>
+    /// WebP com compressão mais rápida (o servidor gratuito tem pouca CPU):
+    /// arquivo um pouco maior, mesma qualidade visual.
+    /// </summary>
     private static byte[] Webp(Image image, int quality)
     {
         using var output = new MemoryStream();
-        image.SaveAsWebp(output, new WebpEncoder { FileFormat = WebpFileFormatType.Lossy, Quality = quality });
+        image.SaveAsWebp(output, new WebpEncoder
+        {
+            FileFormat = WebpFileFormatType.Lossy,
+            Quality = quality,
+            Method = WebpEncodingMethod.Level2,
+        });
         return output.ToArray();
+    }
+
+    private static async Task<Stream> CopyToMemory(Stream source, CancellationToken ct)
+    {
+        var copy = new MemoryStream();
+        await source.CopyToAsync(copy, ct);
+        copy.Position = 0;
+        return copy;
     }
 
     private static PhotoExif ReadExif(ExifProfile? exif, out GeoPoint? location)
