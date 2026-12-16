@@ -17,16 +17,54 @@ const OPEN_MS = 2400
 /** Quando a foto começa a surgir por baixo do muro (quase junto com o toque). */
 const REVEAL_AT = 150
 
-/** As fotos do site, em tamanho pequeno, para o muro da abertura. */
-// Repetidas 3 vezes para cada coluna ter fotos variadas mesmo com muitas colunas.
-const wallItems = (photos: Photo[]) =>
-  Array.from({ length: 3 }, () =>
-    photos.map((photo, i) => ({
-      image: wallOf(photo),
-      title: photo.caption,
-      id: String(i),
-    })),
-  ).flat()
+/** Ordem aleatória (Fisher–Yates). */
+function shuffle<T>(list: T[]) {
+  const out = [...list]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
+/**
+ * As fotos do site, em tamanho pequeno, para o muro da abertura. Cada coluna
+ * ganha uma ordem sorteada (muda a cada visita), sem repetir foto seguida na
+ * coluna e evitando a mesma foto lado a lado. O muro reparte a lista assim:
+ * item i vai para a coluna i % colunas — então a posição (linha r, coluna c)
+ * é o item r × colunas + c.
+ */
+function wallItems(photos: Photo[], columns: number) {
+  const n = photos.length
+  const rows = Math.max(6, Math.ceil((n * 3) / columns))
+  const grid: number[][] = []
+  for (let c = 0; c < columns; c++) {
+    let best: number[] = []
+    let bestClashes = Infinity
+    // algumas tentativas para não bater com a coluna da esquerda
+    for (let attempt = 0; attempt < 8 && bestClashes > 0; attempt++) {
+      const column: number[] = []
+      while (column.length < rows) {
+        const round = shuffle(photos.map((_, i) => i))
+        // emenda de uma rodada na outra: não repete a foto de cima
+        if (n > 1 && round[0] === column[column.length - 1]) round.push(round.shift()!)
+        column.push(...round)
+      }
+      column.length = rows
+      const clashes = c === 0 ? 0 : column.filter((photo, r) => photo === grid[c - 1][r]).length
+      if (clashes < bestClashes) {
+        best = column
+        bestClashes = clashes
+      }
+    }
+    grid.push(best)
+  }
+  return Array.from({ length: rows * columns }, (_, i) => {
+    const photoIndex = grid[i % columns][Math.floor(i / columns)]
+    const photo = photos[photoIndex]
+    return { image: wallOf(photo), title: photo.caption, id: String(photoIndex) }
+  })
+}
 
 /** Tamanho dos quadros conforme a tela (celular, tablet, computador). */
 // O muro é inclinado, então o lado que fica "longe" encolhe: sobram colunas
@@ -75,11 +113,11 @@ const pickTile = (event: { target: EventTarget | null; clientX?: number; clientY
  * por trás. O toque também libera o som no iPhone.
  */
 export function Intro({ photos, onOpen, onPick }: Props) {
-  const items = useMemo(() => wallItems(photos), [photos])
   const [opening, setOpening] = useState(false)
   const [gone, setGone] = useState(false)
   const opened = useRef(false)
   const [size, setSize] = useState(wallSize)
+  const items = useMemo(() => wallItems(photos, size.columns), [photos, size.columns])
   useEffect(() => {
     const onResize = () => setSize(wallSize())
     window.addEventListener('resize', onResize)
