@@ -7,20 +7,20 @@ import '@fontsource/ibm-plex-mono/400.css'
 import './index.css'
 import App from './App.tsx'
 
-// Página do admin (aprovar sugestões de música): photos…/#morte_vida_severina. Carregada só
+// Página do curadoria (aprovar sugestões de música): photos…/#morte_vida_severina. Carregada só
 // quando aberta, para não pesar no site.
-const Admin = lazy(() => import('./components/Admin/Admin'))
-const ADMIN_HASH = '#morte_vida_severina'
-const isAdmin = window.location.hash === ADMIN_HASH
+const Curadoria = lazy(() => import('./components/Curadoria/Curadoria'))
+const CURADORIA_HASH = '#morte_vida_severina'
+const isCuradoria = window.location.hash === CURADORIA_HASH
 window.addEventListener('hashchange', () => {
-  if ((window.location.hash === ADMIN_HASH) !== isAdmin) window.location.reload()
+  if ((window.location.hash === CURADORIA_HASH) !== isCuradoria) window.location.reload()
 })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {isAdmin ? (
+    {isCuradoria ? (
       <Suspense fallback={null}>
-        <Admin />
+        <Curadoria />
       </Suspense>
     ) : (
       <App />
