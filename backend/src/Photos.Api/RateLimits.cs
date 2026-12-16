@@ -14,7 +14,7 @@ public static class RateLimits
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy(Likes, http =>
                 RateLimitPartition.GetFixedWindowLimiter(
-                    http.Connection.RemoteIpAddress?.ToString() ?? "sem-ip",
+                    ClientIp.From(http)?.ToString() ?? "sem-ip",
                     _ => new FixedWindowRateLimiterOptions
                     {
                         PermitLimit = 30,

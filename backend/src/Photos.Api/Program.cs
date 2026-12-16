@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.HttpOverrides;
 using Photos.Api;
 using Photos.Api.Endpoints;
 using Photos.Application;
@@ -17,14 +16,6 @@ builder.Services
     .AddInfrastructure(builder.Configuration);
 builder.Services.AddPhotoRateLimits();
 
-// O Render fica na frente da API: o IP real de quem acessou vem no X-Forwarded-For.
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
-{
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.KnownIPNetworks.Clear();
-    options.KnownProxies.Clear();
-});
-
 // Só o site (produção, prévias da Vercel e desenvolvimento local) pode chamar a API.
 var previewOrigin = new Regex(@"^https://photos-[a-z0-9-]+-bruno-ad70\.vercel\.app$");
 var origins = new HashSet<string>(
@@ -38,7 +29,6 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
 
 var app = builder.Build();
 
-app.UseForwardedHeaders();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();

@@ -35,7 +35,7 @@ public static class LikeEndpoints
     {
         if (!PhotoIds.IsValid(photoId)) return TypedResults.BadRequest("foto inválida");
         if (body.Visitor == Guid.Empty) return TypedResults.BadRequest("visitor inválido");
-        var liker = new Liker(body.Visitor, http.Connection.RemoteIpAddress);
+        var liker = new Liker(body.Visitor, ClientIp.From(http));
         return TypedResults.Ok(await likes.LikeAsync(photoId, liker, ct));
     }
 
