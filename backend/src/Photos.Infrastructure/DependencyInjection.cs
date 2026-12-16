@@ -4,6 +4,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Photos.Application.Likes;
+using Photos.Application.Suggestions;
+using Photos.Infrastructure.Catalog;
 using Photos.Infrastructure.Persistence;
 using Photos.Infrastructure.Security;
 
@@ -23,6 +25,8 @@ public static class DependencyInjection
         services.AddDbContext<PhotosDbContext>(options =>
             options.UseNpgsql(ToConnectionString(databaseUrl)));
         services.AddScoped<ILikeStore, LikeStore>();
+        services.AddScoped<ISuggestionStore, SuggestionStore>();
+        services.AddHttpClient<ISongCatalog, AppleSongCatalog>(client => client.Timeout = TimeSpan.FromSeconds(8));
 
         var secret = configuration["IP_HASH_SECRET"];
         if (string.IsNullOrWhiteSpace(secret) || secret.Length < 32)

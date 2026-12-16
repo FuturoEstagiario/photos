@@ -14,7 +14,7 @@ export type Track = {
 
 let counter = 0
 
-function jsonp<T>(url: string, timeoutMs = 8000): Promise<T> {
+export function jsonp<T>(url: string, timeoutMs = 8000): Promise<T> {
   return new Promise((resolve, reject) => {
     const callbackName = `__itunes_cb_${Date.now()}_${counter++}`
     const script = document.createElement('script')

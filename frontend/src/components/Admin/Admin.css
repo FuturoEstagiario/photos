@@ -1,0 +1,196 @@
+.admin {
+  box-sizing: border-box;
+  min-height: 100svh;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+  color: #fff;
+}
+
+.admin h1 {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.admin--login {
+  display: grid;
+  place-items: center;
+}
+
+.admin__login {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(320px, 100%);
+}
+
+.admin__login p {
+  margin: 0;
+  opacity: 0.6;
+  font-size: 0.9rem;
+}
+
+.admin input {
+  height: 42px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+
+.admin button {
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.admin button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.admin button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.admin__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.admin__header a,
+.admin__actions a {
+  color: inherit;
+  font-size: 0.82rem;
+  opacity: 0.7;
+}
+
+.admin__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 1rem;
+}
+
+.admin__tabs button.is-active {
+  border-color: transparent;
+  background: #fff;
+  color: #111;
+}
+
+.admin__refresh {
+  margin-left: auto;
+}
+
+.admin__note,
+.admin__empty {
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+  opacity: 0.6;
+}
+
+.admin__error {
+  margin: 0 0 1rem;
+  color: #ff8fa3;
+  font-size: 0.85rem;
+}
+
+.admin__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin__item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.04);
+}
+
+.admin__item img,
+.admin__art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.admin__info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin__info strong {
+  font-weight: 600;
+}
+
+.admin__info span {
+  font-size: 0.85rem;
+  opacity: 0.65;
+}
+
+.admin__votes {
+  font-family: var(--font-mono);
+  font-size: 0.75rem !important;
+}
+
+.admin__info audio {
+  width: min(260px, 100%);
+  height: 32px;
+  margin-top: 6px;
+}
+
+.admin__actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  text-align: center;
+}
+
+.admin__approve {
+  border-color: transparent !important;
+  background: #fff !important;
+  color: #111 !important;
+}
+
+@media (max-width: 560px) {
+  .admin__item {
+    flex-wrap: wrap;
+  }
+
+  .admin__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+}

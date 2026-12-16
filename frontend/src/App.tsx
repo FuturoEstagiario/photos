@@ -6,6 +6,8 @@ import { useBackgroundMusic } from './hooks/useBackgroundMusic'
 import { findTracks, type Track } from './services/itunes'
 import { APPLE_MUSIC_PLAYLIST_URL, PLAYLIST } from './config/playlist'
 import { PHOTOS } from './config/photos'
+import { Toaster, showToast } from './components/Toast/Toast'
+import { takeApprovedNotices } from './services/suggestionsApi'
 import './App.css'
 
 // Usada se a busca na iTunes API falhar.
@@ -41,6 +43,23 @@ function App() {
   const [photoIndex, setPhotoIndex] = useState(0)
   // Tela de abertura: o site só faz a entrada depois do primeiro toque.
   const [started, setStarted] = useState(false)
+
+  // Quem sugeriu uma música que o Bruno aprovou recebe o aviso ao entrar.
+  useEffect(() => {
+    if (!started) return
+    const timer = window.setTimeout(() => {
+      takeApprovedNotices().then((notices) =>
+        notices.forEach((n, i) =>
+          window.setTimeout(
+            () =>
+              showToast(`Música aprovada: ${n.trackName} · ${n.artistName}`, n.artworkUrl, 6000),
+            i * 700,
+          ),
+        ),
+      )
+    }, 2500)
+    return () => window.clearTimeout(timer)
+  }, [started])
 
   // Pré-carrega as fotos para a troca ser imediata.
   useEffect(() => {
@@ -123,6 +142,8 @@ function App() {
           onSeek={music.seek}
         />
       )}
+
+      <Toaster />
     </>
   )
 }

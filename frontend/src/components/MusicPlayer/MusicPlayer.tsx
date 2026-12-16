@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Track } from '../../services/itunes'
-import { APPLE_MUSIC_PLAYLIST_URL } from '../../config/playlist'
+import { APPLE_MUSIC_PLAYLIST_URL, SUGGESTED_PLAYLIST_URL } from '../../config/playlist'
+import { SongSuggest } from '../SongSuggest/SongSuggest'
+import { API_URL } from '../../services/likesApi'
 import {
   CloseIcon,
   MutedIcon,
@@ -92,6 +94,11 @@ export function MusicPlayer({
   onSeek,
 }: Props) {
   const [open, setOpen] = useState(false)
+  // painel: playlist ou busca para sugerir uma música
+  const [suggesting, setSuggesting] = useState(false)
+  useEffect(() => {
+    if (!open) setSuggesting(false)
+  }, [open])
   const track = index !== null ? tracks[index] : null
   const isPlaying = playing && !muted
 
@@ -396,54 +403,71 @@ export function MusicPlayer({
         aria-hidden={!open}
         style={{ maxHeight: `min(440px, calc(100svh - ${barH + 16 + 12 + 64}px))` }}
       >
-        <div className="music-player__head">
-          <span>Playlist</span>
-          <span className="music-player__count">
-            {tracks.length} {tracks.length === 1 ? 'música' : 'músicas'}
-          </span>
-        </div>
-        <ul className="music-player__list" ref={listRef}>
-          {tracks.map((item, i) => {
-            const current = i === index
-            return (
-              <li key={item.previewUrl}>
+        {suggesting ? (
+          <SongSuggest onBack={() => setSuggesting(false)} />
+        ) : (
+          <>
+            <div className="music-player__head">
+              <span>Playlist</span>
+              <span className="music-player__count">
+                {tracks.length} {tracks.length === 1 ? 'música' : 'músicas'}
+              </span>
+            </div>
+            <ul className="music-player__list" ref={listRef}>
+              {tracks.map((item, i) => {
+                const current = i === index
+                return (
+                  <li key={item.previewUrl}>
+                    <button
+                      type="button"
+                      className={`music-player__track ${current ? 'is-current' : ''}`}
+                      onClick={() => onSelect(i)}
+                      aria-current={current}
+                    >
+                      {item.artworkUrl100 ? (
+                        <img src={item.artworkUrl100} alt="" width={46} height={46} />
+                      ) : (
+                        <span className="music-player__art" aria-hidden>
+                          ♪
+                        </span>
+                      )}
+                      <span className="music-player__meta">
+                        <span className="music-player__name">{item.trackName}</span>
+                        <span className="music-player__artist">{item.artistName}</span>
+                      </span>
+                      {current && isPlaying && (
+                        <span className="music-player__eq" aria-label="tocando">
+                          <i />
+                          <i />
+                          <i />
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            <div className="music-player__links">
+              <a href={APPLE_MUSIC_PLAYLIST_URL} target="_blank" rel="noreferrer">
+                Ouvir a playlist completa no Apple Music ↗
+              </a>
+              {SUGGESTED_PLAYLIST_URL && (
+                <a href={SUGGESTED_PLAYLIST_URL} target="_blank" rel="noreferrer">
+                  Músicas sugeridas pelos visitantes ↗
+                </a>
+              )}
+              {API_URL && (
                 <button
                   type="button"
-                  className={`music-player__track ${current ? 'is-current' : ''}`}
-                  onClick={() => onSelect(i)}
-                  aria-current={current}
+                  className="music-player__suggest"
+                  onClick={() => setSuggesting(true)}
                 >
-                  {item.artworkUrl100 ? (
-                    <img src={item.artworkUrl100} alt="" width={46} height={46} />
-                  ) : (
-                    <span className="music-player__art" aria-hidden>
-                      ♪
-                    </span>
-                  )}
-                  <span className="music-player__meta">
-                    <span className="music-player__name">{item.trackName}</span>
-                    <span className="music-player__artist">{item.artistName}</span>
-                  </span>
-                  {current && isPlaying && (
-                    <span className="music-player__eq" aria-label="tocando">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                  )}
+                  + Sugerir uma música
                 </button>
-              </li>
-            )
-          })}
-        </ul>
-        <a
-          className="music-player__apple"
-          href={APPLE_MUSIC_PLAYLIST_URL}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Ouvir a playlist completa no Apple Music ↗
-        </a>
+              )}
+            </div>
+          </>
+        )}
       </div>
 
       {minimal ? pill : card}

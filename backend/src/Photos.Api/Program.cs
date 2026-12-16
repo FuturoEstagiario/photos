@@ -24,8 +24,8 @@ var origins = new HashSet<string>(
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .SetIsOriginAllowed(origin => origins.Contains(origin) || previewOrigin.IsMatch(origin))
-    .WithMethods("GET", "PUT", "DELETE")
-    .WithHeaders("Content-Type")));
+    .WithMethods("GET", "POST", "PUT", "DELETE")
+    .WithHeaders("Content-Type", "X-Admin-Key")));
 
 var app = builder.Build();
 
@@ -40,5 +40,6 @@ app.UseRateLimiter();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
     .WithName("Health");
 app.MapLikeEndpoints();
+app.MapSuggestionEndpoints();
 
 app.Run();
