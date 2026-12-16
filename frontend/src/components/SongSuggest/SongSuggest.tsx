@@ -31,6 +31,7 @@ export function SongSuggest({ onBack, onPreview }: Props) {
     () => new Map([...loadSentIds()].map((id) => [id, 'pending' as const])),
   )
   const [sending, setSending] = useState<number | null>(null)
+  const sent = useRef(new Set<number>())
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -40,8 +41,13 @@ export function SongSuggest({ onBack, onPreview }: Props) {
   useEffect(() => {
     let cancelled = false
     mySuggestions().then((fromApi) => {
-      if (cancelled || fromApi.size === 0) return
-      setMine((local) => new Map([...local, ...fromApi]))
+      if (cancelled || !fromApi) return
+      // mantém o que foi enviado agora há pouco, caso a resposta tenha chegado antes
+      setMine((local) => {
+        const merged = new Map(fromApi)
+        local.forEach((status, id) => sent.current.has(id) && merged.set(id, status))
+        return merged
+      })
     })
     return () => {
       cancelled = true
@@ -141,6 +147,7 @@ export function SongSuggest({ onBack, onPreview }: Props) {
     const outcome = await suggestSong(song.trackId)
     setSending(null)
     if (outcome === 'sent' || outcome === 'already') {
+      sent.current.add(song.trackId)
       setMine((m) => new Map(m).set(song.trackId, 'pending'))
       showToast(
         outcome === 'sent' ? 'Sugestão enviada!' : 'Você já sugeriu essa música.',

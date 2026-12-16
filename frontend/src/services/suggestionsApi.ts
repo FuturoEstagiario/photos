@@ -70,18 +70,26 @@ export async function suggestSong(trackId: number): Promise<SuggestOutcome> {
   }
 }
 
-/** Músicas que este navegador já sugeriu (id → pending | approved | rejected). */
-export async function mySuggestions(): Promise<Map<number, SuggestionStatus>> {
-  if (!API_URL) return new Map()
+/**
+ * Músicas que este navegador já sugeriu (id → pending | approved | rejected).
+ * null se a API não respondeu (aí vale o que ficou salvo no navegador).
+ */
+export async function mySuggestions(): Promise<Map<number, SuggestionStatus> | null> {
+  if (!API_URL) return null
   try {
     const params = new URLSearchParams({ visitor: visitorId() })
     const response = await fetch(`${API_URL}/suggestions/mine?${params}`)
-    if (!response.ok) return new Map()
+    if (!response.ok) return null
     const rows = (await response.json()) as { trackId: number; status: SuggestionStatus }[]
-    rows.forEach((row) => rememberSent(row.trackId))
+    // a API é quem sabe: o que foi apagado de lá some daqui também
+    try {
+      localStorage.setItem(SENT_KEY, JSON.stringify(rows.map((row) => row.trackId)))
+    } catch {
+      // sem armazenamento
+    }
     return new Map(rows.map((row) => [row.trackId, row.status]))
   } catch {
-    return new Map()
+    return null
   }
 }
 
