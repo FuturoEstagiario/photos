@@ -1270,9 +1270,13 @@ export function PhotoHero({
                 (likeCount ? ` (${likeCount} curtida${likeCount === 1 ? '' : 's'})` : '')
               }
             >
-              <HeartIcon filled={liked} />
+              {/* key = foto: trocou de foto, o coração entra de novo girando */}
+              <span key={id} className="hero__like-icon">
+                <HeartIcon filled={liked} />
+              </span>
               {likeCount ? (
-                <span className="hero__like-count" aria-hidden>
+                // key = foto + total: o número sobe quando muda
+                <span key={`${id}:${likeCount}`} className="hero__like-count" aria-hidden>
                   {likeCount}
                 </span>
               ) : null}

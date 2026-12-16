@@ -323,6 +323,27 @@
   }
 }
 
+/* Troca de foto: o coração da foto nova entra girando e se acomoda. */
+.hero__like-icon {
+  display: block;
+  line-height: 0;
+  animation: heart-in 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+
+@keyframes heart-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) rotate(-25deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.15) rotate(6deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
 /* ---------- Entrada cinematográfica ----------
    A foto surge do escuro, desfocada, e o foco vai se ajustando até ficar nítida.
    Depois entram a luz em volta, o título e a legenda. Terminada a entrada
@@ -479,6 +500,22 @@
   color: rgb(255 255 255 / 0.7);
   transform: translateY(-50%);
   pointer-events: none;
+}
+
+/* o total novo sobe no lugar do antigo */
+.hero__like-count {
+  animation: like-count-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+@keyframes like-count-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-50% + 8px));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%);
+  }
 }
 
 .hero__like.is-liked .hero__like-count {
@@ -1119,4 +1156,11 @@
 
 .hero__zoom:hover {
   color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__like-icon,
+  .hero__like-count {
+    animation: none;
+  }
 }

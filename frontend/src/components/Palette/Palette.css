@@ -13,7 +13,47 @@
   border: 1px solid rgb(255 255 255 / 0.25);
   border-radius: 50%;
   cursor: pointer;
-  transition: transform 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    background-color 0.45s ease calc(var(--i, 0) * 70ms);
+  /* bolinha que aparece (foto com mais cores) cresce do nada */
+  animation: swatch-in 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--i, 0) * 70ms) backwards;
+}
+
+/* Na troca de cor cada bolinha dá um pulinho, junto com a cor nova. */
+.palette.is-wave-a .palette__swatch {
+  animation: swatch-wave-a 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--i, 0) * 70ms) backwards;
+}
+
+.palette.is-wave-b .palette__swatch {
+  animation: swatch-wave-b 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--i, 0) * 70ms) backwards;
+}
+
+@keyframes swatch-in {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes swatch-wave-a {
+  40% {
+    transform: translateY(-4px) scale(1.25);
+  }
+}
+
+@keyframes swatch-wave-b {
+  40% {
+    transform: translateY(-4px) scale(1.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .palette__swatch,
+  .palette.is-wave-a .palette__swatch,
+  .palette.is-wave-b .palette__swatch {
+    animation: none;
+    transition: none;
+  }
 }
 
 .palette__swatch:hover {
