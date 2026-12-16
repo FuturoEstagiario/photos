@@ -1,12 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
+using Photos.Application.Likes;
 
 namespace Photos.Application;
 
 public static class DependencyInjection
 {
-    // Casos de uso e serviços da camada de aplicação serão registrados aqui.
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        services.AddScoped<LikeService>();
         return services;
     }
 }
