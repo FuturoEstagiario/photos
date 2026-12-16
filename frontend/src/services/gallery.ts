@@ -65,7 +65,12 @@ export async function loadGallery(timeoutMs = 3000): Promise<Photo[]> {
   const controller = new AbortController()
   const timer = window.setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const response = await fetch(media('photos.json'), { signal: controller.signal })
+    // no-cache: o navegador sempre confere com o servidor (a lista muda quando
+    // você envia uma foto); a Vercel continua guardando e respondendo rápido
+    const response = await fetch(media('photos.json'), {
+      signal: controller.signal,
+      cache: 'no-cache',
+    })
     if (!response.ok) return []
     const body = (await response.json()) as { photos?: ManifestPhoto[] }
     return (body.photos ?? []).map((p) => ({
