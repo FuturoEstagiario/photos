@@ -10,7 +10,7 @@ import { takeApprovedNotices } from './services/suggestionsApi'
 import { isTyping } from './utils/typing'
 import { useOnline } from './hooks/useOnline'
 import { useGallery } from './hooks/useGallery'
-import { blurOf } from './config/photos'
+import { blurOf, corsFor } from './config/photos'
 import './App.css'
 
 // Usada se a busca na iTunes API falhar.
@@ -93,7 +93,9 @@ function App() {
     const nextPhoto = () => {
       if (cancelled || i >= photos.length) return
       const img = new Image()
-      img.src = photos[i++].src
+      const src = photos[i++].src
+      img.crossOrigin = corsFor(src) ?? null
+      img.src = src
       img
         .decode()
         .catch(() => {})
@@ -136,6 +138,7 @@ function App() {
     const first = photos[photoIndex] ?? photos[0]
     for (const src of [first.src, blurOf(first, 'bg'), blurOf(first, 'amb')]) {
       const img = new Image()
+      img.crossOrigin = corsFor(src) ?? null
       img.src = src
     }
   }, [galleryReady, photos, photoIndex])

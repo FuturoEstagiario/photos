@@ -18,6 +18,7 @@ builder.Services.AddPhotoRateLimits();
 builder.Services.AddSingleton<OnlineVisitors>();
 builder.Services.AddHttpClient();
 builder.Services.AddHostedService<Photos.Api.Legacy.LegacyPhotoImport>();
+builder.Services.AddHostedService<Photos.Api.Legacy.PublishOnStart>();
 
 // Só o site (produção, prévias da Vercel e desenvolvimento local) pode chamar a API.
 var previewOrigin = new Regex(@"^https://photos-[a-z0-9-]+-bruno-ad70\.vercel\.app$");

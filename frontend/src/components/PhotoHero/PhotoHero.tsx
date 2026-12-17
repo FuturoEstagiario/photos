@@ -13,7 +13,7 @@ import { HeartIcon, ZoomIcon } from '../Icons/Icons'
 import { Palette } from '../Palette/Palette'
 import { PhotoZoom } from '../PhotoZoom/PhotoZoom'
 import { SoundLine } from '../SoundLine/SoundLine'
-import { blurOf, type Photo } from '../../config/photos'
+import { blurOf, corsFor, type Photo } from '../../config/photos'
 import { PhotoInfo } from '../PhotoInfo/PhotoInfo'
 import { isTyping } from '../../utils/typing'
 import './PhotoHero.css'
@@ -1158,6 +1158,7 @@ export function PhotoHero({
                       layout(pos.current)
                     }}
                     className="hero__photo"
+                    crossOrigin={corsFor(p.src)}
                     src={p.src}
                     alt={p.alt}
                     width={p.width}
@@ -1177,6 +1178,7 @@ export function PhotoHero({
                       aria-hidden
                     >
                       <img
+                        crossOrigin={corsFor(p.src)}
                         src={p.src}
                         alt=""
                         style={{ filter: filmSwap.filter }}
