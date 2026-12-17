@@ -89,15 +89,22 @@ type Voice = {
 }
 
 /**
- * O analisador mede depois do volume escolhido: com volume baixo (o padrão é
- * 0,3 ≈ −10 dB) as reações à música quase sumiam. Lê os dados e devolve o som
- * como se estivesse no volume máximo. Mudo (ou quase): devolve false.
+ * O analisador mede depois do volume: com volume baixo (o padrão é 0,3 ≈
+ * −10 dB) as reações à música quase sumiam. Compensa só o volume ESCOLHIDO
+ * (`chosen`), não a subida da entrada nem o mudo: assim as reações sobem junto
+ * com a música ao começar e somem junto ao mutar. `level` é o volume do
+ * momento; quase zero (mudo): devolve false.
  */
-function readLevels(analyser: AnalyserNode, data: Uint8Array<ArrayBuffer>, level: number) {
+function readLevels(
+  analyser: AnalyserNode,
+  data: Uint8Array<ArrayBuffer>,
+  level: number,
+  chosen: number,
+) {
   if (level < 0.02) return false
   analyser.getByteFrequencyData(data)
   // o analisador mapeia −100…−30 dB em 0…255: cada dB vale 255/70
-  const boost = ((-20 * Math.log10(Math.min(1, level))) / 70) * 255
+  const boost = ((-20 * Math.log10(Math.min(1, Math.max(0.05, chosen)))) / 70) * 255
   if (boost > 0.5)
     for (let i = 0; i < data.length; i++) if (data[i]) data[i] = Math.min(255, data[i] + boost)
   return true
@@ -129,6 +136,10 @@ export function useBackgroundMusic(
 
   const engine = useRef<Engine | null>(null)
   const started = useRef(false)
+  // A entrada lenta (fadeSeconds) acontece uma vez só. Não dá para usar `started`:
+  // o primeiro toque dispara vários eventos (pointerdown, touchend, click) e o
+  // primeiro a terminar marca `started` antes de a rampa de entrada ser marcada.
+  const fadedIn = useRef(false)
   const mutedRef = useRef(false)
   const tracksRef = useRef<Track[] | null>(null)
   const indexRef = useRef<number | null>(null)
@@ -144,6 +155,11 @@ export function useBackgroundMusic(
   // Motor 'webaudio'
   const ctxRef = useRef<AudioContext | null>(null)
   const masterRef = useRef<GainNode | null>(null)
+  // volume escolhido (para as reações à música compensarem só ele)
+  const volumeRef = useRef(volume)
+  useEffect(() => {
+    volumeRef.current = volume
+  }, [volume])
   const analyserRef = useRef<AnalyserNode | null>(null)
   const freqData = useRef<Uint8Array<ArrayBuffer> | null>(null)
   const voiceRef = useRef<Voice | null>(null)
@@ -390,7 +406,8 @@ export function useBackgroundMusic(
         .then(() => {
           if (myToken !== token.current || mutedRef.current || ctxRef.current !== ctx) return
           setPlaying(true)
-          ramp(masterRef.current!.gain, volume, started.current ? 1 : fadeSeconds)
+          ramp(masterRef.current!.gain, volume, fadedIn.current ? 1 : fadeSeconds)
+          fadedIn.current = true
         })
         .catch((error) => {
           if (String(error?.message).startsWith('áudio bloqueado')) return
@@ -654,7 +671,7 @@ export function useBackgroundMusic(
       !data ||
       !ctx ||
       ctx.state !== 'running' ||
-      !readLevels(analyser, data, masterRef.current?.gain.value ?? 1)
+      !readLevels(analyser, data, masterRef.current?.gain.value ?? 1, volumeRef.current)
     ) {
       out.energy = 0
       out.beat = 0
@@ -672,8 +689,14 @@ export function useBackgroundMusic(
     state.previous = energy
     state.risePeak = Math.max(rise, state.risePeak * 0.997, 0.01)
     state.energyPeak = Math.max(energy, state.energyPeak * 0.999, 0.05)
-    out.energy = Math.min(1, energy / state.energyPeak)
-    out.beat = Math.min(1, rise / state.risePeak)
+    // Energia e batida são relativas ao maior som recente — no começo isso
+    // faria a música ainda baixinha da entrada já contar como 100%. Então
+    // acompanham quanto do volume escolhido já chegou: sobem junto com a
+    // entrada (e descem junto ao mutar).
+    const level = masterRef.current?.gain.value ?? 1
+    const fade = Math.min(1, level / Math.max(0.05, volumeRef.current))
+    out.energy = Math.min(1, energy / state.energyPeak) * fade
+    out.beat = Math.min(1, rise / state.risePeak) * fade
     return out
   }, [])
 
@@ -690,7 +713,7 @@ export function useBackgroundMusic(
       !data ||
       !ctx ||
       ctx.state !== 'running' ||
-      !readLevels(analyser, data, masterRef.current?.gain.value ?? 1)
+      !readLevels(analyser, data, masterRef.current?.gain.value ?? 1, volumeRef.current)
     ) {
       out.fill(0)
       return false
