@@ -1,0 +1,80 @@
+[
+  {
+    "id": "parque",
+    "file": "parque.webp",
+    "caption": "Praça do Japão",
+    "alt": "Árvores fazendo sombra sobre a grama da Praça do Japão, com prédios ao fundo"
+  },
+  {
+    "id": "pavilhao",
+    "file": "pavilhao.webp",
+    "caption": "Praça do Japão",
+    "alt": "Pavilhão japonês entre árvores e um lago na Praça do Japão, com prédios altos ao fundo"
+  },
+  {
+    "id": "casa-de-cha",
+    "file": "casa-de-cha.webp",
+    "caption": "Praça do Japão",
+    "alt": "Casa de madeira em estilo japonês ao lado de um calçamento de pedras, sob céu azul"
+  },
+  {
+    "id": "predios-batel",
+    "file": "predios-batel.webp",
+    "caption": "Curitiba",
+    "alt": "Prédios com detalhes laranja e janelas de vidro em Curitiba, com fios e postes em primeiro plano e carros estacionados"
+  },
+  {
+    "id": "quartel",
+    "file": "quartel.webp",
+    "caption": "Quartel",
+    "alt": "Avenida de um quartel com araucárias, prédio de telhado laranja e blindados expostos no gramado, sob céu azul"
+  },
+  {
+    "id": "praca-japao-lago",
+    "file": "praca-japao-lago.webp",
+    "caption": "Praça do Japão",
+    "alt": "Lago da Praça do Japão com a casa de chá ao fundo, entre árvores e prédios altos"
+  },
+  {
+    "id": "opera-de-arame",
+    "file": "opera-de-arame.webp",
+    "caption": "Ópera de Arame",
+    "alt": "Passarela de grade metálica levando à entrada iluminada da Ópera de Arame, à noite"
+  },
+  {
+    "id": "opera-lago",
+    "file": "opera-lago.webp",
+    "caption": "Ópera de Arame",
+    "alt": "Lago da antiga pedreira ao lado da Ópera de Arame, à noite, com o paredão de pedra e árvores iluminadas"
+  },
+  {
+    "id": "bar",
+    "file": "bar.webp",
+    "caption": "Bar",
+    "alt": "Interior de um bar com paredes de tijolo pintado de branco, cadeiras de fibra e um quadro colorido na parede"
+  },
+  {
+    "id": "mirante-1",
+    "file": "mirante-1.webp",
+    "caption": "Mirante",
+    "alt": "Vista do alto de um morro de pedra sobre mata fechada e a cidade ao longe, sob céu nublado"
+  },
+  {
+    "id": "mirante-2",
+    "file": "mirante-2.webp",
+    "caption": "Mirante",
+    "alt": "Rocha no topo do morro com bromélias e a mata se estendendo até o horizonte, sob nuvens carregadas"
+  },
+  {
+    "id": "serra-neblina",
+    "file": "serra-neblina.webp",
+    "caption": "Serra",
+    "alt": "Picos da serra cobertos de mata, com neblina subindo pelo vale e céu azul"
+  },
+  {
+    "id": "serra-sol",
+    "file": "serra-sol.webp",
+    "caption": "Serra",
+    "alt": "Mar de nuvens sobre a serra, com rochas e mata em primeiro plano e o sol no alto"
+  }
+]

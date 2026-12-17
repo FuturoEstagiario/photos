@@ -54,6 +54,8 @@ public interface IGalleryStore
     Task<GalleryPhoto?> FindAsync(string id, CancellationToken ct);
     /// <summary>Menor posição usada (0 se não há fotos): foto nova entra antes dela.</summary>
     Task<int> FirstPositionAsync(CancellationToken ct);
+    /// <summary>Maior posição usada (-1 se não há fotos): foto importada entra depois dela.</summary>
+    Task<int> LastPositionAsync(CancellationToken ct);
     Task AddAsync(GalleryPhoto photo, CancellationToken ct);
     Task RemoveAsync(GalleryPhoto photo, CancellationToken ct);
     /// <summary>Grava as mudanças feitas nas fotos já carregadas.</summary>

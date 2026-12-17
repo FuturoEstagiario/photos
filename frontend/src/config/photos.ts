@@ -1,7 +1,7 @@
-// Fotos do site, na ordem em que aparecem. As enviadas pela página escondida
-// vêm do armazenamento (services/gallery.ts) e entram antes destas. Para pôr
-// uma foto direto no código: coloque o arquivo em public/photos (sem
-// metadados/GPS) e inclua um item aqui.
+// Fotos de reserva: o site usa as fotos do banco (enviadas e organizadas pela
+// página escondida, services/gallery.ts). Estas só aparecem se a lista do banco
+// não carregar. Elas foram importadas para o banco com os mesmos ids (as
+// curtidas usam o id) — ver backend/src/Photos.Api/Legacy.
 
 /** Dados da câmera (só nas fotos enviadas pela página escondida). */
 export type PhotoExif = {

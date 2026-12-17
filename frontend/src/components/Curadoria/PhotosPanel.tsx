@@ -222,7 +222,7 @@ export function PhotosPanel({ apiKey, onAuthError }: Props) {
       {photos === null && !error && <p className="curadoria__empty">Carregando…</p>}
       {photos?.length === 0 && (
         <p className="curadoria__empty">
-          Nenhuma foto enviada ainda. As fotos do código continuam no site.
+          Nenhuma foto no banco. Enquanto isso, o site mostra as fotos de reserva do código.
         </p>
       )}
 
@@ -241,8 +241,7 @@ export function PhotosPanel({ apiKey, onAuthError }: Props) {
       </ol>
       {photos && photos.length > 0 && (
         <p className="photos-panel__note">
-          No site, estas aparecem nesta ordem, antes das fotos que estão no código. Mudanças chegam
-          ao site em até 30 segundos.
+          Estas são as fotos do site, nesta ordem. Mudanças chegam ao site em até 30 segundos.
         </p>
       )}
     </section>
