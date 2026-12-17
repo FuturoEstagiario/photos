@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/media/:path*",
+      "destination": "https://br-misty-sea-am6hv0yb.storage.c-5.us-east-1.aws.neon.tech/photos/:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/media/:path*",
+      "headers": [{ "key": "x-vercel-enable-rewrite-caching", "value": "1" }]
+    }
+  ]
+}

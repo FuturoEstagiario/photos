@@ -1,29 +1,74 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import DriftWall from '../DriftWall/DriftWall'
-import { PHOTOS } from '../../config/photos'
+import { wallOf, type Photo } from '../../config/photos'
 import { isTyping } from '../../utils/typing'
 import './Intro.css'
 
 type Props = {
+  /** As fotos do site. */
+  photos: Photo[]
+  /** A lista das fotos enviadas já chegou (ou cansou de esperar): pode montar o mural. */
+  ready: boolean
+  /** Tocou para entrar (antes da foto aparecer): hora de montar o carrossel. */
+  onEnter?: () => void
   /** Chamado quando a foto deve começar a aparecer. */
   onOpen: () => void
-  /** Clicaram numa foto do muro: o site abre direto nela. */
-  onPick: (index: number) => void
+  /** Clicaram numa foto do muro: o site abre direto nela (pelo id da foto). */
+  onPick: (photoId: string) => void
 }
 
 const OPEN_MS = 2400
 /** Quando a foto começa a surgir por baixo do muro (quase junto com o toque). */
 const REVEAL_AT = 150
 
-/** As fotos do site, em tamanho pequeno, para o muro da abertura. */
-// Repetidas 3 vezes para cada coluna ter fotos variadas mesmo com muitas colunas.
-const WALL_ITEMS = Array.from({ length: 3 }, () =>
-  PHOTOS.map((photo, i) => ({
-    image: photo.src.replace('/photos/', '/photos/wall/'),
-    title: photo.caption,
-    id: String(i),
-  })),
-).flat()
+/** Ordem aleatória (Fisher–Yates). */
+function shuffle<T>(list: T[]) {
+  const out = [...list]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
+/**
+ * As fotos do site, em tamanho pequeno, para o muro da abertura. Cada coluna
+ * ganha uma ordem sorteada (muda a cada visita), sem repetir foto seguida na
+ * coluna e evitando a mesma foto lado a lado. O muro reparte a lista assim:
+ * item i vai para a coluna i % colunas — então a posição (linha r, coluna c)
+ * é o item r × colunas + c.
+ */
+function wallItems(photos: Photo[], columns: number) {
+  const n = photos.length
+  const rows = Math.max(6, Math.ceil((n * 3) / columns))
+  const grid: number[][] = []
+  for (let c = 0; c < columns; c++) {
+    let best: number[] = []
+    let bestClashes = Infinity
+    // algumas tentativas para não bater com a coluna da esquerda
+    for (let attempt = 0; attempt < 8 && bestClashes > 0; attempt++) {
+      const column: number[] = []
+      while (column.length < rows) {
+        const round = shuffle(photos.map((_, i) => i))
+        // emenda de uma rodada na outra: não repete a foto de cima
+        if (n > 1 && round[0] === column[column.length - 1]) round.push(round.shift()!)
+        column.push(...round)
+      }
+      column.length = rows
+      const clashes = c === 0 ? 0 : column.filter((photo, r) => photo === grid[c - 1][r]).length
+      if (clashes < bestClashes) {
+        best = column
+        bestClashes = clashes
+      }
+    }
+    grid.push(best)
+  }
+  return Array.from({ length: rows * columns }, (_, i) => {
+    const photoIndex = grid[i % columns][Math.floor(i / columns)]
+    const photo = photos[photoIndex]
+    return { image: wallOf(photo), title: photo.caption, id: photo.id }
+  })
+}
 
 /** Tamanho dos quadros conforme a tela (celular, tablet, computador). */
 // O muro é inclinado, então o lado que fica "longe" encolhe: sobram colunas
@@ -61,8 +106,7 @@ const pickTile = (event: { target: EventTarget | null; clientX?: number; clientY
       }
     }
   }
-  const index = Number(tile?.getAttribute('data-item-id'))
-  return tile && Number.isInteger(index) ? index : null
+  return tile?.getAttribute('data-item-id') ?? null
 }
 
 /**
@@ -71,11 +115,19 @@ const pickTile = (event: { target: EventTarget | null; clientX?: number; clientY
  * sob o cursor. No toque o muro avança, se desfoca e some, e a foto aparece
  * por trás. O toque também libera o som no iPhone.
  */
-export function Intro({ onOpen, onPick }: Props) {
+export function Intro({ photos, ready, onEnter, onOpen, onPick }: Props) {
   const [opening, setOpening] = useState(false)
   const [gone, setGone] = useState(false)
   const opened = useRef(false)
   const [size, setSize] = useState(wallSize)
+  // O mural é montado uma vez, quando a lista fica pronta, e não muda mais:
+  // refazer com as fotos que chegam depois trocava tudo de lugar e travava.
+  const [wallPhotos, setWallPhotos] = useState<Photo[] | null>(null)
+  if (ready && !wallPhotos) setWallPhotos(photos)
+  const items = useMemo(
+    () => (wallPhotos ? wallItems(wallPhotos, size.columns) : []),
+    [wallPhotos, size.columns],
+  )
   useEffect(() => {
     const onResize = () => setSize(wallSize())
     window.addEventListener('resize', onResize)
@@ -88,6 +140,7 @@ export function Intro({ onOpen, onPick }: Props) {
     // clicou numa foto do muro? o site já abre nela
     const picked = event ? pickTile(event) : null
     if (picked !== null) onPick(picked)
+    onEnter?.()
     setOpening(true)
     window.setTimeout(onOpen, REVEAL_AT)
     window.setTimeout(() => setGone(true), OPEN_MS)
@@ -121,24 +174,26 @@ export function Intro({ onOpen, onPick }: Props) {
       onClick={open}
       aria-label="Abrir o site"
     >
-      <span className="intro__wall" aria-hidden>
-        <DriftWall
-          items={WALL_ITEMS}
-          {...size}
-          radius={12}
-          tilt={18}
-          turn={-16}
-          perspective={1100}
-          depth={140}
-          speed={34}
-          variance={0.45}
-          parallax={0.7}
-          lift={70}
-          fade={0.45}
-          dim={0.85}
-          overlayColor="#0c0d0b"
-        />
-      </span>
+      {wallPhotos && (
+        <span className="intro__wall" aria-hidden>
+          <DriftWall
+            items={items}
+            {...size}
+            radius={12}
+            tilt={18}
+            turn={-16}
+            perspective={1100}
+            depth={140}
+            speed={34}
+            variance={0.45}
+            parallax={0.7}
+            lift={70}
+            fade={0.45}
+            dim={0.85}
+            overlayColor="#0c0d0b"
+          />
+        </span>
+      )}
 
       <span className="intro__words" aria-hidden>
         <span className="intro__title">photos</span>

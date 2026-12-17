@@ -15,6 +15,7 @@ builder.Services
     .AddApplication()
     .AddInfrastructure(builder.Configuration);
 builder.Services.AddPhotoRateLimits();
+builder.Services.AddSingleton<OnlineVisitors>();
 
 // Só o site (produção, prévias da Vercel e desenvolvimento local) pode chamar a API.
 var previewOrigin = new Regex(@"^https://photos-[a-z0-9-]+-bruno-ad70\.vercel\.app$");
@@ -24,7 +25,7 @@ var origins = new HashSet<string>(
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .SetIsOriginAllowed(origin => origins.Contains(origin) || previewOrigin.IsMatch(origin))
-    .WithMethods("GET", "POST", "PUT", "DELETE")
+    .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
     .WithHeaders("Content-Type", "X-Curadoria-Key")));
 
 var app = builder.Build();
@@ -41,5 +42,7 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" }))
     .WithName("Health");
 app.MapLikeEndpoints();
 app.MapSuggestionEndpoints();
+app.MapOnlineEndpoints();
+app.MapGalleryEndpoints();
 
 app.Run();

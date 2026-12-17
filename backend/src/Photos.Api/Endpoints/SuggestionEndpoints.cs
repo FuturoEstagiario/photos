@@ -82,7 +82,7 @@ public static class SuggestionEndpoints
         await suggestions.DecideAsync(trackId, approve, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
 
     /// <summary>Só passa com a chave de admin (ADMIN_KEY, variável secreta no Render).</summary>
-    private static async ValueTask<object?> RequireAdminKey(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
+    internal static async ValueTask<object?> RequireAdminKey(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         var http = context.HttpContext;
         var expected = http.RequestServices.GetRequiredService<IConfiguration>()["ADMIN_KEY"];

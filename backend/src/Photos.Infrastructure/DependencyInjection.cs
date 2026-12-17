@@ -3,9 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Photos.Application.Gallery;
 using Photos.Application.Likes;
 using Photos.Application.Suggestions;
 using Photos.Infrastructure.Catalog;
+using Photos.Infrastructure.Imaging;
+using Photos.Infrastructure.Places;
+using Photos.Infrastructure.Storage;
 using Photos.Infrastructure.Persistence;
 using Photos.Infrastructure.Security;
 
@@ -28,11 +32,46 @@ public static class DependencyInjection
         services.AddScoped<ISuggestionStore, SuggestionStore>();
         services.AddHttpClient<ISongCatalog, AppleSongCatalog>(client => client.Timeout = TimeSpan.FromSeconds(8));
 
+        // Fotos enviadas pela página escondida
+        services.AddScoped<IGalleryStore, GalleryStore>();
+        services.AddSingleton<IImageProcessor, ImageSharpProcessor>();
+        // o ImageSharp guarda pouca memória de reserva (o servidor gratuito tem 512 MB)
+        SixLabors.ImageSharp.Configuration.Default.MemoryAllocator =
+            SixLabors.ImageSharp.Memory.MemoryAllocator.Create(
+                new SixLabors.ImageSharp.Memory.MemoryAllocatorOptions { MaximumPoolSizeMegabytes = 16 });
+        services.AddHttpClient<IPlaceLookup, NominatimPlaceLookup>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(6);
+            // o Nominatim pede que cada site se identifique
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("photos-site/1.0 (github.com/FuturoEstagiario/photos)");
+        });
+        AddMediaStorage(services, configuration);
+
         var secret = configuration["IP_HASH_SECRET"];
         if (string.IsNullOrWhiteSpace(secret) || secret.Length < 32)
             throw new InvalidOperationException("Defina IP_HASH_SECRET com pelo menos 32 caracteres aleatórios.");
         services.AddSingleton<IIpHasher>(new HmacIpHasher(Encoding.UTF8.GetBytes(secret)));
         return services;
+    }
+
+    /// <summary>
+    /// Armazenamento das fotos: STORAGE_ENDPOINT, STORAGE_REGION, STORAGE_BUCKET,
+    /// STORAGE_ACCESS_KEY_ID e STORAGE_SECRET_ACCESS_KEY (secretas, no Render).
+    /// Sem elas a API sobe normalmente; só enviar foto responde que falta configurar.
+    /// </summary>
+    private static void AddMediaStorage(IServiceCollection services, IConfiguration configuration)
+    {
+        var endpoint = configuration["STORAGE_ENDPOINT"];
+        var keyId = configuration["STORAGE_ACCESS_KEY_ID"];
+        var secret = configuration["STORAGE_SECRET_ACCESS_KEY"];
+        if (string.IsNullOrWhiteSpace(endpoint) || string.IsNullOrWhiteSpace(keyId) || string.IsNullOrWhiteSpace(secret))
+        {
+            services.AddSingleton<IMediaStorage, MissingMediaStorage>();
+            return;
+        }
+        var client = S3MediaStorage.CreateClient(
+            endpoint, configuration["STORAGE_REGION"] ?? "us-east-1", keyId, secret);
+        services.AddSingleton<IMediaStorage>(new S3MediaStorage(client, configuration["STORAGE_BUCKET"] ?? "photos"));
     }
 
     /// <summary>Converte "postgres://usuario:senha@host:porta/banco?sslmode=require" para o formato do Npgsql.</summary>

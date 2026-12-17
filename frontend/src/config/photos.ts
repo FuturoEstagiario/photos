@@ -1,5 +1,24 @@
-// Fotos do site, na ordem em que aparecem. Para adicionar uma foto: coloque o
-// arquivo em public/photos (sem metadados/GPS) e inclua um item aqui.
+// Fotos do site, na ordem em que aparecem. As enviadas pela página escondida
+// vêm do armazenamento (services/gallery.ts) e entram antes destas. Para pôr
+// uma foto direto no código: coloque o arquivo em public/photos (sem
+// metadados/GPS) e inclua um item aqui.
+
+/** Dados da câmera (só nas fotos enviadas pela página escondida). */
+export type PhotoExif = {
+  camera?: string
+  lens?: string
+  /** mm reais da lente */
+  focalLength?: number
+  /** mm equivalentes em câmera "full frame" (o que se costuma dizer: 24mm, 13mm…) */
+  focalLength35?: number
+  aperture?: number
+  /** "1/500" ou "2s" */
+  exposure?: string
+  iso?: number
+  /** "2026-12-10T17:42:03-03:00" (hora local de onde a foto foi tirada) */
+  takenAt?: string
+}
+
 export type Photo = {
   id: string
   src: string
@@ -9,9 +28,22 @@ export type Photo = {
   width: number
   height: number
   caption: string
-  /** Ficha técnica (por enquanto, dados de exemplo). */
+  /** Ficha técnica em uma linha. */
   meta: string
+  /** Versões prontas (nas fotos do código, saem do caminho da foto). */
+  wall?: string
+  blurBg?: string
+  blurAmb?: string
+  exif?: PhotoExif
 }
+
+/** Versão pequena para o muro da abertura. */
+export const wallOf = (photo: Photo) => photo.wall ?? photo.src.replace('/photos/', '/photos/wall/')
+
+/** Desfoque pronto: 'bg' (fundo escuro) ou 'amb' (luz em volta da foto). */
+export const blurOf = (photo: Photo, kind: 'bg' | 'amb') =>
+  (kind === 'bg' ? photo.blurBg : photo.blurAmb) ??
+  photo.src.replace('/photos/', '/photos/blur/').replace(/\.\w+$/, `-${kind}.webp`)
 
 export const PHOTOS: Photo[] = [
   {

@@ -90,6 +90,57 @@
   opacity: 0.85;
 }
 
+.hero__online {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  display: flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 7px;
+  margin: 6px 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  opacity: 0.6;
+  animation: fade-in 0.6s ease both;
+}
+
+.hero__brand {
+  position: relative;
+}
+
+.hero__online-dot {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4ade80;
+}
+
+/* onda saindo da bolinha: "ao vivo" */
+.hero__online-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: inherit;
+  animation: online-pulse 2s ease-out infinite;
+}
+
+@keyframes online-pulse {
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__online-dot::after {
+    animation: none;
+  }
+}
+
 .hero__figure {
   display: flex;
   flex-direction: column;
@@ -618,13 +669,24 @@
 
 .hero.is-entered .hero__meta {
   animation: none;
-  opacity: 0.45;
+  opacity: 1;
 }
 
 @keyframes meta-in {
   to {
-    opacity: 0.45;
+    opacity: 1;
   }
+}
+
+/* a transparência fica em cada texto: a ficha da foto (PhotoInfo) abre nítida */
+.hero__meta > .hero__nav {
+  opacity: 0.45;
+}
+
+/* Ficha da foto aberta: o bloco de baixo sobe acima das fotos do carrossel
+   (que ficam no nível 90) só enquanto ela está aberta. */
+.hero__card:has(.photo-info__panel) {
+  z-index: 100;
 }
 
 /* ---------- Ferramentas: paleta e filmes ---------- */
@@ -812,10 +874,8 @@
   white-space: nowrap;
 }
 
-.hero__meta > span:first-child {
+.hero__meta > :first-child {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* Telas largas: os controles de música ficam no canto, longe da foto

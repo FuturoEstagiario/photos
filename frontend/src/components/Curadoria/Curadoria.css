@@ -238,3 +238,251 @@
     width: 100%;
   }
 }
+
+/* ---------- seções: Músicas | Fotos ---------- */
+.curadoria__header {
+  align-items: center;
+}
+
+.curadoria__sections {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 999px;
+}
+
+.curadoria .curadoria__sections button {
+  height: 34px;
+  border: 0;
+  background: transparent;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.curadoria .curadoria__sections button.is-active {
+  background: #fff;
+  color: #111;
+}
+
+/* ---------- fotos ---------- */
+.photos-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.photos-panel__drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 1.4rem 1.2rem;
+  border: 1.5px dashed rgb(255 255 255 / 0.25);
+  border-radius: 18px;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.photos-panel__drop:hover,
+.photos-panel__drop:focus-within {
+  border-color: rgb(255 255 255 / 0.5);
+  background: rgb(255 255 255 / 0.04);
+}
+
+.photos-panel__drop input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.photos-panel__drop strong {
+  font-size: 1rem;
+}
+
+.photos-panel__drop span {
+  font-size: 0.8rem;
+  opacity: 0.55;
+}
+
+.photos-panel__queue {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photos-panel__queue li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.82rem;
+}
+
+.photos-panel__queue img {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.photos-panel__queue span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+.photos-panel__queue em {
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+.photos-panel__queue .is-sending em {
+  opacity: 1;
+  animation: photos-pulse 1.2s ease-in-out infinite;
+}
+
+.photos-panel__queue .is-done em {
+  color: #4ade80;
+  opacity: 1;
+}
+
+.photos-panel__queue .is-error em {
+  color: #ff8a80;
+  opacity: 1;
+  white-space: normal;
+  text-align: right;
+}
+
+@keyframes photos-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.curadoria .photos-panel__clear {
+  align-self: flex-start;
+  height: 30px;
+  font-size: 0.78rem;
+}
+
+.photos-panel__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photos-panel__item {
+  display: flex;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.03);
+}
+
+.photos-panel__thumb {
+  flex: none;
+}
+
+.photos-panel__thumb img {
+  display: block;
+  width: 90px;
+  height: 120px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: rgb(255 255 255 / 0.06);
+}
+
+.photos-panel__fields {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.curadoria .photos-panel__fields input {
+  height: 36px;
+  font-size: 15px;
+}
+
+.curadoria .photos-panel__fields input + input {
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+.photos-panel__exif {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  opacity: 0.55;
+  overflow-wrap: anywhere;
+}
+
+.curadoria .photos-panel__fields button {
+  align-self: flex-start;
+  height: 32px;
+  background: #fff;
+  color: #111;
+  font-weight: 600;
+}
+
+.photos-panel__actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.curadoria .photos-panel__actions button {
+  height: 32px;
+  min-width: 40px;
+  padding: 0 10px;
+}
+
+.curadoria .photos-panel__delete {
+  margin-top: auto;
+  font-size: 0.75rem;
+}
+
+.curadoria .photos-panel__delete.is-confirm {
+  border-color: #ff6b6b;
+  background: rgb(255 80 80 / 0.2);
+}
+
+.photos-panel__note {
+  margin: 0;
+  font-size: 0.78rem;
+  opacity: 0.5;
+}
+
+/* celular: setas e apagar viram uma linha embaixo */
+@media (max-width: 560px) {
+  .photos-panel__item {
+    flex-wrap: wrap;
+  }
+
+  .photos-panel__actions {
+    flex-direction: row;
+    width: 100%;
+  }
+
+  .curadoria .photos-panel__delete {
+    margin: 0 0 0 auto;
+  }
+}
