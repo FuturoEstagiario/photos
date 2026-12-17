@@ -741,6 +741,9 @@ export function PhotoHero({
         ringAnim.current = ring.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], {
           duration: AUTO_MS,
           fill: 'forwards',
+          // anda em degraus (~12 por segundo): cada passo redesenha a página, e
+          // a 60 por segundo isso pesava no celular; num anel fino não se nota
+          easing: `steps(${Math.round(AUTO_MS / 80)})`,
         })
       }
       const anim = ringAnim.current
@@ -920,6 +923,19 @@ export function PhotoHero({
     const ease = (value: number, target: number, tau: number, dt: number) =>
       value + (target - value) * (1 - Math.exp(-dt / tau))
 
+    // Último valor gravado em cada estilo: só grava de novo se mudou.
+    const written = new WeakMap<CSSStyleDeclaration, Map<string, string>>()
+    const put = (style: CSSStyleDeclaration, prop: string, value: string) => {
+      let last = written.get(style)
+      if (!last) written.set(style, (last = new Map()))
+      if (last.get(prop) === value) return
+      last.set(prop, value)
+      style.setProperty(prop, value)
+    }
+    let shadowEl: HTMLElement | null = null
+    const lightStep = minFrameMs ? 3 : 1
+    const tiltSteps = minFrameMs ? 20 : 50
+
     const loop = (now: number) => {
       if (minFrameMs && now - lastDraw < minFrameMs) {
         frame = window.requestAnimationFrame(loop)
@@ -970,20 +986,37 @@ export function PhotoHero({
       par.y = ease(par.y, reduceMotion || !screen ? 0 : screen.y, 0.6, dt)
 
       // Enquanto as fotos passam no carrossel, nada se mexe.
+      // Só grava o que mudou (arredondado): cada valor novo obriga o navegador
+      // a recalcular e redesenhar a borda iluminada, que é cara no celular.
       const frameEl = frameRef.current
       if (frameEl && !heroEl.classList.contains('is-scrolling')) {
-        frameEl.style.transform = `perspective(1100px) scale(${st.lift.toFixed(4)}) rotateX(${st.rx.toFixed(2)}deg) rotateY(${st.ry.toFixed(2)}deg)`
-        frameEl.style.setProperty('--glow', glow.toFixed(3))
-        frameEl.style.setProperty('--lx', `${(st.lx * 100).toFixed(1)}%`)
-        frameEl.style.setProperty('--ly', `${(st.ly * 100).toFixed(1)}%`)
+        const style = frameEl.style
+        put(
+          style,
+          'transform',
+          `perspective(1100px) scale(${st.lift.toFixed(3)}) rotateX(${st.rx.toFixed(2)}deg) rotateY(${st.ry.toFixed(2)}deg)`,
+        )
+        put(style, '--glow', (Math.round(glow * 50) / 50).toFixed(2))
+        // no celular a luz anda em passos de 3% (cada passo redesenha a borda)
+        put(style, '--lx', `${Math.round((st.lx * 100) / lightStep) * lightStep}%`)
+        put(style, '--ly', `${Math.round((st.ly * 100) / lightStep) * lightStep}%`)
         // Quanto mais inclinado, mais a borda acende do lado da luz.
         const tilt = Math.min(1, Math.hypot(st.rx, st.ry) / TILT_MAX)
-        frameEl.style.setProperty('--tilt', tilt.toFixed(3))
-        const shadow = frameEl.querySelector<HTMLElement>('.hero__shadow')
-        if (shadow)
-          shadow.style.transform = `translate(${(-st.ry * 0.9).toFixed(1)}px, ${(st.rx * 0.9 + (st.lift - 1) * 260).toFixed(1)}px) scale(${(0.94 + (st.lift - 1) * 1.6).toFixed(3)})`
+        put(style, '--tilt', (Math.round(tilt * tiltSteps) / tiltSteps).toFixed(2))
+        shadowEl ??= frameEl.querySelector<HTMLElement>('.hero__shadow')
+        if (shadowEl?.isConnected)
+          put(
+            shadowEl.style,
+            'transform',
+            `translate(${(-st.ry * 0.9).toFixed(1)}px, ${(st.rx * 0.9 + (st.lift - 1) * 260).toFixed(1)}px) scale(${(0.94 + (st.lift - 1) * 1.6).toFixed(3)})`,
+          )
+        else shadowEl = null
       }
-      backdropEl.style.transform = `translate3d(${(par.x * -14).toFixed(1)}px, ${(par.y * -14).toFixed(1)}px, 0) scale(1.12)`
+      put(
+        backdropEl.style,
+        'transform',
+        `translate3d(${(par.x * -14).toFixed(1)}px, ${(par.y * -14).toFixed(1)}px, 0) scale(1.12)`,
+      )
 
       // Com "reduzir movimento", dorme quando tudo assentou.
       const settled =
