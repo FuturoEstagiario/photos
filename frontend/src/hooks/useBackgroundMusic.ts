@@ -89,6 +89,21 @@ type Voice = {
 }
 
 /**
+ * O analisador mede depois do volume escolhido: com volume baixo (o padrão é
+ * 0,3 ≈ −10 dB) as reações à música quase sumiam. Lê os dados e devolve o som
+ * como se estivesse no volume máximo. Mudo (ou quase): devolve false.
+ */
+function readLevels(analyser: AnalyserNode, data: Uint8Array<ArrayBuffer>, level: number) {
+  if (level < 0.02) return false
+  analyser.getByteFrequencyData(data)
+  // o analisador mapeia −100…−30 dB em 0…255: cada dB vale 255/70
+  const boost = ((-20 * Math.log10(Math.min(1, level))) / 70) * 255
+  if (boost > 0.5)
+    for (let i = 0; i < data.length; i++) if (data[i]) data[i] = Math.min(255, data[i] + boost)
+  return true
+}
+
+/**
  * Player de música de fundo: sorteia uma faixa, começa na primeira interação
  * com a página com fade-in e, perto do fim, emenda outra com uma transição
  * suave (crossfade). Pular ou escolher uma música também faz a transição.
@@ -634,12 +649,17 @@ export function useBackgroundMusic(
     const analyser = analyserRef.current
     const data = freqData.current
     const ctx = ctxRef.current
-    if (!analyser || !data || !ctx || ctx.state !== 'running') {
+    if (
+      !analyser ||
+      !data ||
+      !ctx ||
+      ctx.state !== 'running' ||
+      !readLevels(analyser, data, masterRef.current?.gain.value ?? 1)
+    ) {
       out.energy = 0
       out.beat = 0
       return out
     }
-    analyser.getByteFrequencyData(data)
     const binHz = ctx.sampleRate / analyser.fftSize
     const from = Math.max(1, Math.round(40 / binHz))
     const to = Math.round(160 / binHz)
@@ -665,11 +685,16 @@ export function useBackgroundMusic(
     const analyser = analyserRef.current
     const data = freqData.current
     const ctx = ctxRef.current
-    if (!analyser || !data || !ctx || ctx.state !== 'running') {
+    if (
+      !analyser ||
+      !data ||
+      !ctx ||
+      ctx.state !== 'running' ||
+      !readLevels(analyser, data, masterRef.current?.gain.value ?? 1)
+    ) {
       out.fill(0)
       return false
     }
-    analyser.getByteFrequencyData(data)
     const binHz = ctx.sampleRate / analyser.fftSize
     const minHz = 40
     const maxHz = 12000
