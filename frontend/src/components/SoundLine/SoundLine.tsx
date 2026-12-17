@@ -66,7 +66,7 @@ export function SoundLine({ getSpectrum, active }: Props) {
       for (let i = 0; i < POINTS; i++) {
         // Afina nas pontas para a linha "nascer" e "morrer" no centro.
         const edge = Math.sin(((i + 1) / (POINTS + 1)) * Math.PI)
-        const amp = Math.pow(smooth[i], 1.6) * (height / 2 - 1) * edge
+        const amp = Math.pow(smooth[i], 1.25) * (height / 2 - 1) * edge
         const x = step * (i + 1)
         const y = mid + (i % 2 === 0 ? -amp : amp)
         ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2)

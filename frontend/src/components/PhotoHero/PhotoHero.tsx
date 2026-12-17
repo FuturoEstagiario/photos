@@ -910,7 +910,8 @@ export function PhotoHero({
       const { energy, beat } = getMusicPulse()
       accent = Math.max(accent * Math.exp(-dt / 0.35), beat > 0.35 ? beat : 0)
       boost.current *= Math.exp(-dt / 0.5)
-      const target = Math.min(1, energy * energy * 0.5 + accent * 0.35 + boost.current)
+      // (mais forte que antes: as reações quase não apareciam)
+      const target = Math.min(1, energy * energy * 0.4 + accent * 0.65 + boost.current)
       glow = ease(glow, target, target > glow ? 0.12 : 0.9, dt)
 
       // Alvos do cartão

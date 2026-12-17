@@ -256,8 +256,8 @@
   object-fit: fill;
   pointer-events: none;
   /* imagem já desfocada e clareada (ver blurred() no componente) */
-  opacity: calc(0.22 + var(--glow) * 0.35);
-  transform: scale(calc(1.03 + var(--glow) * 0.05));
+  opacity: calc(0.2 + var(--glow) * 0.55);
+  transform: scale(calc(1.03 + var(--glow) * 0.08));
   will-change: opacity, transform;
 }
 
@@ -440,7 +440,7 @@
 
 @keyframes ambient-in {
   to {
-    opacity: calc(0.22 + var(--glow) * 0.35);
+    opacity: calc(0.2 + var(--glow) * 0.55);
   }
 }
 
