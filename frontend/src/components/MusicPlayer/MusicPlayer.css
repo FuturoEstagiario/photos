@@ -166,8 +166,16 @@
 
 .music-player__eq i {
   width: 3px;
+  height: 100%;
   background: currentColor;
+  /* escala, não altura: animar altura recalculava a página a cada quadro */
+  transform-origin: bottom;
   animation: eq 0.9s ease-in-out infinite;
+}
+
+/* lista fechada: as barrinhas não estão à vista, então param */
+.music-player:not(.is-open) .music-player__eq i {
+  animation-play-state: paused;
 }
 
 .music-player__eq i:nth-child(2) {
@@ -181,10 +189,10 @@
 @keyframes eq {
   0%,
   100% {
-    height: 30%;
+    transform: scaleY(0.3);
   }
   50% {
-    height: 100%;
+    transform: scaleY(1);
   }
 }
 

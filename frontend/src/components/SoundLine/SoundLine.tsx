@@ -28,10 +28,15 @@ export function SoundLine({ getSpectrum, active }: Props) {
     const resize = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1)
       const rect = canvas.getBoundingClientRect()
+      size.width = rect.width
+      size.height = rect.height
       canvas.width = Math.round(rect.width * dpr)
       canvas.height = Math.round(rect.height * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }
+    // Tamanho guardado: medir a cada quadro forçava o navegador a recalcular a
+    // página no meio do quadro (logo depois da foto mudar de estilo).
+    const size = { width: 0, height: 0 }
     resize()
     const observer = new ResizeObserver(resize)
     observer.observe(canvas)
@@ -52,7 +57,7 @@ export function SoundLine({ getSpectrum, active }: Props) {
         smooth[i] += (raw[i] - smooth[i]) * (1 - Math.exp(-dt / tau))
       }
 
-      const { width, height } = canvas.getBoundingClientRect()
+      const { width, height } = size
       const mid = height / 2
       ctx.clearRect(0, 0, width, height)
       ctx.lineWidth = 1.2
