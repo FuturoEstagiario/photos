@@ -89,15 +89,22 @@ type Voice = {
 }
 
 /**
- * O analisador mede depois do volume escolhido: com volume baixo (o padrão é
- * 0,3 ≈ −10 dB) as reações à música quase sumiam. Lê os dados e devolve o som
- * como se estivesse no volume máximo. Mudo (ou quase): devolve false.
+ * O analisador mede depois do volume: com volume baixo (o padrão é 0,3 ≈
+ * −10 dB) as reações à música quase sumiam. Compensa só o volume ESCOLHIDO
+ * (`chosen`), não a subida da entrada nem o mudo: assim as reações sobem junto
+ * com a música ao começar e somem junto ao mutar. `level` é o volume do
+ * momento; quase zero (mudo): devolve false.
  */
-function readLevels(analyser: AnalyserNode, data: Uint8Array<ArrayBuffer>, level: number) {
+function readLevels(
+  analyser: AnalyserNode,
+  data: Uint8Array<ArrayBuffer>,
+  level: number,
+  chosen: number,
+) {
   if (level < 0.02) return false
   analyser.getByteFrequencyData(data)
   // o analisador mapeia −100…−30 dB em 0…255: cada dB vale 255/70
-  const boost = ((-20 * Math.log10(Math.min(1, level))) / 70) * 255
+  const boost = ((-20 * Math.log10(Math.min(1, Math.max(0.05, chosen)))) / 70) * 255
   if (boost > 0.5)
     for (let i = 0; i < data.length; i++) if (data[i]) data[i] = Math.min(255, data[i] + boost)
   return true
@@ -129,6 +136,10 @@ export function useBackgroundMusic(
 
   const engine = useRef<Engine | null>(null)
   const started = useRef(false)
+  // A entrada lenta (fadeSeconds) acontece uma vez só. Não dá para usar `started`:
+  // o primeiro toque dispara vários eventos (pointerdown, touchend, click) e o
+  // primeiro a terminar marca `started` antes de a rampa de entrada ser marcada.
+  const fadedIn = useRef(false)
   const mutedRef = useRef(false)
   const tracksRef = useRef<Track[] | null>(null)
   const indexRef = useRef<number | null>(null)
@@ -144,6 +155,11 @@ export function useBackgroundMusic(
   // Motor 'webaudio'
   const ctxRef = useRef<AudioContext | null>(null)
   const masterRef = useRef<GainNode | null>(null)
+  // volume escolhido (para as reações à música compensarem só ele)
+  const volumeRef = useRef(volume)
+  useEffect(() => {
+    volumeRef.current = volume
+  }, [volume])
   const analyserRef = useRef<AnalyserNode | null>(null)
   const freqData = useRef<Uint8Array<ArrayBuffer> | null>(null)
   const voiceRef = useRef<Voice | null>(null)
@@ -190,7 +206,13 @@ export function useBackgroundMusic(
   // ---------- Motor 'element' ----------
 
   const fadeEl = useCallback(
-    (audio: HTMLAudioElement, value: number, seconds: number, onDone?: () => void) => {
+    (
+      audio: HTMLAudioElement,
+      value: number,
+      seconds: number,
+      onDone?: () => void,
+      curve = false,
+    ) => {
       window.cancelAnimationFrame(fades.current.get(audio) ?? 0)
       if (!volumeControl) {
         onDone?.()
@@ -199,7 +221,9 @@ export function useBackgroundMusic(
       const from = audio.volume
       const startAt = performance.now()
       const step = (now: number) => {
-        const t = Math.min(1, (now - startAt) / (seconds * 1000))
+        const linear = Math.min(1, (now - startAt) / (seconds * 1000))
+        // curva (t²) na entrada da música, como no motor Web Audio
+        const t = curve ? linear * linear : linear
         audio.volume = Math.min(1, Math.max(0, from + (value - from) * t))
         if (t < 1) fades.current.set(audio, window.requestAnimationFrame(step))
         else onDone?.()
@@ -258,7 +282,9 @@ export function useBackgroundMusic(
           fadeEl(current, 0, CROSSFADE_SECONDS, () => current.pause())
           fadeEl(next, volume, CROSSFADE_SECONDS)
         } else {
-          fadeEl(next, volume, started.current ? CROSSFADE_SECONDS : fadeSeconds)
+          const entering = !fadedIn.current
+          fadedIn.current = true
+          fadeEl(next, volume, entering ? fadeSeconds : CROSSFADE_SECONDS, undefined, entering)
         }
       })
     },
@@ -283,6 +309,25 @@ export function useBackgroundMusic(
     param.cancelScheduledValues(now)
     param.setValueAtTime(param.value, now)
     param.linearRampToValueAtTime(value, now + seconds)
+  }
+
+  /**
+   * Entrada da música: sai do silêncio numa curva (volume × t²) em vez de reta.
+   * Numa reta o ouvido já percebe quase tudo no primeiro segundo (a 1 s de 6 já
+   * está a −16 dB do final); na curva o som cresce por igual até o fim. Feita de
+   * pequenas retas para que mexer no volume no meio possa cancelar o resto.
+   */
+  const rampIn = (param: AudioParam, value: number, seconds: number) => {
+    const ctx = ctxRef.current
+    if (!ctx) return
+    const now = ctx.currentTime
+    param.cancelScheduledValues(now)
+    param.setValueAtTime(0, now)
+    const parts = 24
+    for (let i = 1; i <= parts; i++) {
+      const t = i / parts
+      param.linearRampToValueAtTime(value * t * t, now + seconds * t)
+    }
   }
 
   const teardownWebAudio = () => {
@@ -390,7 +435,9 @@ export function useBackgroundMusic(
         .then(() => {
           if (myToken !== token.current || mutedRef.current || ctxRef.current !== ctx) return
           setPlaying(true)
-          ramp(masterRef.current!.gain, volume, started.current ? 1 : fadeSeconds)
+          if (fadedIn.current) ramp(masterRef.current!.gain, volume, 1)
+          else rampIn(masterRef.current!.gain, volume, fadeSeconds)
+          fadedIn.current = true
         })
         .catch((error) => {
           if (String(error?.message).startsWith('áudio bloqueado')) return
@@ -654,7 +701,7 @@ export function useBackgroundMusic(
       !data ||
       !ctx ||
       ctx.state !== 'running' ||
-      !readLevels(analyser, data, masterRef.current?.gain.value ?? 1)
+      !readLevels(analyser, data, masterRef.current?.gain.value ?? 1, volumeRef.current)
     ) {
       out.energy = 0
       out.beat = 0
@@ -672,8 +719,14 @@ export function useBackgroundMusic(
     state.previous = energy
     state.risePeak = Math.max(rise, state.risePeak * 0.997, 0.01)
     state.energyPeak = Math.max(energy, state.energyPeak * 0.999, 0.05)
-    out.energy = Math.min(1, energy / state.energyPeak)
-    out.beat = Math.min(1, rise / state.risePeak)
+    // Energia e batida são relativas ao maior som recente — no começo isso
+    // faria a música ainda baixinha da entrada já contar como 100%. Então
+    // acompanham quanto do volume escolhido já chegou: sobem junto com a
+    // entrada (e descem junto ao mutar).
+    const level = masterRef.current?.gain.value ?? 1
+    const fade = Math.min(1, level / Math.max(0.05, volumeRef.current))
+    out.energy = Math.min(1, energy / state.energyPeak) * fade
+    out.beat = Math.min(1, rise / state.risePeak) * fade
     return out
   }, [])
 
@@ -690,11 +743,17 @@ export function useBackgroundMusic(
       !data ||
       !ctx ||
       ctx.state !== 'running' ||
-      !readLevels(analyser, data, masterRef.current?.gain.value ?? 1)
+      !readLevels(analyser, data, masterRef.current?.gain.value ?? 1, volumeRef.current)
     ) {
       out.fill(0)
       return false
     }
+    // Mesma regra do pulso: a linha cresce junto com a entrada da música (o
+    // analisador mede em dB, então sem isso ela chegava quase cheia no 1º segundo).
+    const fade = Math.min(
+      1,
+      (masterRef.current?.gain.value ?? 1) / Math.max(0.05, volumeRef.current),
+    )
     const binHz = ctx.sampleRate / analyser.fftSize
     const minHz = 40
     const maxHz = 12000
@@ -705,7 +764,7 @@ export function useBackgroundMusic(
       const b1 = Math.max(b0, Math.min(data.length - 1, Math.ceil(f1 / binHz)))
       let max = 0
       for (let b = b0; b <= b1; b++) max = Math.max(max, data[b])
-      out[k] = max / 255
+      out[k] = (max / 255) * fade
     }
     return true
   }, [])
