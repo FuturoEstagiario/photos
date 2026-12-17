@@ -13,7 +13,7 @@ import { HeartIcon, ZoomIcon } from '../Icons/Icons'
 import { Palette } from '../Palette/Palette'
 import { PhotoZoom } from '../PhotoZoom/PhotoZoom'
 import { SoundLine } from '../SoundLine/SoundLine'
-import { blurOf, type Photo } from '../../config/photos'
+import { blurOf, corsFor, type Photo } from '../../config/photos'
 import { PhotoInfo } from '../PhotoInfo/PhotoInfo'
 import { isTyping } from '../../utils/typing'
 import './PhotoHero.css'
@@ -275,16 +275,36 @@ export function PhotoHero({
   // As cores de cada foto são lidas uma vez só e guardadas (ler pixels no fim
   // de cada passada travava o último quadro da animação).
   const colorCache = useRef(new Map<string, { glow: string; palette: string[] }>())
-  const readColors = (img: HTMLImageElement | null | undefined) => {
-    if (!img?.complete || !img.naturalWidth) return
-    let colors = colorCache.current.get(img.src)
-    if (!colors) {
-      colors = { glow: averageColor(img), palette: dominantColors(img) }
-      colorCache.current.set(img.src, colors)
-    }
+  // foto parada no centro (para não pintar as cores de uma foto que já passou)
+  const settledRef = useRef(index)
+  const showColors = (colors: { glow: string; palette: string[] }) => {
     heroRef.current?.style.setProperty('--glow-color', colors.glow)
     setPalette(colors.palette)
+  }
+  const readColors = (img: HTMLImageElement | null | undefined) => {
+    if (!img?.complete || !img.naturalWidth) return
+    // a foto já está na tela: a entrada não espera pelas cores
     setLoaded(true)
+    const src = img.src
+    const cached = colorCache.current.get(src)
+    if (cached) return showColors(cached)
+    if (!corsFor(src)) {
+      const colors = { glow: averageColor(img), palette: dominantColors(img) }
+      colorCache.current.set(src, colors)
+      return showColors(colors)
+    }
+    // Foto de outro endereço (prévia de testes): o navegador só deixa ler as
+    // cores de uma cópia pedida com CORS. Ela vai num endereço próprio
+    // (?cores) para não reaproveitar a cópia comum já guardada no cache — com
+    // a cópia comum o navegador bloqueava a foto. Se falhar, só a paleta some.
+    const copy = new Image()
+    copy.crossOrigin = 'anonymous'
+    copy.onload = () => {
+      const colors = { glow: averageColor(copy), palette: dominantColors(copy) }
+      colorCache.current.set(src, colors)
+      if (photoRefs.current[settledRef.current]?.src === src) showColors(colors)
+    }
+    copy.src = `${src}${src.includes('?') ? '&' : '?'}cores`
   }
   // ---------- Carrossel em profundidade ----------
   // Inspirado no Depth Carousel do React Bits: as fotos ficam em fila, uma atrás
@@ -298,6 +318,9 @@ export function PhotoHero({
   const slideRefs = useRef<(HTMLDivElement | null)[]>([])
   const tintRefs = useRef<(HTMLSpanElement | null)[]>([])
   const [settled, setSettled] = useState(index)
+  useEffect(() => {
+    settledRef.current = settled
+  }, [settled])
   const indexRef = useRef(index)
   // indexRef acompanha o índice que o próprio carrossel escolheu; ver o efeito
   // "mudou de fora" mais abaixo.

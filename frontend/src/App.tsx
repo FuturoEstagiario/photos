@@ -93,7 +93,8 @@ function App() {
     const nextPhoto = () => {
       if (cancelled || i >= photos.length) return
       const img = new Image()
-      img.src = photos[i++].src
+      const src = photos[i++].src
+      img.src = src
       img
         .decode()
         .catch(() => {})

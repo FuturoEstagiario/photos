@@ -37,6 +37,21 @@ export type Photo = {
   exif?: PhotoExif
 }
 
+/**
+ * Foto vinda de outro endereço (a prévia de testes lê direto do armazenamento
+ * do Neon): pedir com CORS, senão o navegador não deixa ler as cores (paleta e
+ * luz). No site principal as fotos vêm do próprio endereço (/media).
+ */
+export const corsFor = (src: string) => {
+  try {
+    return new URL(src, window.location.href).origin === window.location.origin
+      ? undefined
+      : ('anonymous' as const)
+  } catch {
+    return undefined
+  }
+}
+
 /** Versão pequena para o muro da abertura. */
 export const wallOf = (photo: Photo) => photo.wall ?? photo.src.replace('/photos/', '/photos/wall/')
 
