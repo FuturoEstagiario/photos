@@ -206,7 +206,13 @@ export function useBackgroundMusic(
   // ---------- Motor 'element' ----------
 
   const fadeEl = useCallback(
-    (audio: HTMLAudioElement, value: number, seconds: number, onDone?: () => void) => {
+    (
+      audio: HTMLAudioElement,
+      value: number,
+      seconds: number,
+      onDone?: () => void,
+      curve = false,
+    ) => {
       window.cancelAnimationFrame(fades.current.get(audio) ?? 0)
       if (!volumeControl) {
         onDone?.()
@@ -215,7 +221,9 @@ export function useBackgroundMusic(
       const from = audio.volume
       const startAt = performance.now()
       const step = (now: number) => {
-        const t = Math.min(1, (now - startAt) / (seconds * 1000))
+        const linear = Math.min(1, (now - startAt) / (seconds * 1000))
+        // curva (t²) na entrada da música, como no motor Web Audio
+        const t = curve ? linear * linear : linear
         audio.volume = Math.min(1, Math.max(0, from + (value - from) * t))
         if (t < 1) fades.current.set(audio, window.requestAnimationFrame(step))
         else onDone?.()
@@ -274,7 +282,9 @@ export function useBackgroundMusic(
           fadeEl(current, 0, CROSSFADE_SECONDS, () => current.pause())
           fadeEl(next, volume, CROSSFADE_SECONDS)
         } else {
-          fadeEl(next, volume, started.current ? CROSSFADE_SECONDS : fadeSeconds)
+          const entering = !fadedIn.current
+          fadedIn.current = true
+          fadeEl(next, volume, entering ? fadeSeconds : CROSSFADE_SECONDS, undefined, entering)
         }
       })
     },
@@ -299,6 +309,25 @@ export function useBackgroundMusic(
     param.cancelScheduledValues(now)
     param.setValueAtTime(param.value, now)
     param.linearRampToValueAtTime(value, now + seconds)
+  }
+
+  /**
+   * Entrada da música: sai do silêncio numa curva (volume × t²) em vez de reta.
+   * Numa reta o ouvido já percebe quase tudo no primeiro segundo (a 1 s de 6 já
+   * está a −16 dB do final); na curva o som cresce por igual até o fim. Feita de
+   * pequenas retas para que mexer no volume no meio possa cancelar o resto.
+   */
+  const rampIn = (param: AudioParam, value: number, seconds: number) => {
+    const ctx = ctxRef.current
+    if (!ctx) return
+    const now = ctx.currentTime
+    param.cancelScheduledValues(now)
+    param.setValueAtTime(0, now)
+    const parts = 24
+    for (let i = 1; i <= parts; i++) {
+      const t = i / parts
+      param.linearRampToValueAtTime(value * t * t, now + seconds * t)
+    }
   }
 
   const teardownWebAudio = () => {
@@ -406,7 +435,8 @@ export function useBackgroundMusic(
         .then(() => {
           if (myToken !== token.current || mutedRef.current || ctxRef.current !== ctx) return
           setPlaying(true)
-          ramp(masterRef.current!.gain, volume, fadedIn.current ? 1 : fadeSeconds)
+          if (fadedIn.current) ramp(masterRef.current!.gain, volume, 1)
+          else rampIn(masterRef.current!.gain, volume, fadeSeconds)
           fadedIn.current = true
         })
         .catch((error) => {
@@ -718,6 +748,12 @@ export function useBackgroundMusic(
       out.fill(0)
       return false
     }
+    // Mesma regra do pulso: a linha cresce junto com a entrada da música (o
+    // analisador mede em dB, então sem isso ela chegava quase cheia no 1º segundo).
+    const fade = Math.min(
+      1,
+      (masterRef.current?.gain.value ?? 1) / Math.max(0.05, volumeRef.current),
+    )
     const binHz = ctx.sampleRate / analyser.fftSize
     const minHz = 40
     const maxHz = 12000
@@ -728,7 +764,7 @@ export function useBackgroundMusic(
       const b1 = Math.max(b0, Math.min(data.length - 1, Math.ceil(f1 / binHz)))
       let max = 0
       for (let b = b0; b <= b1; b++) max = Math.max(max, data[b])
-      out[k] = max / 255
+      out[k] = (max / 255) * fade
     }
     return true
   }, [])
