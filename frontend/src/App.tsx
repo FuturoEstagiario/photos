@@ -10,6 +10,7 @@ import { takeApprovedNotices } from './services/suggestionsApi'
 import { isTyping } from './utils/typing'
 import { useOnline } from './hooks/useOnline'
 import { useGallery } from './hooks/useGallery'
+import { blurOf } from './config/photos'
 import './App.css'
 
 // Usada se a busca na iTunes API falhar.
@@ -42,7 +43,7 @@ function App() {
   })
 
   // Galeria: foto atual, com volta ao início depois da última.
-  const photos = useGallery()
+  const { photos, ready: galleryReady } = useGallery()
   const [photoIndex, setPhotoIndex] = useState(0)
   // Chegaram as fotos enviadas (entram antes das do código): continua na mesma foto.
   const shownPhotos = useRef(photos)
@@ -78,13 +79,32 @@ function App() {
     return () => window.clearTimeout(timer)
   }, [started])
 
-  // Pré-carrega as fotos para a troca ser imediata.
+  // Pré-carrega as fotos para a troca ser imediata — só depois de entrar e
+  // uma por vez, quando o navegador está livre (na abertura, travava o mural).
   useEffect(() => {
-    photos.forEach((p) => {
+    if (!started) return
+    let cancelled = false
+    let i = 0
+    // requestIdleCallback não existe no Safari: lá, espera um pouco
+    const idle = (fn: () => void) =>
+      typeof window.requestIdleCallback === 'function'
+        ? window.requestIdleCallback(fn, { timeout: 2000 })
+        : setTimeout(fn, 200)
+    const nextPhoto = () => {
+      if (cancelled || i >= photos.length) return
       const img = new Image()
-      img.src = p.src
-    })
-  }, [photos])
+      img.src = photos[i++].src
+      img
+        .decode()
+        .catch(() => {})
+        .finally(() => idle(nextPhoto))
+    }
+    const start = window.setTimeout(() => idle(nextPhoto), 800)
+    return () => {
+      cancelled = true
+      window.clearTimeout(start)
+    }
+  }, [started, photos])
 
   // Atalhos de teclado: espaço ou M liga/desliga o som, N pula a música.
   // (← e → trocam de foto: ficam com a própria galeria.)
@@ -106,6 +126,20 @@ function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [muted, playing, setMuted, next])
 
+  // O carrossel fica escondido atrás da abertura e só monta no toque para
+  // entrar: montar antes (junto com o mural, ou depois) congelava o mural, que
+  // anda por JavaScript; durante a saída, a animação é do próprio navegador.
+  // A primeira foto já fica baixada para aparecer na hora.
+  const [entering, setEntering] = useState(false)
+  useEffect(() => {
+    if (!galleryReady) return
+    const first = photos[photoIndex] ?? photos[0]
+    for (const src of [first.src, blurOf(first, 'bg'), blurOf(first, 'amb')]) {
+      const img = new Image()
+      img.src = src
+    }
+  }, [galleryReady, photos, photoIndex])
+
   const onVolume = (value: number) => {
     changeVolume(value)
     // mexeu no volume com o som desligado: liga de novo
@@ -114,20 +148,35 @@ function App() {
   return (
     <>
       <main>
-        <PhotoHero
-          photos={photos}
-          index={photoIndex}
-          onSelect={setPhotoIndex}
-          musicOn={music.playing && !music.muted}
-          title="photos"
-          getMusicPulse={music.getMusicPulse}
-          getSpectrum={music.getSpectrum}
-          started={started}
-          online={online}
-        />
+        {(entering || started) && (
+          <PhotoHero
+            photos={photos}
+            index={photoIndex}
+            onSelect={setPhotoIndex}
+            musicOn={music.playing && !music.muted}
+            title="photos"
+            getMusicPulse={music.getMusicPulse}
+            getSpectrum={music.getSpectrum}
+            started={started}
+            online={online}
+          />
+        )}
       </main>
 
-      <Intro photos={photos} onOpen={() => setStarted(true)} onPick={setPhotoIndex} />
+      <Intro
+        photos={photos}
+        ready={galleryReady}
+        onEnter={() => setEntering(true)}
+        onOpen={() => setStarted(true)}
+        onPick={(id) =>
+          setPhotoIndex(
+            Math.max(
+              0,
+              photos.findIndex((p) => p.id === id),
+            ),
+          )
+        }
+      />
 
       {started && music.current && music.playing && !music.muted && (
         <a

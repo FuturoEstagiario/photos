@@ -23,6 +23,8 @@
   position: absolute;
   inset: 0;
   display: block;
+  /* o mural entra quando a lista das fotos está pronta (até ~1,2 s) */
+  animation: intro-wall-in 0.9s ease both;
   transition:
     transform 1.9s cubic-bezier(0.45, 0, 0.2, 1),
     filter 1.9s cubic-bezier(0.45, 0, 0.2, 1);
@@ -140,4 +142,10 @@
 /* a tinta escura sobre os quadros em repouso fica mais leve que no original */
 .intro .drift-wall__overlay {
   opacity: 0.22;
+}
+
+@keyframes intro-wall-in {
+  from {
+    opacity: 0;
+  }
 }

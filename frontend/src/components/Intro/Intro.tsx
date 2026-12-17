@@ -5,12 +5,16 @@ import { isTyping } from '../../utils/typing'
 import './Intro.css'
 
 type Props = {
-  /** As fotos do site, na mesma ordem da galeria (o índice escolhido vale para ela). */
+  /** As fotos do site. */
   photos: Photo[]
+  /** A lista das fotos enviadas já chegou (ou cansou de esperar): pode montar o mural. */
+  ready: boolean
+  /** Tocou para entrar (antes da foto aparecer): hora de montar o carrossel. */
+  onEnter?: () => void
   /** Chamado quando a foto deve começar a aparecer. */
   onOpen: () => void
-  /** Clicaram numa foto do muro: o site abre direto nela. */
-  onPick: (index: number) => void
+  /** Clicaram numa foto do muro: o site abre direto nela (pelo id da foto). */
+  onPick: (photoId: string) => void
 }
 
 const OPEN_MS = 2400
@@ -62,7 +66,7 @@ function wallItems(photos: Photo[], columns: number) {
   return Array.from({ length: rows * columns }, (_, i) => {
     const photoIndex = grid[i % columns][Math.floor(i / columns)]
     const photo = photos[photoIndex]
-    return { image: wallOf(photo), title: photo.caption, id: String(photoIndex) }
+    return { image: wallOf(photo), title: photo.caption, id: photo.id }
   })
 }
 
@@ -102,8 +106,7 @@ const pickTile = (event: { target: EventTarget | null; clientX?: number; clientY
       }
     }
   }
-  const index = Number(tile?.getAttribute('data-item-id'))
-  return tile && Number.isInteger(index) ? index : null
+  return tile?.getAttribute('data-item-id') ?? null
 }
 
 /**
@@ -112,12 +115,19 @@ const pickTile = (event: { target: EventTarget | null; clientX?: number; clientY
  * sob o cursor. No toque o muro avança, se desfoca e some, e a foto aparece
  * por trás. O toque também libera o som no iPhone.
  */
-export function Intro({ photos, onOpen, onPick }: Props) {
+export function Intro({ photos, ready, onEnter, onOpen, onPick }: Props) {
   const [opening, setOpening] = useState(false)
   const [gone, setGone] = useState(false)
   const opened = useRef(false)
   const [size, setSize] = useState(wallSize)
-  const items = useMemo(() => wallItems(photos, size.columns), [photos, size.columns])
+  // O mural é montado uma vez, quando a lista fica pronta, e não muda mais:
+  // refazer com as fotos que chegam depois trocava tudo de lugar e travava.
+  const [wallPhotos, setWallPhotos] = useState<Photo[] | null>(null)
+  if (ready && !wallPhotos) setWallPhotos(photos)
+  const items = useMemo(
+    () => (wallPhotos ? wallItems(wallPhotos, size.columns) : []),
+    [wallPhotos, size.columns],
+  )
   useEffect(() => {
     const onResize = () => setSize(wallSize())
     window.addEventListener('resize', onResize)
@@ -130,6 +140,7 @@ export function Intro({ photos, onOpen, onPick }: Props) {
     // clicou numa foto do muro? o site já abre nela
     const picked = event ? pickTile(event) : null
     if (picked !== null) onPick(picked)
+    onEnter?.()
     setOpening(true)
     window.setTimeout(onOpen, REVEAL_AT)
     window.setTimeout(() => setGone(true), OPEN_MS)
@@ -163,24 +174,26 @@ export function Intro({ photos, onOpen, onPick }: Props) {
       onClick={open}
       aria-label="Abrir o site"
     >
-      <span className="intro__wall" aria-hidden>
-        <DriftWall
-          items={items}
-          {...size}
-          radius={12}
-          tilt={18}
-          turn={-16}
-          perspective={1100}
-          depth={140}
-          speed={34}
-          variance={0.45}
-          parallax={0.7}
-          lift={70}
-          fade={0.45}
-          dim={0.85}
-          overlayColor="#0c0d0b"
-        />
-      </span>
+      {wallPhotos && (
+        <span className="intro__wall" aria-hidden>
+          <DriftWall
+            items={items}
+            {...size}
+            radius={12}
+            tilt={18}
+            turn={-16}
+            perspective={1100}
+            depth={140}
+            speed={34}
+            variance={0.45}
+            parallax={0.7}
+            lift={70}
+            fade={0.45}
+            dim={0.85}
+            overlayColor="#0c0d0b"
+          />
+        </span>
+      )}
 
       <span className="intro__words" aria-hidden>
         <span className="intro__title">photos</span>
