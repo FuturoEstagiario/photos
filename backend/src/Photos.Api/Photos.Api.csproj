@@ -15,4 +15,9 @@
     <ProjectReference Include="..\Photos.Infrastructure\Photos.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- lista das fotos que estavam no código do site (importação única) -->
+    <Content Update="Legacy/legacy-photos.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

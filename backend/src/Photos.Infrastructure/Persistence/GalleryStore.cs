@@ -18,6 +18,9 @@ public sealed class GalleryStore(PhotosDbContext db) : IGalleryStore
     public async Task<int> FirstPositionAsync(CancellationToken ct) =>
         await db.GalleryPhotos.MinAsync(p => (int?)p.Position, ct) ?? 0;
 
+    public async Task<int> LastPositionAsync(CancellationToken ct) =>
+        await db.GalleryPhotos.MaxAsync(p => (int?)p.Position, ct) ?? -1;
+
     public async Task AddAsync(GalleryPhoto photo, CancellationToken ct)
     {
         db.GalleryPhotos.Add(photo);

@@ -94,5 +94,8 @@ export async function loadGallery(timeoutMs = 3000): Promise<Photo[]> {
   }
 }
 
-/** As enviadas primeiro, depois as do código. */
-export const withGallery = (uploaded: Photo[]) => [...uploaded, ...PHOTOS]
+/**
+ * As fotos do site vêm do banco (painel). As do código só aparecem se a lista
+ * do banco não carregar ou estiver vazia — ficam de reserva.
+ */
+export const withGallery = (uploaded: Photo[]) => (uploaded.length ? uploaded : PHOTOS)

@@ -72,6 +72,39 @@ public sealed class GalleryService(
         return GalleryPhotoView.From(photo);
     }
 
+    /// <summary>
+    /// Traz uma foto que estava no código do site, mantendo o id (as curtidas
+    /// usam o id). Entra depois das que já existem. False se o id já existe.
+    /// </summary>
+    public async Task<bool> ImportAsync(
+        string id, string caption, string alt, Stream original, bool publish, CancellationToken ct)
+    {
+        if (await store.FindAsync(id, ct) is not null) return false;
+        var processed = await images.ProcessAsync(original, ct);
+        string Key(string variant) => $"photos/{id}/{variant}.webp";
+        foreach (var (variant, bytes) in processed.Variants)
+            await media.PutAsync(Key(variant), bytes, "image/webp", ImageCache, ct);
+
+        var photo = new GalleryPhoto(
+            id,
+            Clean(caption, 80) ?? string.Empty,
+            Clean(alt, 300) ?? caption,
+            processed.Width,
+            processed.Height,
+            await store.LastPositionAsync(ct) + 1,
+            new PhotoKeys(
+                Key(PhotoVariants.Image),
+                Key(PhotoVariants.Thumb),
+                Key(PhotoVariants.Wall),
+                Key(PhotoVariants.BlurBg),
+                Key(PhotoVariants.BlurAmb)),
+            processed.Exif,
+            clock.GetUtcNow());
+        await store.AddAsync(photo, ct);
+        if (publish) await PublishAsync(ct);
+        return true;
+    }
+
     public async Task<GalleryPhotoView?> DescribeAsync(string id, string? caption, string? alt, CancellationToken ct)
     {
         var photo = await store.FindAsync(id, ct);
