@@ -1070,14 +1070,15 @@
 /* ---------- Cartão (referência: Holo Card do React Bits) ---------- */
 
 /* Sombra embaixo do cartão: se afasta quando ele "levanta" e corre para o lado
-   oposto da inclinação. Desfoque fixo; só o transform muda. */
+   oposto da inclinação. Só o transform muda. */
 .hero__shadow {
   position: absolute;
-  inset: 10% 7% -4%;
+  /* sombra pronta (box-shadow) em vez de filter: blur, que a placa de vídeo
+     refazia a cada quadro. O elemento encolhe 60px e a sombra cresce 60px: o
+     miolo vazio fica sempre atrás da foto. */
+  inset: calc(10% + 60px) calc(7% + 60px) calc(60px - 4%);
   z-index: -2;
-  border-radius: var(--radius);
-  background: rgb(0 0 0 / 0.5);
-  filter: blur(26px);
+  box-shadow: 0 0 52px 60px rgb(0 0 0 / 0.5);
   pointer-events: none;
   will-change: transform;
 }
