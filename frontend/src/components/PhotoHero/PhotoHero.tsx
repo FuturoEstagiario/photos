@@ -16,6 +16,12 @@ import { PhotoZoom } from '../PhotoZoom/PhotoZoom'
 import { SoundLine } from '../SoundLine/SoundLine'
 import { blurOf, corsFor, type Photo } from '../../config/photos'
 import { PhotoInfo } from '../PhotoInfo/PhotoInfo'
+import {
+  TRANSITIONS,
+  playTransition,
+  usesWebGL,
+  type TransitionId,
+} from '../PhotoTransition/transitions'
 import { isTyping } from '../../utils/typing'
 import './PhotoHero.css'
 
@@ -117,6 +123,59 @@ function dominantColors(img: HTMLImageElement, count = 5) {
 }
 
 /** "Filmes": jeitos de revelar a foto, só com filtros de cor. */
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const TRANSITION_KEY = 'photos:transicao'
+const readTransition = (): TransitionId => {
+  try {
+    const saved = localStorage.getItem(TRANSITION_KEY)
+    return TRANSITIONS.some((t) => t.id === saved) ? (saved as TransitionId) : 'carrossel'
+  } catch {
+    return 'carrossel'
+  }
+}
+
+/**
+ * Cópias das fotos que a WebGL pode ler. No site principal as fotos vêm do
+ * próprio endereço: serve a própria foto da tela. De outro endereço (prévia de
+ * testes), uma cópia pedida com CORS no mesmo endereço da paleta (?cores).
+ */
+const fxCopies = new Map<string, Promise<HTMLImageElement | null>>()
+function fxSource(img: HTMLImageElement | null | undefined, webgl: boolean) {
+  if (!img?.complete || !img.naturalWidth) return Promise.resolve(null)
+  if (!webgl || !corsFor(img.src)) return Promise.resolve(img)
+  const src = img.src
+  let copy = fxCopies.get(src)
+  if (!copy) {
+    copy = new Promise((resolve) => {
+      const c = new Image()
+      c.crossOrigin = 'anonymous'
+      c.onload = () => resolve(c)
+      c.onerror = () => resolve(null)
+      c.src = `${src}${src.includes('?') ? '&' : '?'}cores`
+    })
+    fxCopies.set(src, copy)
+  }
+  return copy
+}
+
+/** Dois quadros se cruzando: "transição". */
+const TransitionIcon = () => (
+  <svg
+    width="13"
+    height="13"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.6"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    <rect x="3" y="3" width="12" height="12" rx="2.5" />
+    <rect x="9" y="9" width="12" height="12" rx="2.5" opacity="0.55" />
+  </svg>
+)
+
 const FILMS = [
   { id: 'original', label: 'Original', filter: 'none' },
   {
@@ -318,6 +377,18 @@ export function PhotoHero({
   const slideRefs = useRef<(HTMLDivElement | null)[]>([])
   const tintRefs = useRef<(HTMLSpanElement | null)[]>([])
   const [settled, setSettled] = useState(index)
+  // ---------- Transições (React Bits) ----------
+  const [transition, setTransitionState] = useState<TransitionId>(readTransition)
+  const transitionRef = useRef(transition)
+  const [fx, setFx] = useState<{
+    id: number
+    kind: TransitionId
+    from: number
+    to: number
+    dir: number
+  } | null>(null)
+  const fxCount = useRef(0)
+  const fxCanvasRef = useRef<HTMLCanvasElement | null>(null)
   useEffect(() => {
     settledRef.current = settled
   }, [settled])
@@ -408,6 +479,25 @@ export function PhotoHero({
   // passa mais uma foto, em vez de repetir a mesma).
   const tweenTarget = useRef<number | null>(null)
   const tweenTo = (target: number, ms = 750) => {
+    // Transição escolhida (que não seja o carrossel): a fila pula direto para a
+    // foto nova e o efeito é desenhado por cima dela. Só a partir de uma foto
+    // parada — no meio de um arraste, o carrossel termina o movimento.
+    const kind = transitionRef.current
+    const still =
+      Math.abs(pos.current - Math.round(pos.current)) < 0.001 && tweenTarget.current === null
+    if (kind !== 'carrossel' && still && !reducedMotion()) {
+      const fromIndex = focusOf(pos.current)
+      const toIndex = focusOf(target)
+      if (fromIndex === toIndex) return
+      window.cancelAnimationFrame(tween.current)
+      const dir = Math.sign(target - pos.current) || 1
+      notify(toIndex)
+      pos.current = toIndex
+      layout(pos.current)
+      setFx({ id: ++fxCount.current, kind, from: fromIndex, to: toIndex, dir })
+      setSettled(toIndex)
+      return
+    }
     window.cancelAnimationFrame(tween.current)
     tweenTarget.current = target
     heroRef.current?.classList.add('is-scrolling')
@@ -444,6 +534,81 @@ export function PhotoHero({
   const base = () => tweenTarget.current ?? Math.round(pos.current)
   const goNext = () => tweenTo(base() + 1)
   const goPrev = () => tweenTo(base() - 1)
+
+  // Escolheu outra transição: guarda e já mostra ela passando para a próxima.
+  const [fxPickOpen, setFxPickOpen] = useState(false)
+  const fxPickRef = useRef<HTMLDivElement>(null)
+  const chooseTransition = (id: TransitionId) => {
+    transitionRef.current = id
+    setTransitionState(id)
+    setFxPickOpen(false)
+    try {
+      localStorage.setItem(TRANSITION_KEY, id)
+    } catch {
+      // navegação privada: vale só nesta visita
+    }
+    if (total > 1) goNext()
+  }
+  useEffect(() => {
+    if (!fxPickOpen) return
+    const close = (event: Event) => {
+      if (
+        event instanceof KeyboardEvent
+          ? event.key === 'Escape'
+          : !fxPickRef.current?.contains(event.target as Node)
+      )
+        setFxPickOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [fxPickOpen])
+
+  // Efeitos da WebGL numa prévia de testes: deixa prontas as cópias da foto
+  // atual e das vizinhas, para a troca começar sem esperar.
+  useEffect(() => {
+    if (!usesWebGL(transition) || total < 2) return
+    for (const step of [0, 1, -1])
+      void fxSource(photoRefs.current[(settled + step + total) % total], true)
+  }, [settled, transition, total])
+
+  // Toca a transição por cima da foto nova (o canvas nasce dentro dela).
+  useLayoutEffect(() => {
+    if (!fx) return
+    let alive = true
+    let cancel = () => {}
+    const end = () => {
+      if (alive) setFx((current) => (current?.id === fx.id ? null : current))
+    }
+    const canvas = fxCanvasRef.current
+    if (!canvas) {
+      end()
+      return
+    }
+    const webgl = usesWebGL(fx.kind)
+    const timeout = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 800))
+    void Promise.race([
+      Promise.all([
+        fxSource(photoRefs.current[fx.from], webgl),
+        fxSource(photoRefs.current[fx.to], webgl),
+      ]),
+      timeout,
+    ]).then((pair) => {
+      if (!alive) return
+      const [from, to] = pair ?? [null, null]
+      // foto nova ainda carregando (ou sem permissão): troca sem efeito
+      if (!from || !to) return end()
+      canvas.parentElement?.classList.add('is-on')
+      cancel = playTransition(canvas, from, to, fx.kind, fx.dir, end)
+    })
+    return () => {
+      alive = false
+      cancel()
+    }
+  }, [fx])
 
   // Índice mudou de fora (ex.: clicaram numa foto do muro da abertura): pula
   // direto para ela, sem animação (a abertura ainda cobre a tela).
@@ -1265,6 +1430,14 @@ export function PhotoHero({
                       <span className="hero__film-streak" />
                     </span>
                   )}
+                  {/* Transição escolhida, desenhada por cima da foto nova. Até o
+                    efeito começar, a foto antiga fica parada no lugar. */}
+                  {active && fx && fx.to === i && (
+                    <span key={fx.id} className="hero__fx" aria-hidden>
+                      <img src={photos[fx.from]?.src} alt="" draggable={false} />
+                      <canvas ref={fxCanvasRef} />
+                    </span>
+                  )}
                   {active && (
                     <>
                       <span className="hero__glow" aria-hidden />
@@ -1401,6 +1574,36 @@ export function PhotoHero({
                   {f.label}
                 </button>
               ))}
+            </div>
+            <div className="hero__fxpick" ref={fxPickRef}>
+              <button
+                type="button"
+                className="hero__fxpick-button"
+                aria-haspopup="listbox"
+                aria-expanded={fxPickOpen}
+                aria-label={`Transição entre as fotos: ${TRANSITIONS.find((t) => t.id === transition)?.label}`}
+                onClick={() => setFxPickOpen((open) => !open)}
+              >
+                <TransitionIcon />
+                {TRANSITIONS.find((t) => t.id === transition)?.label}
+              </button>
+              {fxPickOpen && (
+                <ul className="hero__fxpick-list" role="listbox" aria-label="Transição">
+                  {TRANSITIONS.map((t) => (
+                    <li key={t.id}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={t.id === transition}
+                        className={t.id === transition ? 'is-active' : ''}
+                        onClick={() => chooseTransition(t.id)}
+                      >
+                        {t.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </div>
         </div>
