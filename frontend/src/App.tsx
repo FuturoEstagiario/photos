@@ -141,10 +141,11 @@ function App() {
     }
   }, [galleryReady, photos, photoIndex])
 
-  const onVolume = (value: number) => {
+  const onVolume = (value: number, resume = true) => {
     changeVolume(value)
-    // mexeu no volume com o som desligado: liga de novo
-    if (music.muted && value > 0) music.setMuted(false)
+    // mexeu no volume com o som desligado: liga de novo (menos durante a
+    // prévia de uma sugestão, que só pausou a música de fundo)
+    if (resume && music.muted && value > 0) music.setMuted(false)
   }
   return (
     <>

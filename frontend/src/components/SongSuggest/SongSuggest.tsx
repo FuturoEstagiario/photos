@@ -15,14 +15,24 @@ type Props = {
   onBack: () => void
   /** Uma prévia começou (true) ou parou (false): a música de fundo pausa enquanto isso. */
   onPreview?: (active: boolean) => void
+  /** Volume do site (0 a 1, já na curva do controle): a prévia toca nele. */
+  volume?: number
 }
+
+/**
+ * No iPhone/iPad o navegador ignora `audio.volume`; lá a prévia passa por um
+ * controle de volume da Web Audio (o mesmo jeito que a música de fundo usa).
+ */
+const ignoresVolume = () =>
+  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 /**
  * Busca no catálogo da Apple Music e envia a sugestão para a API. Ao enviar,
  * só avisa "Sugestão enviada!"; quando o Bruno aprovar, quem sugeriu recebe o
  * aviso de aprovada na próxima visita. Tocar na capa toca a prévia de 30 s.
  */
-export function SongSuggest({ onBack, onPreview }: Props) {
+export function SongSuggest({ onBack, onPreview, volume = 1 }: Props) {
   const [term, setTerm] = useState('')
   const [results, setResults] = useState<SongResult[]>([])
   const [state, setState] = useState<'idle' | 'loading' | 'empty' | 'error'>('idle')
@@ -87,6 +97,20 @@ export function SongSuggest({ onBack, onPreview }: Props) {
   useEffect(() => {
     onPreviewRef.current = onPreview
   })
+  // Volume da prévia = volume do site, e acompanha se mexerem no controle.
+  const volumeRef = useRef(volume)
+  const gainRef = useRef<{ ctx: AudioContext; gain: GainNode } | null>(null)
+  const applyVolume = (audio: HTMLAudioElement | null) => {
+    const v = Math.min(1, Math.max(0, volumeRef.current))
+    if (gainRef.current) gainRef.current.gain.gain.value = v
+    if (audio) audio.volume = v
+  }
+  useEffect(() => {
+    volumeRef.current = volume
+    applyVolume(audioRef.current)
+  }, [volume])
+  // fechou a busca: libera o controle de volume do iPhone
+  useEffect(() => () => void gainRef.current?.ctx.close().catch(() => {}), [])
 
   const stopPreview = () => {
     const audio = audioRef.current
@@ -116,8 +140,26 @@ export function SongSuggest({ onBack, onPreview }: Props) {
     }
     const wasPlaying = audioRef.current !== null
     audioRef.current?.pause()
-    const audio = new Audio(song.previewUrl)
+    const audio = new Audio()
+    if (ignoresVolume()) {
+      // Web Audio: precisa ser criada aqui, no toque (o iPhone exige)
+      try {
+        gainRef.current ??= (() => {
+          const ctx = new AudioContext()
+          const gain = ctx.createGain()
+          gain.connect(ctx.destination)
+          return { ctx, gain }
+        })()
+        void gainRef.current.ctx.resume()
+        audio.crossOrigin = 'anonymous' // sem isso a Web Audio recebe silêncio
+        gainRef.current.ctx.createMediaElementSource(audio).connect(gainRef.current.gain)
+      } catch {
+        // sem Web Audio: toca no volume do aparelho
+      }
+    }
+    audio.src = song.previewUrl
     audioRef.current = audio
+    applyVolume(audio)
     audio.ontimeupdate = () => setPreviewProgress(audio.currentTime / (audio.duration || 30))
     audio.onended = () => audioRef.current === audio && stopPreview()
     audio.onerror = () => {
