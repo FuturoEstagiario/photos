@@ -25,6 +25,18 @@ export const LAYOUTS: { id: LayoutId; label: string }[] = [
   { id: 'leque', label: 'Leque' }, // Bounce Cards
 ]
 
+/**
+ * Layouts em que as fotos dos dois lados ficam à mostra: clicar nelas troca de
+ * foto, então as setas não aparecem (só para quem navega pelo teclado).
+ */
+export const SIDE_LAYOUTS: ReadonlySet<LayoutId> = new Set([
+  'flex',
+  'sanfona',
+  'curva',
+  'espiral',
+  'leque',
+])
+
 export type Place = {
   tx: number
   ty: number

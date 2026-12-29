@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { decorFrame } from '../../utils/decorFrame'
 import './SoundLine.css'
 
 type Props = {
@@ -41,12 +42,9 @@ export function SoundLine({ getSpectrum, active }: Props) {
     const observer = new ResizeObserver(resize)
     observer.observe(canvas)
 
-    let lastDraw = 0
-    const minFrameMs = window.matchMedia('(pointer: coarse)').matches ? 32 : 0
     const loop = (now: number) => {
       frame = window.requestAnimationFrame(loop)
-      if (minFrameMs && now - lastDraw < minFrameMs) return
-      lastDraw = now
+      if (!decorFrame(now)) return
       const dt = Math.min(0.1, (now - last) / 1000)
       last = now
       if (active) getSpectrum(raw)

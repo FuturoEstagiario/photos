@@ -113,6 +113,8 @@ export class FlexRibbon {
   private dpr = 1
   private quality = 1
   private slow = 0
+  private queue: Promise<void> = Promise.resolve()
+  private ready: Promise<void> | null = null
   lost = false
 
   /** Cria no canvas dado; null se o aparelho não tiver WebGL 2. */
@@ -140,8 +142,7 @@ export class FlexRibbon {
         gl.attachShader(p, s)
       }
       gl.bindAttribLocation(p, 0, 'position')
-      gl.linkProgram(p)
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('shader')
+      gl.linkProgram(p) // compila em paralelo; quem espera é compiled()
       const cache = new Map<string, WebGLUniformLocation | null>()
       const u = (n: string) => {
         if (!cache.has(n)) cache.set(n, gl.getUniformLocation(p, n))
@@ -218,17 +219,49 @@ export class FlexRibbon {
     return this.slots.get(key)?.ready ?? false
   }
 
-  /** Manda a foto para a placa de vídeo, reduzida fora da tela (não trava). */
-  async load(key: string, img: HTMLImageElement) {
-    if (this.lost || this.slots.has(key)) return
+  /**
+   * Espera a placa terminar de compilar. Perguntar o resultado antes da hora
+   * travava a página até ela acabar (engasgo ao escolher o Flex).
+   */
+  private async compiled() {
     const { gl } = this
+    const ext = gl.getExtension('KHR_parallel_shader_compile')
+    const programs = [this.card.p, this.lens.p]
+    while (
+      ext &&
+      !this.lost &&
+      !programs.every((p) => gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR))
+    )
+      await new Promise((done) => window.setTimeout(done, 16))
+    if (!programs.every((p) => gl.getProgramParameter(p, gl.LINK_STATUS))) this.lost = true
+  }
+
+  /**
+   * Manda a foto para a placa de vídeo, uma por vez. A foto vem como arquivo
+   * (do cache do navegador): assim ela é aberta e reduzida fora da página.
+   * Partindo do <img>, isso travava a tela uns 80 ms por foto.
+   */
+  load(key: string, src: string, size: { w: number; h: number }) {
+    if (this.lost || this.slots.has(key)) return this.queue
     const slot: Slot = { tex: this.texture(), ready: false }
     this.slots.set(key, slot)
+    this.queue = this.queue.then(() => this.send(key, slot, src, size))
+    return this.queue
+  }
+
+  private async send(key: string, slot: Slot, src: string, size: { w: number; h: number }) {
+    if (this.slots.get(key) !== slot) return
+    const { gl } = this
     try {
-      const h = Math.min(TEXTURE_H, img.naturalHeight)
-      const bitmap = await createImageBitmap(img, {
+      await (this.ready ??= this.compiled())
+      const file = await fetch(src)
+      if (!file.ok) throw new Error('foto')
+      // do tamanho em que ela aparece (com folga), sem passar do limite
+      const shown = this.h * Math.min(window.devicePixelRatio || 1, 2)
+      const h = Math.round(Math.min(TEXTURE_H, size.h, Math.max(512, shown)))
+      const bitmap = await createImageBitmap(await file.blob(), {
         resizeHeight: h,
-        resizeWidth: Math.round((img.naturalWidth * h) / img.naturalHeight),
+        resizeWidth: Math.round((size.w * h) / size.h),
         resizeQuality: 'medium',
         imageOrientation: 'flipY',
       })
@@ -240,9 +273,11 @@ export class FlexRibbon {
       bitmap.close()
       slot.ready = true
     } catch {
-      this.slots.delete(key) // foto sem permissão ou aparelho sem suporte
+      this.slots.delete(key) // sem internet, sem permissão ou sem suporte
       gl.deleteTexture(slot.tex)
     }
+    // a próxima foto só no quadro seguinte
+    await new Promise((done) => window.setTimeout(done, 16))
   }
 
   /** Solta as fotos que não estão em `keep`, se já houver muitas. */

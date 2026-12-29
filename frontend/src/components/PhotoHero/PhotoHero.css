@@ -141,7 +141,8 @@
   fill: rgb(255 255 255 / 0.85);
   stroke: none;
   transform-origin: 8px 8px;
-  animation: online-breathe 3.2s ease-in-out infinite;
+  /* só algumas vezes, quando o número muda: sem fim, redesenhava a tela sempre */
+  animation: online-breathe 3.2s ease-in-out 3;
 }
 
 @keyframes online-breathe {
@@ -991,6 +992,7 @@
   cursor: pointer;
   transition:
     color 0.3s ease,
+    opacity 0.3s ease,
     transform 0.3s ease,
     background 0.3s ease;
   -webkit-tap-highlight-color: transparent;
@@ -1037,6 +1039,11 @@
   color: rgb(255 255 255 / 0.95);
   background: rgb(255 255 255 / 0.05);
   outline: none;
+}
+
+.hero.is-clickable .hero__arrow:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .hero__arrow--prev:hover {
