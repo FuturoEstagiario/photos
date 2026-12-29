@@ -1282,6 +1282,40 @@
 }
 
 /* ---------- Escolha do layout das fotos ---------- */
+/* Layout e tempo de cada foto, lado a lado. */
+.hero__picks {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.hero__timer {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.hero__timer-track {
+  opacity: 0.3;
+}
+
+.hero__timer-progress {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transform: rotate(-90deg);
+  transform-origin: 12px 12px;
+}
+
+.hero__layoutpick-title {
+  padding: 0.4rem 0.7rem 0.3rem;
+  color: rgb(255 255 255 / 0.45);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+}
+
 .hero__layoutpick {
   position: relative;
   flex: none;
@@ -1304,7 +1338,9 @@
   color: rgb(255 255 255 / 0.7);
   font: inherit;
   font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.06em;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background 0.2s ease,

@@ -33,6 +33,8 @@ import {
 } from './layouts'
 import { isTyping } from '../../utils/typing'
 import { decorFrame } from '../../utils/decorFrame'
+import { AUTO_TIMES, readAutoTime, saveAutoTime } from './autoTime'
+import { HeroPick } from './HeroPick'
 import './PhotoHero.css'
 
 type Props = {
@@ -223,8 +225,6 @@ function averageColor(img: HTMLImageElement) {
 
 type Ripple = { id: number; x: number; y: number }
 
-const AUTO_MS = 10_000
-
 /** Versões já desfocadas da foto (geradas de antemão: desfocar na hora pesa no celular). */
 
 export function PhotoHero({
@@ -361,6 +361,9 @@ export function PhotoHero({
   const [settled, setSettled] = useState(index)
   // ---------- Layout da fila (React Bits) ----------
   const [layoutName, setLayoutName] = useState<LayoutId>(readLayout)
+  const [autoTime, setAutoTime] = useState(readAutoTime) // segundos; 0 = manual
+  const autoMsRef = useRef(autoTime * 1000)
+  const autoMs = () => autoMsRef.current
   const layoutRef = useRef(layoutName)
   useEffect(() => {
     settledRef.current = settled
@@ -595,7 +598,7 @@ export function PhotoHero({
     const i = focusOf(pos.current)
     // voltou para a mesma foto com a contagem já zerada: recomeça a contar
     if (i === settledRef.current && auto.current.remaining <= 0) {
-      auto.current.remaining = AUTO_MS
+      auto.current.remaining = autoMs()
       syncAuto()
     }
     setSettled(i)
@@ -637,11 +640,8 @@ export function PhotoHero({
   const goPrev = () => tweenTo(base() - 1)
 
   // Escolheu outro layout: as fotos vão andando de um para o outro.
-  const [pickOpen, setPickOpen] = useState(false)
   // fotos dos lados à mostra: clica-se nelas, as setas somem
   const clickable = SIDE_LAYOUTS.has(layoutName)
-  const layoutLabel = LAYOUTS.find((t) => t.id === layoutName)?.label
-  const pickRef = useRef<HTMLDivElement>(null)
   const chooseLayout = (id: LayoutId) => {
     if (id === layoutRef.current) return
     // sai de onde as fotos estão agora, mesmo no meio de outra troca
@@ -657,24 +657,6 @@ export function PhotoHero({
     }
     startMotion()
   }
-  useEffect(() => {
-    if (!pickOpen) return
-    const close = (event: Event) => {
-      if (
-        event instanceof KeyboardEvent
-          ? event.key === 'Escape'
-          : !pickRef.current?.contains(event.target as Node)
-      )
-        setPickOpen(false)
-    }
-    document.addEventListener('pointerdown', close)
-    document.addEventListener('keydown', close)
-    return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('keydown', close)
-    }
-  }, [pickOpen])
-
   // Índice mudou de fora (ex.: clicaram numa foto do muro da abertura): pula
   // direto para ela, sem animação (a abertura ainda cobre a tela).
   useEffect(() => {
@@ -955,33 +937,29 @@ export function PhotoHero({
   }, [])
 
   // ---------- Passagem automática ----------
-  // A cada 10 s vai para a próxima foto; cliques e teclas em outros lugares não
+  // De tempos em tempos (a pessoa escolhe) vai para a próxima foto; cliques e teclas em outros lugares não
   // mexem na contagem. Ela só pausa com o mouse em cima da foto ou depois de
   // tocar/clicar nela (outro toque volta a contar), e recomeça a cada foto
-  // nova. Com a aba escondida ou "reduzir movimento", não passa.
+  // nova. Com a aba escondida ou no "Manual", não passa.
   // Tudo por referência (sem estado do React): pausar/retomar não redesenha o
   // componente inteiro — antes, passar o mouse na foto dava uma travada — e o
-  // anel da seta é pausado direto no elemento, sem pular.
+  // anel (na seta e no botão do tempo) é pausado direto no elemento, sem pular.
   const [pageVisible, setPageVisible] = useState(() => !document.hidden)
-  const autoOn =
-    started &&
-    pageVisible &&
-    total > 1 &&
-    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const autoOn = started && pageVisible && total > 1 && autoTime > 0
   useEffect(() => {
     const onVisibility = () => setPageVisible(!document.hidden)
     document.addEventListener('visibilitychange', onVisibility)
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
-  const ringRef = useRef<SVGCircleElement | null>(null)
-  const ringAnim = useRef<Animation | null>(null)
+  // anéis da contagem na tela e a animação de cada um
+  const rings = useRef(new Map<SVGCircleElement, Animation>())
   const auto = useRef({
     on: false, // passagem automática ligada
     hover: false, // mouse em cima da foto
     pinned: false, // tocou/clicou na foto
     dragging: false, // arrastando a foto
     zoom: false, // foto ampliada (zoom aberto)
-    remaining: AUTO_MS, // quanto falta (ms)
+    remaining: autoTime * 1000, // quanto falta (ms)
     startedAt: 0, // quando a contagem atual começou a correr
     timer: 0,
   })
@@ -992,7 +970,6 @@ export function PhotoHero({
   /** Para ou volta a contar conforme o estado atual (chamar depois de mudar algo). */
   const syncAuto = () => {
     const a = auto.current
-    const ring = ringRef.current
     if (a.timer) {
       window.clearTimeout(a.timer)
       a.timer = 0
@@ -1011,28 +988,14 @@ export function PhotoHero({
         // alguém já está trocando de foto (seta, arrasto, rodinha): não soma outra
         if (tweenTarget.current === null) navRef.current.goNext()
         else {
-          a.remaining = AUTO_MS
+          a.remaining = autoMs()
           syncAuto()
         }
       }, a.remaining)
     }
-    if (ring) {
-      // anel da seta: animação controlada à mão, sempre na posição da contagem
-      if (
-        !ringAnim.current ||
-        (ringAnim.current.effect as KeyframeEffect | null)?.target !== ring
-      ) {
-        ringAnim.current?.cancel()
-        ringAnim.current = ring.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], {
-          duration: AUTO_MS,
-          fill: 'forwards',
-          // anda em degraus (~12 por segundo): cada passo redesenha a página, e
-          // a 60 por segundo isso pesava no celular; num anel fino não se nota
-          easing: `steps(${Math.round(AUTO_MS / 80)})`,
-        })
-      }
-      const anim = ringAnim.current
-      anim.currentTime = AUTO_MS - a.remaining
+    // anéis: animação controlada à mão, sempre na posição da contagem
+    for (const anim of rings.current.values()) {
+      anim.currentTime = autoMs() - a.remaining
       if (autoRunning()) anim.play()
       else anim.pause()
     }
@@ -1044,6 +1007,18 @@ export function PhotoHero({
     Object.assign(a, patch)
     syncAuto()
   }
+  // Escolheu outro tempo: a contagem recomeça do zero com ele.
+  const chooseTime = (seconds: number) => {
+    setAutoTime(seconds)
+    saveAutoTime(seconds)
+    autoMsRef.current = seconds * 1000
+    const a = auto.current
+    window.clearTimeout(a.timer)
+    a.timer = 0
+    Object.assign(a, { remaining: seconds * 1000, pinned: false, on: autoOn && seconds > 0 })
+    syncAuto()
+  }
+
   // foto nova: contagem cheia, sem pausa de clique, anel do zero
   useEffect(() => {
     const a = auto.current
@@ -1052,7 +1027,7 @@ export function PhotoHero({
     // 8 s fazia a próxima troca vir 2 s depois, em vez de 10 s).
     window.clearTimeout(a.timer)
     a.timer = 0
-    Object.assign(a, { remaining: AUTO_MS, pinned: false, hover: false })
+    Object.assign(a, { remaining: autoMs(), pinned: false, hover: false })
     syncAuto()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settled])
@@ -1072,10 +1047,24 @@ export function PhotoHero({
     syncRef.current = syncAuto
   })
   const setRing = useCallback((el: SVGCircleElement | null) => {
-    ringRef.current = el
-    if (el) syncRef.current()
+    if (!el) return
+    const all = rings.current
+    const ms = autoMsRef.current
+    const anim = el.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], {
+      duration: ms,
+      fill: 'forwards',
+      // anda em degraus (~12 por segundo): cada passo redesenha a página, e a 60
+      // por segundo isso pesava no celular; num anel fino não se nota
+      easing: `steps(${Math.round(ms / 80)})`,
+    })
+    anim.pause()
+    all.set(el, anim)
+    syncRef.current()
+    return () => {
+      anim.cancel()
+      all.delete(el)
+    }
   }, [])
-
   const addBurst = (
     setter: typeof setBursts,
     x: number | string,
@@ -1617,6 +1606,7 @@ export function PhotoHero({
                 <circle className="hero__arrow-track" cx="20" cy="20" r="18.5" />
                 {autoOn && !clickable && (
                   <circle
+                    key={autoTime}
                     ref={setRing}
                     className="hero__arrow-progress"
                     cx="20"
@@ -1697,37 +1687,42 @@ export function PhotoHero({
                 </button>
               ))}
             </div>
-            <div className="hero__layoutpick" ref={pickRef}>
-              <button
-                type="button"
-                className="hero__layoutpick-button"
-                aria-haspopup="dialog"
-                aria-expanded={pickOpen}
-                aria-label={`Layout das fotos: ${layoutLabel}`}
-                onClick={() => setPickOpen((open) => !open)}
-              >
-                <LayoutIcon />
-                {layoutLabel}
-              </button>
-              {pickOpen && (
-                <div
-                  className="hero__layoutpick-list"
-                  role="radiogroup"
-                  aria-label="Layout das fotos"
-                >
-                  {LAYOUTS.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={t.id === layoutName}
-                      className={t.id === layoutName ? 'is-active' : ''}
-                      onClick={() => chooseLayout(t.id)}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
+            <div className="hero__picks">
+              <HeroPick
+                name="Layout das fotos"
+                icon={<LayoutIcon />}
+                options={LAYOUTS}
+                value={layoutName}
+                onChange={chooseLayout}
+              />
+              {total > 1 && (
+                <HeroPick
+                  name="Tempo de cada foto"
+                  title="Trocar a cada"
+                  icon={
+                    // relógio: o anel fecha até a próxima foto
+                    <svg className="hero__timer" viewBox="0 0 24 24" aria-hidden>
+                      <circle className="hero__timer-track" cx="12" cy="12" r="9.5" />
+                      {autoOn ? (
+                        <circle
+                          key={autoTime}
+                          ref={setRing}
+                          className="hero__timer-progress"
+                          cx="12"
+                          cy="12"
+                          r="9.5"
+                          pathLength={1}
+                        />
+                      ) : (
+                        <path d="M9.8 9v6M14.2 9v6" />
+                      )}
+                    </svg>
+                  }
+                  options={AUTO_TIMES}
+                  value={autoTime}
+                  onChange={chooseTime}
+                  closeOnPick
+                />
               )}
             </div>
           </div>
