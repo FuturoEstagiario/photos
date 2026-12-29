@@ -62,7 +62,8 @@ type Props = {
   onToggleMute: () => void
   /** Volume do controle deslizante (0 a 1). */
   volume: number
-  onVolume: (value: number) => void
+  /** Mudou o volume. `resume`: se o som estava desligado, liga de novo. */
+  onVolume: (value: number, resume?: boolean) => void
   onSelect: (index: number) => void
   onNext: () => void
   onPrevious: () => void
@@ -102,7 +103,11 @@ export function MusicPlayer({
 
   // Prévia de uma música na busca: a música de fundo pausa e volta depois.
   const pausedForPreview = useRef(false)
+  // Com a prévia tocando, o controle de volume continua mostrando e mudando o
+  // volume (que vale para a prévia) sem religar a música de fundo.
+  const [previewActive, setPreviewActive] = useState(false)
   const onPreview = (active: boolean) => {
+    setPreviewActive(active)
     if (active && playing && !muted) {
       pausedForPreview.current = true
       onPlayPause()
@@ -242,7 +247,7 @@ export function MusicPlayer({
     onToggleMute()
   }
 
-  const volumeValue = muted ? 0 : Math.round(volume * 100)
+  const volumeValue = muted && !previewActive ? 0 : Math.round(volume * 100)
   const listButton = (
     <button
       type="button"
@@ -277,7 +282,11 @@ export function MusicPlayer({
           aria-label={muted ? 'Ligar música' : 'Desligar música'}
           title={muted ? 'Ligar som' : 'Desligar som'}
         >
-          {muted || volume === 0 ? <MutedIcon size={20} /> : <VolumeIcon size={20} />}
+          {(muted && !previewActive) || volume === 0 ? (
+            <MutedIcon size={20} />
+          ) : (
+            <VolumeIcon size={20} />
+          )}
         </button>
         <span className="music-player__slider">
           <ElasticSlider
@@ -286,7 +295,7 @@ export function MusicPlayer({
             startingValue={0}
             maxValue={100}
             onChange={(v) => {
-              onVolume(v / 100)
+              onVolume(v / 100, !previewActive)
               keepOpen()
             }}
             valuePosition="none"
@@ -422,9 +431,15 @@ export function MusicPlayer({
           value={volumeValue}
           startingValue={0}
           maxValue={100}
-          onChange={(v) => onVolume(v / 100)}
+          onChange={(v) => onVolume(v / 100, !previewActive)}
           wheel
-          leftIcon={muted || volume === 0 ? <MutedIcon size={18} /> : <VolumeLowIcon size={18} />}
+          leftIcon={
+            (muted && !previewActive) || volume === 0 ? (
+              <MutedIcon size={18} />
+            ) : (
+              <VolumeLowIcon size={18} />
+            )
+          }
           rightIcon={narrow ? <VolumeIcon size={18} /> : null}
           ariaLabel="Volume"
         />
@@ -447,7 +462,12 @@ export function MusicPlayer({
         }}
       >
         {suggesting ? (
-          <SongSuggest onBack={() => setSuggesting(false)} onPreview={onPreview} />
+          <SongSuggest
+            onBack={() => setSuggesting(false)}
+            onPreview={onPreview}
+            // mesma curva do site (volume²): a prévia toca na altura da música de fundo
+            volume={volume * volume}
+          />
         ) : (
           <>
             <div className="music-player__head">
