@@ -211,6 +211,14 @@ export class FlexRibbon {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) this.lost = true
   }
 
+  /** Deixa tudo compilado antes de precisar (o canvas ainda escondido). */
+  async warm() {
+    await (this.ready ??= this.compiled())
+    if (this.slots.size) return // já está em uso
+    const card = { key: '', x: 0, w: 8, h: 8, alpha: 1 }
+    this.draw([card, { ...card, x: 40 }], 1, 8, 8, 200)
+  }
+
   /**
    * Manda a foto para a placa de vídeo, uma por vez. A foto vem como arquivo
    * (do cache do navegador): assim ela é aberta e reduzida fora da página.
