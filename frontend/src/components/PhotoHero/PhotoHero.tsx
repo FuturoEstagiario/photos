@@ -702,6 +702,22 @@ export function PhotoHero({
     loadRibbon()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layoutName, settled, loaded])
+  // No computador, liga a WebGL com a página parada: na hora de abrir o Flex pela
+  // primeira vez isso dava um engasgo. No celular, só quando escolher (memória).
+  useEffect(() => {
+    if (!entered || window.matchMedia('(pointer: coarse)').matches) return
+    const warm = () => {
+      if (ribbon.current || motion.current.raf) return
+      openRibbon()
+      void ribbon.current?.warm()
+    }
+    const timer = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm)
+      else warm()
+    }, 1500)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entered])
   useEffect(
     () => () => {
       ribbon.current?.destroy()
