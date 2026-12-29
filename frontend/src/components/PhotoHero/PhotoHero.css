@@ -296,7 +296,10 @@
 
 /* Quando o carrossel para numa foto nova, a luz dela acende devagar (sem "piscar"). */
 .hero.is-entered .hero__slide.is-active :is(.hero__ambient, .hero__glow, .hero__edge) {
-  animation: light-in 0.9s ease both;
+  /* backwards (não both): terminada, a animação sai e a luz volta a ser
+     animada pela placa de vídeo — com both ela ficava "presa" e era
+     recalculada pelo processador a cada quadro */
+  animation: light-in 0.9s ease backwards;
 }
 
 @keyframes light-in {
@@ -323,15 +326,10 @@
   --edge: 1.5px;
   position: absolute;
   inset: calc(var(--edge) * -1);
+  overflow: hidden;
   border-radius: calc(var(--radius) + var(--edge));
   padding: var(--edge);
   pointer-events: none;
-  background: radial-gradient(
-    circle at var(--lx, 50%) var(--ly, 0%),
-    rgb(255 255 255 / calc(0.3 + var(--tilt, 0) * 0.35 + var(--glow) * 0.3)) 0%,
-    rgb(var(--glow-color) / calc(0.15 + var(--glow) * 0.2)) 30%,
-    rgb(var(--glow-color) / calc(0.05 + var(--glow) * 0.06)) 65%
-  );
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -339,6 +337,43 @@
   mask:
     linear-gradient(#000 0 0) content-box exclude,
     linear-gradient(#000 0 0);
+}
+
+/* A borda iluminada em duas camadas fixas, que só mudam de lugar e de
+   opacidade (a placa de vídeo faz isso sozinha). Antes era um degradê que
+   mudava a cada quadro com a música e o mouse, e o navegador redesenhava a
+   borda inteira o tempo todo. */
+.hero__edge::before,
+.hero__edge::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+
+/* tom da foto na borda toda, acende com a música */
+.hero__edge::before {
+  inset: 0;
+  background: rgb(var(--glow-color) / 0.16);
+  opacity: calc(0.45 + var(--glow) * 0.55);
+}
+
+/* ponto de luz que anda pela borda (segue o mouse/inclinação) */
+.hero__edge::after {
+  left: 0;
+  top: 0;
+  width: 140%;
+  height: 140%;
+  background: radial-gradient(
+    circle closest-side,
+    rgb(255 255 255 / 0.85) 0%,
+    rgb(var(--glow-color) / 0.45) 35%,
+    rgb(var(--glow-color) / 0) 100%
+  );
+  /* centro do ponto em (--lx, --ly) da borda; % do translate é do próprio
+     tamanho (1,4× a borda), daí a divisão */
+  transform: translate(calc(var(--lx, 50%) / 1.4 - 50%), calc(var(--ly, 0%) / 1.4 - 50%));
+  opacity: calc(0.35 + var(--tilt, 0) * 0.4 + var(--glow) * 0.35);
+  will-change: transform, opacity;
 }
 
 .hero__caption {
@@ -1292,6 +1327,28 @@
   animation: photo-info-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* duas colunas: layouts e efeitos */
+.hero__fxpick-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 6px;
+  min-width: 290px;
+}
+
+.hero__fxpick-list [role='group'] {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+
+.hero__fxpick-group {
+  padding: 0.3rem 0.7rem 0.2rem;
+  font-size: 0.56rem;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.4);
+}
+
 .hero__fxpick-list button {
   width: 100%;
   padding: 0.45rem 0.7rem;
@@ -1324,4 +1381,11 @@
     left: 0;
     right: auto;
   }
+}
+
+/* Empilhar: a próxima foto sobe de baixo — não aparece por cima da legenda
+   antes da hora; e o dedo arrasta para cima/baixo em vez de rolar a página. */
+.hero[data-layout='empilhar'] .hero__carousel {
+  clip-path: inset(-60vh -100vw 0 -100vw);
+  touch-action: none;
 }
