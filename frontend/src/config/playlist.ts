@@ -17,6 +17,9 @@ export const PLAYLIST: PlaylistSong[] = [
   { artist: 'Bruno Mars', title: 'It Will Rain' },
   { artist: 'Bruno Mars', title: "That's What I Like" },
   { artist: 'Bruno Mars', title: 'Talking to the Moon' },
+  // sugeridas pelos visitantes e aprovadas
+  { artist: 'Drake', title: 'Shabang' },
+  { artist: 'Michael Jackson', title: 'Chicago' },
 ]
 
 /** Playlist completa no Apple Music. */
