@@ -237,6 +237,7 @@
 
 /* Barra de controles: uma pílula de vidro fosco com ícones em linha fina. */
 .music-player__buttons {
+  will-change: transform; /* camada só do tamanho dele */
   position: relative;
   box-sizing: border-box;
   pointer-events: auto;
@@ -247,9 +248,9 @@
   padding: 10px;
   border: 1px solid rgb(255 255 255 / 0.1);
   border-radius: 999px;
-  background: rgb(20 20 22 / 0.5);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  /* quase opaco, sem desfoque: sempre na tela, o vidro fosco era refeito a cada
+     quadro com as fotos passando por trás */
+  background: rgb(24 24 27 / 0.86);
   box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.5);
 }
 
@@ -428,6 +429,7 @@
 
 /* ---------- Celular: pílula minimalista ---------- */
 .music-player__pill {
+  will-change: transform; /* camada só do tamanho dele */
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -435,9 +437,9 @@
   padding: 6px;
   border: 1px solid rgb(255 255 255 / 0.1);
   border-radius: 999px;
-  background: rgb(20 20 22 / 0.5);
-  backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  /* quase opaco, sem desfoque: sempre na tela, o vidro fosco era refeito a cada
+     quadro com as fotos passando por trás */
+  background: rgb(24 24 27 / 0.86);
   box-shadow: 0 10px 30px -10px rgb(0 0 0 / 0.5);
 }
 
@@ -448,14 +450,15 @@
 
 /* ---------- Computador: cartão (demo "Player" do Elastic Slider) ---------- */
 .music-player__card {
+  will-change: transform; /* camada só do tamanho dele */
   pointer-events: auto;
   box-sizing: border-box;
   display: grid;
   border: 1px solid rgb(255 255 255 / 0.1);
   border-radius: 24px;
-  background: rgb(20 20 22 / 0.55);
-  backdrop-filter: blur(24px) saturate(1.4);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  /* quase opaco, sem desfoque: sempre na tela, o vidro fosco era refeito a cada
+     quadro com as fotos passando por trás */
+  background: rgb(24 24 27 / 0.86);
   box-shadow: 0 18px 48px -12px rgb(0 0 0 / 0.6);
 }
 
