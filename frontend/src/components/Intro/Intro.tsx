@@ -191,6 +191,7 @@ export function Intro({ photos, ready, onEnter, onOpen, onPick }: Props) {
             fade={0.45}
             dim={0.85}
             overlayColor="#0c0d0b"
+            edgeColor="#0c0d0b"
           />
         </span>
       )}
