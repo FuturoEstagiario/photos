@@ -19,6 +19,7 @@ builder.Services.AddSingleton<OnlineVisitors>();
 builder.Services.AddHttpClient();
 builder.Services.AddHostedService<Photos.Api.Legacy.LegacyPhotoImport>();
 builder.Services.AddHostedService<Photos.Api.Legacy.PublishOnStart>();
+builder.Services.AddHostedService<IpRetention>();
 
 // Só o site (produção, prévias da Vercel e desenvolvimento local) pode chamar a API.
 var previewOrigin = new Regex(@"^https://photos-[a-z0-9-]+-bruno-ad70\.vercel\.app$");
@@ -37,6 +38,18 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
+
+// A API só devolve dados (JSON e o fluxo de "online"): nada dela deve ser
+// executado, incorporado em outra página ou adivinhado como outro tipo.
+app.Use(async (http, next) =>
+{
+    var headers = http.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["X-Frame-Options"] = "DENY";
+    headers["Referrer-Policy"] = "no-referrer";
+    headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+    await next();
+});
 
 app.UseCors();
 app.UseRateLimiter();

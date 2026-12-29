@@ -70,6 +70,14 @@ public interface ISuggestionStore
 
     Task<IReadOnlyList<SuggestionView>> ListAsync(string status, CancellationToken ct);
 
-    /// <summary>Muda o status; false se a música não existe.</summary>
+    /// <summary>Muda o status (e apaga os IPs de quem sugeriu); false se a música não existe.</summary>
     Task<bool> SetStatusAsync(long trackId, string status, CancellationToken ct);
+
+    /// <summary>
+    /// LGPD: apaga os IPs guardados que já não servem. IP completo: de músicas já
+    /// decididas e de sugestões anteriores a <paramref name="before"/>. Impressão
+    /// (hash) do IP, usada no limite diário e no aviso de aprovada: só das
+    /// anteriores a <paramref name="before"/>. Retorna quantas sugestões mudaram.
+    /// </summary>
+    Task<int> ForgetIpsAsync(DateTimeOffset before, CancellationToken ct);
 }
