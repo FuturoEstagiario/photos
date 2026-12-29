@@ -1263,15 +1263,6 @@
   filter: var(--film);
 }
 
-/* o canvas aparece quando o efeito começa a desenhar */
-.hero__fx canvas {
-  opacity: 0;
-}
-
-.hero__fx.is-on canvas {
-  opacity: 1;
-}
-
 .hero__fxpick {
   position: relative;
   flex: none;
@@ -1334,7 +1325,7 @@
   min-width: 290px;
 }
 
-.hero__fxpick-list [role='group'] {
+.hero__fxpick-list [role='radiogroup'] {
   display: grid;
   align-content: start;
   gap: 2px;
@@ -1365,6 +1356,10 @@
 .hero__fxpick-list button:hover {
   background: rgb(255 255 255 / 0.08);
   color: #fff;
+}
+
+.hero__fxpick-plus {
+  color: rgb(255 255 255 / 0.45);
 }
 
 .hero__fxpick-list button.is-active {

@@ -17,11 +17,13 @@ import { SoundLine } from '../SoundLine/SoundLine'
 import { blurOf, corsFor, type Photo } from '../../config/photos'
 import { PhotoInfo } from '../PhotoInfo/PhotoInfo'
 import {
-  TRANSITIONS,
-  playTransition,
-  isLayout,
+  EFFECTS,
+  LAYOUTS,
+  playEffect,
+  prepareTexture,
   usesWebGL,
-  type TransitionId,
+  type EffectId,
+  type LayoutId,
 } from '../PhotoTransition/transitions'
 import { isTyping } from '../../utils/typing'
 import './PhotoHero.css'
@@ -160,7 +162,7 @@ const FALLOFF = 0.5 // carrossel: quanto escurece a cada foto para trás
 const tiltOf = (i: number) => (((i * 37) % 11) - 5) * 1.5
 
 function placeOf(
-  mode: TransitionId,
+  mode: LayoutId,
   d: number,
   w: number,
   h: number,
@@ -226,7 +228,7 @@ function placeOf(
     }
     // Curva (Circular Gallery): as fotos lado a lado numa faixa curva, que
     // gira para o lado.
-    case 'circular': {
+    case 'curva': {
       const R = w * 4.5
       const a = (d * w * 1.08) / R
       const far = Math.abs(d)
@@ -244,7 +246,7 @@ function placeOf(
     }
     // Cartas (Card Swap): as fotos em diagonal, uma atrás da outra; a da frente
     // cai e vai para o fim, e a de trás vem para a frente.
-    case 'troca': {
+    case 'cartas': {
       if (d >= 0)
         return {
           tx: d * w * 0.16,
@@ -269,6 +271,39 @@ function placeOf(
         tint: 0,
       }
     }
+    // Espiral (Infinite Spiral): as fotos sobem numa espiral em volta de um
+    // eixo; a da frente fica de frente, as outras viradas para fora.
+    case 'espiral': {
+      const a = d * ((Math.PI * 2) / 7)
+      const R = w * 0.95
+      const far = Math.abs(d)
+      return {
+        tx: R * Math.sin(a),
+        ty: d * h * 0.16,
+        tz: R * (Math.cos(a) - 1),
+        ry: (a * 180) / Math.PI,
+        rz: 0,
+        s: 1,
+        opacity: far > 3 ? 0 : far > 2.4 ? 1 - (far - 2.4) / 0.6 : 1,
+        z: Math.round(100 + Math.cos(a) * 40 - far),
+        tint: Math.min(0.75, (1 - Math.cos(a)) * 0.4 + far * 0.05),
+      }
+    }
+    // Leque (Bounce Cards): as fotos abertas em leque, como cartas na mão.
+    case 'leque': {
+      const far = Math.abs(d)
+      return {
+        tx: d * w * 0.34,
+        ty: far * far * h * 0.025 + far * h * 0.02,
+        tz: -far * 30,
+        ry: 0,
+        rz: d * 9,
+        s: 1 - Math.min(3, far) * 0.06,
+        opacity: far > 3.2 ? 0 : far > 2.6 ? 1 - (far - 2.6) / 0.6 : 1,
+        z: 100 - far * 10,
+        tint: Math.min(0.6, far * 0.2),
+      }
+    }
     // Carrossel em profundidade (o de sempre).
     default: {
       const opacity = d < 0 ? Math.max(0, 1 + d * (backward ? 1.15 : 1.7)) : back > 1.5 ? 0 : 1
@@ -290,13 +325,25 @@ function placeOf(
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-const TRANSITION_KEY = 'photos:transicao'
-const readTransition = (): TransitionId => {
+const LAYOUT_KEY = 'photos:layout'
+const EFFECT_KEY = 'photos:efeito'
+const OLD_KEY = 'photos:transicao' // antes era uma escolha só (layout ou efeito)
+const readSaved = <T extends string>(key: string, list: { id: T }[], fallback: T): T => {
   try {
-    const saved = localStorage.getItem(TRANSITION_KEY)
-    return TRANSITIONS.some((t) => t.id === saved) ? (saved as TransitionId) : 'carrossel'
+    const saved = localStorage.getItem(key) ?? localStorage.getItem(OLD_KEY)
+    if (saved === 'circular') return 'curva' as T // nomes antigos
+    if (saved === 'troca') return 'cartas' as T
+    return list.some((t) => t.id === saved) ? (saved as T) : fallback
   } catch {
-    return 'carrossel'
+    return fallback
+  }
+}
+const save = (key: string, value: string) => {
+  try {
+    localStorage.setItem(key, value)
+    localStorage.removeItem(OLD_KEY)
+  } catch {
+    // navegação privada: vale só nesta visita
   }
 }
 
@@ -540,19 +587,22 @@ export function PhotoHero({
   const tintRefs = useRef<(HTMLSpanElement | null)[]>([])
   const [settled, setSettled] = useState(index)
   // ---------- Transições (React Bits) ----------
-  const [transition, setTransitionState] = useState<TransitionId>(readTransition)
-  const transitionRef = useRef(transition)
-  // layout da fila: o da transição escolhida, ou o carrossel (nos efeitos)
-  const layoutRef = useRef<TransitionId>(isLayout(transition) ? transition : 'carrossel')
+  // layout da fila e efeito da troca, escolhidos separados (combinam)
+  const [layoutName, setLayoutName] = useState<LayoutId>(() =>
+    readSaved(LAYOUT_KEY, LAYOUTS, 'carrossel'),
+  )
+  const [effect, setEffect] = useState<EffectId>(() => readSaved(EFFECT_KEY, EFFECTS, 'nenhum'))
+  const layoutRef = useRef(layoutName)
+  const effectRef = useRef(effect)
   const [fx, setFx] = useState<{
     id: number
-    kind: TransitionId
+    kind: EffectId
     from: number
     to: number
     dir: number
   } | null>(null)
   const fxCount = useRef(0)
-  const fxCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const fxHostRef = useRef<HTMLSpanElement | null>(null)
   useEffect(() => {
     settledRef.current = settled
   }, [settled])
@@ -630,10 +680,10 @@ export function PhotoHero({
     // Transição escolhida (que não seja o carrossel): a fila pula direto para a
     // foto nova e o efeito é desenhado por cima dela. Só a partir de uma foto
     // parada — no meio de um arraste, o carrossel termina o movimento.
-    const kind = transitionRef.current
+    const kind = effectRef.current
     const still =
       Math.abs(pos.current - Math.round(pos.current)) < 0.001 && tweenTarget.current === null
-    if (!isLayout(kind) && still && !reducedMotion()) {
+    if (kind !== 'nenhum' && still && !reducedMotion()) {
       const fromIndex = focusOf(pos.current)
       const toIndex = focusOf(target)
       if (fromIndex === toIndex) return
@@ -685,23 +735,22 @@ export function PhotoHero({
 
   // Escolheu outra transição: guarda e já mostra ela passando para a próxima.
   const [fxPickOpen, setFxPickOpen] = useState(false)
+  const layoutLabel = LAYOUTS.find((t) => t.id === layoutName)?.label
+  const effectLabel = EFFECTS.find((t) => t.id === effect)?.label
   const fxPickRef = useRef<HTMLDivElement>(null)
-  const chooseTransition = (id: TransitionId) => {
-    transitionRef.current = id
-    setTransitionState(id)
-    setFxPickOpen(false)
-    const nextLayout = isLayout(id) ? id : 'carrossel'
-    if (nextLayout !== layoutRef.current) {
-      layoutRef.current = nextLayout
-      measure()
-      layout(pos.current)
-    }
-    try {
-      localStorage.setItem(TRANSITION_KEY, id)
-    } catch {
-      // navegação privada: vale só nesta visita
-    }
-    if (total > 1) goNext()
+  const chooseLayout = (id: LayoutId) => {
+    layoutRef.current = id
+    setLayoutName(id)
+    save(LAYOUT_KEY, id)
+    measure()
+    layout(pos.current)
+  }
+  const chooseEffect = (id: EffectId) => {
+    effectRef.current = id
+    setEffect(id)
+    save(EFFECT_KEY, id)
+    // já mostra o efeito passando para a próxima foto
+    if (id !== 'nenhum' && total > 1) goNext()
   }
   useEffect(() => {
     if (!fxPickOpen) return
@@ -721,13 +770,22 @@ export function PhotoHero({
     }
   }, [fxPickOpen])
 
-  // Efeitos da WebGL numa prévia de testes: deixa prontas as cópias da foto
-  // atual e das vizinhas, para a troca começar sem esperar.
+  // Efeitos da WebGL: deixa a foto atual e as vizinhas prontas na placa de
+  // vídeo (e, numa prévia de testes, as cópias que a WebGL pode ler) quando o
+  // navegador estiver livre — a troca começa sem esperar.
   useEffect(() => {
-    if (!usesWebGL(transition) || total < 2) return
-    for (const step of [0, 1, -1])
-      void fxSource(photoRefs.current[(settled + step + total) % total], true)
-  }, [settled, transition, total])
+    if (!usesWebGL(effect) || total < 2) return
+    let cancelled = false
+    for (const step of [0, 1, -1]) {
+      const img = photoRefs.current[(settled + step + total) % total]
+      void fxSource(img, true).then((ready) => {
+        if (!cancelled && ready) prepareTexture(ready)
+      })
+    }
+    return () => {
+      cancelled = true
+    }
+  }, [settled, effect, total])
 
   // Toca a transição por cima da foto nova (o canvas nasce dentro dela).
   useLayoutEffect(() => {
@@ -737,8 +795,8 @@ export function PhotoHero({
     const end = () => {
       if (alive) setFx((current) => (current?.id === fx.id ? null : current))
     }
-    const canvas = fxCanvasRef.current
-    if (!canvas) {
+    const host = fxHostRef.current
+    if (!host) {
       end()
       return
     }
@@ -755,8 +813,7 @@ export function PhotoHero({
       const [from, to] = pair ?? [null, null]
       // foto nova ainda carregando (ou sem permissão): troca sem efeito
       if (!from || !to) return end()
-      canvas.parentElement?.classList.add('is-on')
-      cancel = playTransition(canvas, from, to, fx.kind, fx.dir, end)
+      cancel = playEffect(host, from, to, fx.kind, fx.dir, end)
     })
     return () => {
       alive = false
@@ -1456,7 +1513,7 @@ export function PhotoHero({
   return (
     <section
       ref={heroRef}
-      data-layout={isLayout(transition) ? transition : 'carrossel'}
+      data-layout={layoutName}
       className={`hero ${loaded && started ? 'is-loaded' : ''} ${entered ? 'is-entered' : ''} ${filmSwap ? 'is-film-swap' : ''}`}
       style={{ '--film': FILMS[film].filter } as CSSProperties}
       onPointerDown={onHeroPointerDown}
@@ -1600,9 +1657,8 @@ export function PhotoHero({
                   {/* Transição escolhida, desenhada por cima da foto nova. Até o
                     efeito começar, a foto antiga fica parada no lugar. */}
                   {active && fx && fx.to === i && (
-                    <span key={fx.id} className="hero__fx" aria-hidden>
+                    <span key={fx.id} ref={fxHostRef} className="hero__fx" aria-hidden>
                       <img src={photos[fx.from]?.src} alt="" draggable={false} />
-                      <canvas ref={fxCanvasRef} />
                     </span>
                   )}
                   {active && (
@@ -1746,39 +1802,51 @@ export function PhotoHero({
               <button
                 type="button"
                 className="hero__fxpick-button"
-                aria-haspopup="listbox"
+                aria-haspopup="dialog"
                 aria-expanded={fxPickOpen}
-                aria-label={`Transição entre as fotos: ${TRANSITIONS.find((t) => t.id === transition)?.label}`}
+                aria-label={`Layout e transição: ${layoutLabel}${effect !== 'nenhum' ? `, ${effectLabel}` : ''}`}
                 onClick={() => setFxPickOpen((open) => !open)}
               >
                 <TransitionIcon />
-                {TRANSITIONS.find((t) => t.id === transition)?.label}
+                {layoutLabel}
+                {effect !== 'nenhum' && <span className="hero__fxpick-plus">· {effectLabel}</span>}
               </button>
               {fxPickOpen && (
-                <div className="hero__fxpick-list" role="listbox" aria-label="Transição">
-                  {(['layout', 'effect'] as const).map((group) => (
-                    <div
-                      key={group}
-                      role="group"
-                      aria-label={group === 'layout' ? 'Layout' : 'Efeito'}
-                    >
-                      <span className="hero__fxpick-group" aria-hidden>
-                        {group === 'layout' ? 'Layout' : 'Efeito'}
-                      </span>
-                      {TRANSITIONS.filter((t) => t.group === group).map((t) => (
-                        <button
-                          key={t.id}
-                          type="button"
-                          role="option"
-                          aria-selected={t.id === transition}
-                          className={t.id === transition ? 'is-active' : ''}
-                          onClick={() => chooseTransition(t.id)}
-                        >
-                          {t.label}
-                        </button>
-                      ))}
-                    </div>
-                  ))}
+                <div className="hero__fxpick-list" role="dialog" aria-label="Layout e transição">
+                  <div role="radiogroup" aria-label="Layout">
+                    <span className="hero__fxpick-group" aria-hidden>
+                      Layout
+                    </span>
+                    {LAYOUTS.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={t.id === layoutName}
+                        className={t.id === layoutName ? 'is-active' : ''}
+                        onClick={() => chooseLayout(t.id)}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div role="radiogroup" aria-label="Efeito na troca">
+                    <span className="hero__fxpick-group" aria-hidden>
+                      Efeito
+                    </span>
+                    {EFFECTS.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={t.id === effect}
+                        className={t.id === effect ? 'is-active' : ''}
+                        onClick={() => chooseEffect(t.id)}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
