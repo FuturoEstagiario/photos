@@ -214,6 +214,18 @@
   -webkit-user-select: none;
 }
 
+/* Fita do layout Flex: atrás da foto da frente, na largura toda da tela. */
+.hero__ribbon {
+  position: absolute;
+  left: 0;
+  z-index: 50;
+  width: 100%;
+  visibility: hidden;
+  pointer-events: none;
+  filter: var(--film);
+  transition: filter 0.9s ease;
+}
+
 .hero__slide {
   position: absolute;
   left: 50%;
@@ -608,6 +620,9 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
+  /* legível mesmo com fotos altas passando por trás (Cartas, Flex…) */
+  position: relative;
+  z-index: 2;
 }
 
 .hero__place {
@@ -964,14 +979,15 @@
   --gap: var(--arrow-gap);
   position: absolute;
   top: calc((var(--photo-h) + 8px) / 2 - var(--size) / 2);
-  z-index: 3;
+  /* na frente das fotos dos lados (Curva, Sanfona, Flex…) */
+  z-index: 150;
   width: var(--size);
   height: var(--size);
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: rgb(255 255 255 / 0.5);
+  color: rgb(255 255 255 / 0.8);
   cursor: pointer;
   transition:
     color 0.3s ease,
@@ -997,10 +1013,12 @@
   stroke-width: 1.25;
   stroke-linecap: round;
   stroke-linejoin: round;
+  /* legível também em cima de foto clara */
+  filter: drop-shadow(0 0 3px rgb(0 0 0 / 0.55));
 }
 
 .hero__arrow-track {
-  stroke: rgb(255 255 255 / 0.1);
+  stroke: rgb(255 255 255 / 0.18);
   stroke-width: 1;
 }
 
