@@ -50,7 +50,7 @@ button.photo-info__text[aria-expanded='true'] {
   bottom: calc(100% + 10px);
   z-index: 20;
   display: grid;
-  gap: 7px;
+  gap: 9px;
   width: max-content;
   min-width: 220px;
   /* cabe na tela do celular: a linha começa um pouco depois da borda */
@@ -69,17 +69,28 @@ button.photo-info__text[aria-expanded='true'] {
 
 .photo-info__panel div {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 16px;
+  gap: 20px;
 }
 
+/* rótulo em versalete espaçado, valor em texto normal (como "Curitiba, PR") */
 .photo-info__panel dt {
-  opacity: 0.5;
+  font-size: 0.58rem;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.42);
   white-space: nowrap;
 }
 
 .photo-info__panel dd {
   margin: 0;
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: rgb(255 255 255 / 0.9);
   text-align: right;
   overflow-wrap: anywhere;
 }
