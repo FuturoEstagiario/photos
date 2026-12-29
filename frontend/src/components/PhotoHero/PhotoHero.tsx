@@ -432,10 +432,11 @@ export function PhotoHero({
     }
   }
   const openRibbon = () => {
-    if (ribbon.current && !ribbon.current.lost) return
+    if (ribbon.current && !ribbon.current.lost) return ribbon.current
     const canvas = ribbonCanvas.current
     ribbon.current = canvas && FlexRibbon.create(canvas)
     sizeRibbon()
+    return ribbon.current
   }
   const sizeRibbon = () => {
     const stage = stageRef.current
@@ -708,8 +709,7 @@ export function PhotoHero({
     if (!entered || window.matchMedia('(pointer: coarse)').matches) return
     const warm = () => {
       if (ribbon.current || motion.current.raf) return
-      openRibbon()
-      void ribbon.current?.warm()
+      void openRibbon()?.warm()
     }
     const timer = window.setTimeout(() => {
       if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm)
