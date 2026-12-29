@@ -32,7 +32,7 @@ import {
   type Place,
 } from './layouts'
 import { isTyping } from '../../utils/typing'
-import { decorFrame } from '../../utils/decorFrame'
+import { decorFrame, livelyFrame } from '../../utils/decorFrame'
 import { AUTO_TIMES, readAutoTime, saveAutoTime } from './autoTime'
 import { Backdrop } from './Backdrop'
 import { HeroPick } from './HeroPick'
@@ -1191,7 +1191,9 @@ export function PhotoHero({
       const y = (event.clientY - f.top) / f.height
       return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null
     }
+    let moved = -1e4 // quando o ponteiro mexeu pela última vez
     const onMove = (event: PointerEvent) => {
+      moved = performance.now()
       if (event.pointerType === 'mouse') {
         over = locate(event)
         screen = {
@@ -1240,7 +1242,7 @@ export function PhotoHero({
     const tiltSteps = coarse ? 20 : 50
 
     const loop = (now: number) => {
-      if (!decorFrame(now)) {
+      if (!(now - moved < 900 ? livelyFrame : decorFrame)(now)) {
         frame = window.requestAnimationFrame(loop)
         return
       }
