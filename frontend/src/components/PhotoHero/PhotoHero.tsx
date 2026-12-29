@@ -17,14 +17,16 @@ import { SoundLine } from '../SoundLine/SoundLine'
 import { blurOf, corsFor, type Photo } from '../../config/photos'
 import { PhotoInfo } from '../PhotoInfo/PhotoInfo'
 import {
-  EFFECTS,
   LAYOUTS,
-  playEffect,
-  prepareTexture,
-  usesWebGL,
-  type EffectId,
+  ORDER,
+  dragStep,
+  mixPlace,
+  placeOf,
+  readLayout,
+  saveLayout,
+  wrapFade,
   type LayoutId,
-} from '../PhotoTransition/transitions'
+} from './layouts'
 import { isTyping } from '../../utils/typing'
 import './PhotoHero.css'
 
@@ -136,243 +138,8 @@ function dominantColors(img: HTMLImageElement, count = 5) {
   }
 }
 
-/** "Filmes": jeitos de revelar a foto, só com filtros de cor. */
-// ---------- Layouts da fila de fotos ----------
-// Cada layout diz onde fica cada foto a partir de `d`: a distância dela até a
-// foto da frente (0 = na frente, 1 = a próxima, -1 = a que acabou de sair, e
-// frações no meio do movimento). Setas, arraste, rodinha e passagem automática
-// só mexem em `d`; o layout decide o resto.
-type Place = {
-  tx: number
-  ty: number
-  tz: number
-  ry: number
-  rz: number
-  s: number
-  opacity: number
-  z: number
-  tint: number
-}
-const DEPTH = 220 // carrossel: px de profundidade por foto
-const SPREAD = 0.08 // carrossel: deslocamento para o lado (só uma beiradinha aparece)
-const TILT = 6 // carrossel: giro (em profundidade) da foto de trás
-const ROLL = 6 // carrossel: inclinação da foto de trás, como numa pilha
-const FALLOFF = 0.5 // carrossel: quanto escurece a cada foto para trás
-/** Inclinação fixa de cada foto na pilha (sempre a mesma para a mesma foto). */
-const tiltOf = (i: number) => (((i * 37) % 11) - 5) * 1.5
-
-function placeOf(
-  mode: LayoutId,
-  d: number,
-  w: number,
-  h: number,
-  i: number,
-  backward: boolean,
-): Place {
-  const back = Math.max(0, d)
-  const near = Math.min(3, back)
-  switch (mode) {
-    // Empilhar (Scroll Stack): a próxima sobe de baixo e cobre a atual, que
-    // encolhe e fica empilhada por trás, um pouco acima.
-    case 'empilhar': {
-      if (d > 0)
-        return {
-          tx: 0,
-          ty: d * h * 1.06,
-          tz: 0,
-          ry: 0,
-          rz: 0,
-          s: 1,
-          opacity: d > 1.2 ? 0 : 1,
-          z: 100 + d * 10,
-          tint: 0,
-        }
-      return {
-        tx: 0,
-        ty: d * 26,
-        tz: 0,
-        ry: 0,
-        rz: 0,
-        s: Math.max(0.7, 1 + d * 0.06),
-        opacity: d < -3.6 ? 0 : 1,
-        z: 100 + d * 10,
-        tint: Math.min(0.7, -d * 0.26),
-      }
-    }
-    // Pilha (Stack): fotos soltas uma em cima da outra, cada uma meio torta; a
-    // de cima é jogada para o lado e a de baixo aparece.
-    case 'pilha': {
-      if (d >= 0)
-        return {
-          tx: near * 4,
-          ty: near * 10,
-          tz: -near * 40,
-          ry: 0,
-          rz: tiltOf(i) * Math.min(1, d),
-          s: 1 - near * 0.03,
-          opacity: d > 3.2 ? 0 : 1,
-          z: 100 - d * 10,
-          tint: Math.min(0.5, d * 0.16),
-        }
-      return {
-        tx: d * w * 1.25,
-        ty: d * d * 30,
-        tz: 0,
-        ry: 0,
-        rz: d * 16,
-        s: 1,
-        opacity: Math.max(0, 1 + d * 1.2),
-        z: (backward ? 150 : 120) + d * 10,
-        tint: 0,
-      }
-    }
-    // Curva (Circular Gallery): as fotos lado a lado numa faixa curva, que
-    // gira para o lado.
-    case 'curva': {
-      const R = w * 4.5
-      const a = (d * w * 1.08) / R
-      const far = Math.abs(d)
-      return {
-        tx: R * Math.sin(a),
-        ty: R * (1 - Math.cos(a)),
-        tz: 0,
-        ry: 0,
-        rz: (a * 180) / Math.PI,
-        s: 1 - Math.min(3, far) * 0.05,
-        opacity: far > 2.6 ? Math.max(0, 1 - (far - 2.6) / 0.4) : 1,
-        z: 100 - far * 10,
-        tint: Math.min(0.6, far * 0.3),
-      }
-    }
-    // Cartas (Card Swap): as fotos em diagonal, uma atrás da outra; a da frente
-    // cai e vai para o fim, e a de trás vem para a frente.
-    case 'cartas': {
-      if (d >= 0)
-        return {
-          tx: d * w * 0.16,
-          ty: -d * h * 0.1,
-          tz: -d * 120,
-          ry: -10 * Math.min(1, d),
-          rz: 0,
-          s: 1,
-          opacity: d > 3.3 ? 0 : 1,
-          z: 100 - d * 10,
-          tint: Math.min(0.6, d * 0.2),
-        }
-      return {
-        tx: 0,
-        ty: -d * h * 1.1,
-        tz: 0,
-        ry: 0,
-        rz: d * -4,
-        s: 1,
-        opacity: Math.max(0, 1 + d * 1.4),
-        z: (backward ? 150 : 120) + d * 10,
-        tint: 0,
-      }
-    }
-    // Espiral (Infinite Spiral): as fotos sobem numa espiral em volta de um
-    // eixo; a da frente fica de frente, as outras viradas para fora.
-    case 'espiral': {
-      const a = d * ((Math.PI * 2) / 7)
-      const R = w * 0.95
-      const far = Math.abs(d)
-      return {
-        tx: R * Math.sin(a),
-        ty: d * h * 0.16,
-        tz: R * (Math.cos(a) - 1),
-        ry: (a * 180) / Math.PI,
-        rz: 0,
-        s: 1,
-        opacity: far > 3 ? 0 : far > 2.4 ? 1 - (far - 2.4) / 0.6 : 1,
-        z: Math.round(100 + Math.cos(a) * 40 - far),
-        tint: Math.min(0.75, (1 - Math.cos(a)) * 0.4 + far * 0.05),
-      }
-    }
-    // Leque (Bounce Cards): as fotos abertas em leque, como cartas na mão.
-    case 'leque': {
-      const far = Math.abs(d)
-      return {
-        tx: d * w * 0.34,
-        ty: far * far * h * 0.025 + far * h * 0.02,
-        tz: -far * 30,
-        ry: 0,
-        rz: d * 9,
-        s: 1 - Math.min(3, far) * 0.06,
-        opacity: far > 3.2 ? 0 : far > 2.6 ? 1 - (far - 2.6) / 0.6 : 1,
-        z: 100 - far * 10,
-        tint: Math.min(0.6, far * 0.2),
-      }
-    }
-    // Carrossel em profundidade (o de sempre).
-    default: {
-      const opacity = d < 0 ? Math.max(0, 1 + d * (backward ? 1.15 : 1.7)) : back > 1.5 ? 0 : 1
-      return {
-        tx: d >= 0 ? SPREAD * w * d : 0.95 * w * d,
-        ty: d >= 0 ? -0.02 * w * Math.min(1, d) : 0,
-        tz: d >= 0 ? -DEPTH * d : DEPTH * 1.3 * d,
-        ry: d >= 0 ? -TILT * Math.min(1, d) : 10 * d,
-        rz: d >= 0 ? ROLL * Math.min(1, d) : 7 * d,
-        s: 1,
-        opacity,
-        // quem está chegando fica sempre por cima de quem está saindo
-        z: d < 0 ? (backward ? 150 : 50) + d * 10 : 100 - d * 10,
-        tint: Math.min(0.85, back * FALLOFF * 1.6),
-      }
-    }
-  }
-}
-
-const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-const LAYOUT_KEY = 'photos:layout'
-const EFFECT_KEY = 'photos:efeito'
-const OLD_KEY = 'photos:transicao' // antes era uma escolha só (layout ou efeito)
-const readSaved = <T extends string>(key: string, list: { id: T }[], fallback: T): T => {
-  try {
-    const saved = localStorage.getItem(key) ?? localStorage.getItem(OLD_KEY)
-    if (saved === 'circular') return 'curva' as T // nomes antigos
-    if (saved === 'troca') return 'cartas' as T
-    return list.some((t) => t.id === saved) ? (saved as T) : fallback
-  } catch {
-    return fallback
-  }
-}
-const save = (key: string, value: string) => {
-  try {
-    localStorage.setItem(key, value)
-    localStorage.removeItem(OLD_KEY)
-  } catch {
-    // navegação privada: vale só nesta visita
-  }
-}
-
-/**
- * Cópias das fotos que a WebGL pode ler. No site principal as fotos vêm do
- * próprio endereço: serve a própria foto da tela. De outro endereço (prévia de
- * testes), uma cópia pedida com CORS no mesmo endereço da paleta (?cores).
- */
-const fxCopies = new Map<string, Promise<HTMLImageElement | null>>()
-function fxSource(img: HTMLImageElement | null | undefined, webgl: boolean) {
-  if (!img?.complete || !img.naturalWidth) return Promise.resolve(null)
-  if (!webgl || !corsFor(img.src)) return Promise.resolve(img)
-  const src = img.src
-  let copy = fxCopies.get(src)
-  if (!copy) {
-    copy = new Promise((resolve) => {
-      const c = new Image()
-      c.crossOrigin = 'anonymous'
-      c.onload = () => resolve(c)
-      c.onerror = () => resolve(null)
-      c.src = `${src}${src.includes('?') ? '&' : '?'}cores`
-    })
-    fxCopies.set(src, copy)
-  }
-  return copy
-}
-
-/** Dois quadros se cruzando: "transição". */
-const TransitionIcon = () => (
+/** Dois quadros sobrepostos: "layout". */
+const LayoutIcon = () => (
   <svg
     width="13"
     height="13"
@@ -388,6 +155,7 @@ const TransitionIcon = () => (
   </svg>
 )
 
+/** "Filmes": jeitos de revelar a foto, só com filtros de cor. */
 const FILMS = [
   { id: 'original', label: 'Original', filter: 'none' },
   {
@@ -586,23 +354,9 @@ export function PhotoHero({
   const slideRefs = useRef<(HTMLDivElement | null)[]>([])
   const tintRefs = useRef<(HTMLSpanElement | null)[]>([])
   const [settled, setSettled] = useState(index)
-  // ---------- Transições (React Bits) ----------
-  // layout da fila e efeito da troca, escolhidos separados (combinam)
-  const [layoutName, setLayoutName] = useState<LayoutId>(() =>
-    readSaved(LAYOUT_KEY, LAYOUTS, 'carrossel'),
-  )
-  const [effect, setEffect] = useState<EffectId>(() => readSaved(EFFECT_KEY, EFFECTS, 'nenhum'))
+  // ---------- Layout da fila (React Bits) ----------
+  const [layoutName, setLayoutName] = useState<LayoutId>(readLayout)
   const layoutRef = useRef(layoutName)
-  const effectRef = useRef(effect)
-  const [fx, setFx] = useState<{
-    id: number
-    kind: EffectId
-    from: number
-    to: number
-    dir: number
-  } | null>(null)
-  const fxCount = useRef(0)
-  const fxHostRef = useRef<HTMLSpanElement | null>(null)
   useEffect(() => {
     settledRef.current = settled
   }, [settled])
@@ -611,7 +365,16 @@ export function PhotoHero({
   // "mudou de fora" mais abaixo.
 
   const pos = useRef(index)
-  const tween = useRef(0)
+  // Movimento da fila: uma mola puxa `pos` até `target`. Guarda a velocidade:
+  // clicar de novo no meio, ou soltar o arraste, continua o movimento que já
+  // existia em vez de começar outro do zero.
+  const motion = useRef({
+    raf: 0,
+    last: 0, // hora do quadro anterior
+    v: 0, // velocidade (fotos por segundo)
+    morph: 1, // troca de layout: 0 = no antigo, 1 = no novo
+    from: layoutName, // layout antigo
+  })
 
   /** Distância (com volta) da foto i até a posição atual: 0 = na frente. */
   const offsetOf = (i: number, p: number) => {
@@ -620,10 +383,6 @@ export function PhotoHero({
     if (d > total / 2) d -= total
     return d
   }
-
-  // Sentido do movimento: para a frente (próxima) ou para trás (anterior).
-  const lastPos = useRef(index)
-  const backward = useRef(false)
 
   // Largura de cada foto, medida só quando muda (tela ou foto carregada): ler
   // a largura dentro do laço, depois de mexer no estilo, forçava o navegador a
@@ -634,32 +393,53 @@ export function PhotoHero({
     widths.current = slideRefs.current.map((el) => el?.offsetWidth || 300)
     heights.current = slideRefs.current.map((el) => el?.offsetHeight || 400)
   }
+  // Último valor gravado em cada foto: só grava o que mudou.
+  const written = useRef<Record<string, string>[]>([])
   const layout = (p: number) => {
-    const stage = stageRef.current
-    if (!stage) return
+    if (!stageRef.current) return
     if (widths.current.length !== total) measure()
-    if (Math.abs(p - lastPos.current) > 0.0005) backward.current = p < lastPos.current
-    lastPos.current = p
+    const mode = layoutRef.current
+    const { morph, from } = motion.current
+    const mixing = morph < 1
+    const blend = morph * morph * morph * (morph * (morph * 6 - 15) + 10)
+    const front = Math.round(p)
     for (let i = 0; i < total; i++) {
       const el = slideRefs.current[i]
       if (!el) continue
       const d = offsetOf(i, p)
       const w = widths.current[i] || 300
       const h = heights.current[i] || 400
-      const g = placeOf(layoutRef.current, d, w, h, i, backward.current)
-      el.style.transform = `translate(-50%, -50%) perspective(1400px) translate3d(${g.tx.toFixed(1)}px, ${g.ty.toFixed(1)}px, ${g.tz.toFixed(1)}px) rotateY(${g.ry.toFixed(2)}deg) rotate(${g.rz.toFixed(2)}deg) scale(${g.s.toFixed(4)})`
-      const opacity = g.opacity
-      el.style.opacity = opacity.toFixed(3)
-      el.style.zIndex = String(Math.round(g.z))
-      // Foto já apagada (saiu pela frente) não pode receber toques.
-      el.style.pointerEvents = opacity < 0.05 ? 'none' : ''
-      // Foto invisível (longe na fila) sai da tela de vez: o navegador não
-      // precisa desenhar nem compor as 13 fotos a cada quadro.
-      const hidden = opacity < 0.005
-      el.style.visibility = hidden ? 'hidden' : ''
-      el.style.willChange = hidden ? 'auto' : ''
+      let g = placeOf(mode, d, w, h, i)
+      if (mixing) g = mixPlace(placeOf(from, d, w, h, i), g, blend)
+      const opacity = g.opacity * wrapFade(d, total)
+      // Foto invisível (longe na fila) sai da tela: o navegador não precisa
+      // desenhar nem compor as 13 fotos a cada quadro.
+      const hidden = opacity < 0.004
+      // Ordem das camadas só com números inteiros, que mudam uma vez por foto
+      // (trocando de layout, a da frente fica por cima até tudo se acomodar).
+      const k = Math.round(d + p - front)
+      const order = mixing ? 'perto' : ORDER[mode]
+      const z = order === 'perto' ? 100 - Math.abs(k) : order === 'chegando' ? 100 + k : 100 - k
+      const last = (written.current[i] ??= {})
+      const put = (prop: string, value: string, style = el.style) => {
+        if (last[prop] === value) return
+        last[prop] = value
+        style.setProperty(prop.replace('tint-', ''), value)
+      }
+      put('visibility', hidden ? 'hidden' : 'visible')
+      put('pointer-events', opacity < 0.05 ? 'none' : 'auto')
+      // as vizinhas ficam prontas na placa de vídeo mesmo escondidas: preparar
+      // na hora de aparecer dava um engasgo no começo do movimento
+      put('will-change', Math.abs(d) > 4 ? 'auto' : 'transform, opacity')
+      put('z-index', String(z))
+      if (hidden) continue
+      put(
+        'transform',
+        `translate(-50%, -50%) perspective(1400px) translate3d(${g.tx.toFixed(2)}px, ${g.ty.toFixed(2)}px, ${g.tz.toFixed(2)}px) rotateY(${g.ry.toFixed(3)}deg) rotate(${g.rz.toFixed(3)}deg) scale(${g.s.toFixed(4)})`,
+      )
+      put('opacity', opacity.toFixed(3))
       const tint = tintRefs.current[i]
-      if (tint) tint.style.opacity = g.tint.toFixed(3)
+      if (tint) put('tint-opacity', g.tint.toFixed(3), tint.style)
     }
   }
 
@@ -672,52 +452,69 @@ export function PhotoHero({
     }
   }
 
-  /** Anima a posição até `target` (desacelerando no fim, como "power3.out"). */
-  // Para onde a animação atual está indo (clicar/girar de novo no meio dela
-  // passa mais uma foto, em vez de repetir a mesma).
+  // Para onde a mola está puxando (clicar/girar de novo no meio dela passa mais
+  // uma foto, em vez de repetir a mesma); null = fila parada ou no dedo.
   const tweenTarget = useRef<number | null>(null)
-  const tweenTo = (target: number, ms = 750) => {
-    // Transição escolhida (que não seja o carrossel): a fila pula direto para a
-    // foto nova e o efeito é desenhado por cima dela. Só a partir de uma foto
-    // parada — no meio de um arraste, o carrossel termina o movimento.
-    const kind = effectRef.current
-    const still =
-      Math.abs(pos.current - Math.round(pos.current)) < 0.001 && tweenTarget.current === null
-    if (kind !== 'nenhum' && still && !reducedMotion()) {
-      const fromIndex = focusOf(pos.current)
-      const toIndex = focusOf(target)
-      if (fromIndex === toIndex) return
-      window.cancelAnimationFrame(tween.current)
-      const dir = Math.sign(target - pos.current) || 1
-      notify(toIndex)
-      pos.current = toIndex
-      layout(pos.current)
-      setFx({ id: ++fxCount.current, kind, from: fromIndex, to: toIndex, dir })
-      setSettled(toIndex)
+  const SPRING = 11 // força da mola (1/s): ~0,8 s por foto, sem passar do ponto
+  const MORPH_S = 0.7 // duração da troca de layout
+  const animate = (now: number) => {
+    const m = motion.current
+    // Quadro atrasado não vira salto: a fila anda no máximo 1/30 s por quadro.
+    const dt = m.last ? Math.min(1 / 30, Math.max(0, (now - m.last) / 1000)) : 1 / 60
+    m.last = now
+    const target = tweenTarget.current
+    if (target !== null) {
+      // mola criticamente amortecida, na conta exata (igual em 60, 120 Hz…)
+      const x = pos.current - target
+      const c = m.v + SPRING * x
+      const e = Math.exp(-SPRING * dt)
+      const nx = (x + c * dt) * e
+      m.v = (m.v - SPRING * c * dt) * e
+      pos.current = target + nx
+      if (Math.abs(nx) < 0.0008 && Math.abs(m.v) < 0.02) {
+        tweenTarget.current = null
+        m.v = 0
+        pos.current = ((target % total) + total) % total
+      }
+    }
+    if (m.morph < 1) m.morph = Math.min(1, m.morph + dt / MORPH_S)
+    layout(pos.current)
+    if (tweenTarget.current !== null || m.morph < 1) {
+      m.raf = window.requestAnimationFrame(animate)
       return
     }
-    window.cancelAnimationFrame(tween.current)
-    tweenTarget.current = target
-    heroRef.current?.classList.add('is-scrolling')
-    const from = pos.current
-    const start = performance.now()
-    const ease = (t: number) => 1 - (1 - t) ** 3
-    notify(focusOf(target))
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / ms)
-      pos.current = from + (target - from) * ease(t)
-      layout(pos.current)
-      if (t < 1) {
-        tween.current = window.requestAnimationFrame(step)
-        return
-      }
-      tweenTarget.current = null
-      pos.current = ((target % total) + total) % total
-      layout(pos.current)
-      heroRef.current?.classList.remove('is-scrolling')
-      setSettled(focusOf(target))
+    m.raf = 0
+    if (drag.current?.on) return
+    heroRef.current?.classList.remove('is-scrolling')
+    const i = focusOf(pos.current)
+    // voltou para a mesma foto com a contagem já zerada: recomeça a contar
+    if (i === settledRef.current && auto.current.remaining <= 0) {
+      auto.current.remaining = AUTO_MS
+      syncAuto()
     }
-    tween.current = window.requestAnimationFrame(step)
+    setSettled(i)
+  }
+  const animateRef = useRef(animate)
+  useEffect(() => {
+    animateRef.current = animate
+  })
+  const startMotion = () => {
+    heroRef.current?.classList.add('is-scrolling')
+    const m = motion.current
+    if (m.raf) return // já está andando: só muda o destino
+    m.last = 0
+    m.raf = window.requestAnimationFrame((now) => animateRef.current(now))
+  }
+  const stopMotion = () => {
+    window.cancelAnimationFrame(motion.current.raf)
+    motion.current.raf = 0
+    motion.current.v = 0
+    tweenTarget.current = null
+  }
+  const tweenTo = (target: number) => {
+    tweenTarget.current = target
+    notify(focusOf(target))
+    startMotion()
   }
 
   /** Vai até a foto i pelo caminho mais curto (dando a volta se for o caso). */
@@ -727,40 +524,35 @@ export function PhotoHero({
     delta = ((delta % total) + total) % total
     if (delta > total / 2) delta -= total
     if (Math.abs(delta) < 0.001) return
-    tweenTo(pos.current + delta)
+    tweenTo(Math.round(pos.current + delta))
   }
   const base = () => tweenTarget.current ?? Math.round(pos.current)
   const goNext = () => tweenTo(base() + 1)
   const goPrev = () => tweenTo(base() - 1)
 
-  // Escolheu outra transição: guarda e já mostra ela passando para a próxima.
-  const [fxPickOpen, setFxPickOpen] = useState(false)
+  // Escolheu outro layout: as fotos vão andando de um para o outro.
+  const [pickOpen, setPickOpen] = useState(false)
   const layoutLabel = LAYOUTS.find((t) => t.id === layoutName)?.label
-  const effectLabel = EFFECTS.find((t) => t.id === effect)?.label
-  const fxPickRef = useRef<HTMLDivElement>(null)
+  const pickRef = useRef<HTMLDivElement>(null)
   const chooseLayout = (id: LayoutId) => {
+    if (id === layoutRef.current) return
+    motion.current.from = layoutRef.current
+    motion.current.morph = 0
     layoutRef.current = id
     setLayoutName(id)
-    save(LAYOUT_KEY, id)
+    saveLayout(id)
     measure()
-    layout(pos.current)
-  }
-  const chooseEffect = (id: EffectId) => {
-    effectRef.current = id
-    setEffect(id)
-    save(EFFECT_KEY, id)
-    // já mostra o efeito passando para a próxima foto
-    if (id !== 'nenhum' && total > 1) goNext()
+    startMotion()
   }
   useEffect(() => {
-    if (!fxPickOpen) return
+    if (!pickOpen) return
     const close = (event: Event) => {
       if (
         event instanceof KeyboardEvent
           ? event.key === 'Escape'
-          : !fxPickRef.current?.contains(event.target as Node)
+          : !pickRef.current?.contains(event.target as Node)
       )
-        setFxPickOpen(false)
+        setPickOpen(false)
     }
     document.addEventListener('pointerdown', close)
     document.addEventListener('keydown', close)
@@ -768,66 +560,16 @@ export function PhotoHero({
       document.removeEventListener('pointerdown', close)
       document.removeEventListener('keydown', close)
     }
-  }, [fxPickOpen])
-
-  // Efeitos da WebGL: deixa a foto atual e as vizinhas prontas na placa de
-  // vídeo (e, numa prévia de testes, as cópias que a WebGL pode ler) quando o
-  // navegador estiver livre — a troca começa sem esperar.
-  useEffect(() => {
-    if (!usesWebGL(effect) || total < 2) return
-    let cancelled = false
-    for (const step of [0, 1, -1]) {
-      const img = photoRefs.current[(settled + step + total) % total]
-      void fxSource(img, true).then((ready) => {
-        if (!cancelled && ready) prepareTexture(ready)
-      })
-    }
-    return () => {
-      cancelled = true
-    }
-  }, [settled, effect, total])
-
-  // Toca a transição por cima da foto nova (o canvas nasce dentro dela).
-  useLayoutEffect(() => {
-    if (!fx) return
-    let alive = true
-    let cancel = () => {}
-    const end = () => {
-      if (alive) setFx((current) => (current?.id === fx.id ? null : current))
-    }
-    const host = fxHostRef.current
-    if (!host) {
-      end()
-      return
-    }
-    const webgl = usesWebGL(fx.kind)
-    const timeout = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 800))
-    void Promise.race([
-      Promise.all([
-        fxSource(photoRefs.current[fx.from], webgl),
-        fxSource(photoRefs.current[fx.to], webgl),
-      ]),
-      timeout,
-    ]).then((pair) => {
-      if (!alive) return
-      const [from, to] = pair ?? [null, null]
-      // foto nova ainda carregando (ou sem permissão): troca sem efeito
-      if (!from || !to) return end()
-      cancel = playEffect(host, from, to, fx.kind, fx.dir, end)
-    })
-    return () => {
-      alive = false
-      cancel()
-    }
-  }, [fx])
+  }, [pickOpen])
 
   // Índice mudou de fora (ex.: clicaram numa foto do muro da abertura): pula
   // direto para ela, sem animação (a abertura ainda cobre a tela).
   useEffect(() => {
     if (indexRef.current === index) return
     indexRef.current = index
-    window.cancelAnimationFrame(tween.current)
-    tweenTarget.current = null
+    stopMotion()
+    motion.current.morph = 1
+    heroRef.current?.classList.remove('is-scrolling')
     pos.current = index
     layout(index)
     setSettled(index)
@@ -844,7 +586,7 @@ export function PhotoHero({
     window.addEventListener('resize', onResize)
     return () => {
       window.removeEventListener('resize', onResize)
-      window.cancelAnimationFrame(tween.current)
+      stopMotion()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -854,7 +596,7 @@ export function PhotoHero({
     readColors(photoRefs.current[settled])
     // Deixa as vizinhas já carregadas e decodificadas antes de virem para a
     // frente (decodificar no meio da passada dava um tranco).
-    for (const step of [1, -1, 2, -2]) {
+    for (const step of [1, -1, 2, -2, 3, -3]) {
       const img = photoRefs.current[(settled + step + total) % total]
       if (!img) continue
       img.loading = 'eager'
@@ -871,15 +613,17 @@ export function PhotoHero({
     start: number
     lastX: number
     lastT: number
+    since: number // começo do gesto
     v: number
     on: boolean
   } | null>(null)
   const dragged = useRef(false) // houve arraste: o clique seguinte não é toque
-  const stepPx = () => {
-    const el = slideRefs.current[indexRef.current]
-    if (layoutRef.current === 'empilhar') return Math.max(80, (el?.offsetHeight ?? 400) * 0.6)
-    return Math.max(60, (el?.offsetWidth ?? 300) * 0.7)
-  }
+  const stepPx = () =>
+    dragStep(
+      layoutRef.current,
+      widths.current[indexRef.current] || 300,
+      heights.current[indexRef.current] || 400,
+    )
   const onStagePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     // Só arrasta (ou abre o zoom na pinça) começando em cima de uma foto: a área
     // do carrossel ocupa a largura toda da tela, e arrastar no vazio trocava a foto.
@@ -905,6 +649,7 @@ export function PhotoHero({
       start: pos.current,
       lastX: event.clientX,
       lastT: performance.now(),
+      since: performance.now(),
       v: 0,
       on: false,
     }
@@ -923,8 +668,9 @@ export function PhotoHero({
       )
         return
       d.on = true
-      window.cancelAnimationFrame(tween.current)
+      // o dedo assume de onde a fila estiver (a troca de layout segue andando)
       tweenTarget.current = null
+      motion.current.v = 0
       d.start = pos.current
       d.x = event.clientX
       d.y = event.clientY
@@ -937,7 +683,9 @@ export function PhotoHero({
     // no Empilhar o arraste é para cima/baixo (como rolar a página)
     const along = layoutRef.current === 'empilhar' ? event.clientY : event.clientX
     const origin = layoutRef.current === 'empilhar' ? d.y : d.x
-    d.v = (along - d.lastX) / Math.max(1, now - d.lastT)
+    // velocidade do dedo, suavizada (um evento só é muito irregular)
+    const dt = Math.max(1, now - d.lastT)
+    d.v += ((along - d.lastX) / dt - d.v) * (1 - Math.exp(-dt / 40))
     d.lastX = along
     d.lastT = now
     pos.current = d.start - (along - origin) / stepPx()
@@ -951,12 +699,20 @@ export function PhotoHero({
     if (!d?.on) return
     dragged.current = true
     setAuto({ dragging: false })
-    // Embalo: projeta para onde a fila iria com a velocidade do dedo.
-    const projected = pos.current - (d.v * 180) / stepPx()
-    let target = Math.round(projected)
-    // no máximo uma foto por gesto
-    target = Math.max(Math.round(d.start) - 1, Math.min(Math.round(d.start) + 1, target))
-    tweenTo(target, 650)
+    // Ao soltar, a mola continua na velocidade do dedo. Passa de foto com um
+    // empurrão rápido ou arrastando mais de um quarto do caminho; no máximo uma
+    // foto por gesto.
+    const now = performance.now()
+    const speed = now - d.lastT > 90 ? 0 : -d.v
+    const from = Math.round(d.start)
+    const moved = pos.current - from
+    let target = from
+    // gesto curto e rápido conta como empurrão mesmo com poucos eventos do dedo
+    const flick = Math.abs(speed) > 0.3 || (now - d.since < 250 && Math.abs(moved) > 0.05)
+    if (speed * moved >= 0 && (flick || Math.abs(moved) > 0.25))
+      target = from + Math.sign(moved || speed)
+    motion.current.v = Math.max(-8, Math.min(8, (speed * 1000) / stepPx()))
+    tweenTo(target)
   }
 
   // ---------- Girar o celular ----------
@@ -1337,6 +1093,7 @@ export function PhotoHero({
       style.setProperty(prop, value)
     }
     let shadowEl: HTMLElement | null = null
+    let lastFrame: HTMLElement | null = null
     const lightStep = minFrameMs ? 3 : 1
     const tiltSteps = minFrameMs ? 20 : 50
 
@@ -1363,7 +1120,19 @@ export function PhotoHero({
       let lx = 0.36
       let ly = 0.26
       let lift = 1
-      if (!reduceMotion && over) {
+      const scrolling = heroEl.classList.contains('is-scrolling')
+      const frameEl = frameRef.current
+      if (frameEl !== lastFrame) {
+        // Foto nova na frente: a inclinação começa do zero nela (antes herdava a
+        // da anterior e dava um pulinho ao parar) e a antiga fica reta.
+        if (lastFrame) put(lastFrame.style, 'transform', 'none')
+        lastFrame = frameEl
+        st.rx = st.vrx = st.ry = st.vry = st.vlift = 0
+        st.lift = 1
+      }
+      // passando de foto, o cartão vai endireitando (tx, ty, lift já em repouso)
+      if (scrolling) lift = 1
+      else if (!reduceMotion && over) {
         tx = (0.5 - over.y) * 2 * TILT_MAX
         ty = (over.x - 0.5) * 2 * TILT_MAX
         lx = over.x
@@ -1389,32 +1158,32 @@ export function PhotoHero({
       par.x = ease(par.x, reduceMotion || !screen ? 0 : screen.x, 0.6, dt)
       par.y = ease(par.y, reduceMotion || !screen ? 0 : screen.y, 0.6, dt)
 
-      // Enquanto as fotos passam no carrossel, nada se mexe.
       // Só grava o que mudou (arredondado): cada valor novo obriga o navegador
-      // a recalcular e redesenhar a borda iluminada, que é cara no celular.
-      const frameEl = frameRef.current
-      if (frameEl && !heroEl.classList.contains('is-scrolling')) {
+      // a recalcular a luz. Com as fotos passando, só a inclinação anda.
+      if (frameEl) {
         const style = frameEl.style
         put(
           style,
           'transform',
           `perspective(1100px) scale(${st.lift.toFixed(3)}) rotateX(${st.rx.toFixed(2)}deg) rotateY(${st.ry.toFixed(2)}deg)`,
         )
-        put(style, '--glow', (Math.round(glow * 50) / 50).toFixed(2))
-        // no celular a luz anda em passos de 3% (cada passo redesenha a borda)
-        put(style, '--lx', `${Math.round((st.lx * 100) / lightStep) * lightStep}%`)
-        put(style, '--ly', `${Math.round((st.ly * 100) / lightStep) * lightStep}%`)
-        // Quanto mais inclinado, mais a borda acende do lado da luz.
-        const tilt = Math.min(1, Math.hypot(st.rx, st.ry) / TILT_MAX)
-        put(style, '--tilt', (Math.round(tilt * tiltSteps) / tiltSteps).toFixed(2))
-        shadowEl ??= frameEl.querySelector<HTMLElement>('.hero__shadow')
-        if (shadowEl?.isConnected)
-          put(
-            shadowEl.style,
-            'transform',
-            `translate(${(-st.ry * 0.9).toFixed(1)}px, ${(st.rx * 0.9 + (st.lift - 1) * 260).toFixed(1)}px) scale(${(0.94 + (st.lift - 1) * 1.6).toFixed(3)})`,
-          )
-        else shadowEl = null
+        if (!scrolling) {
+          put(style, '--glow', (Math.round(glow * 50) / 50).toFixed(2))
+          // no celular a luz anda em passos de 3% (cada passo redesenha a borda)
+          put(style, '--lx', `${Math.round((st.lx * 100) / lightStep) * lightStep}%`)
+          put(style, '--ly', `${Math.round((st.ly * 100) / lightStep) * lightStep}%`)
+          // Quanto mais inclinado, mais a borda acende do lado da luz.
+          const tilt = Math.min(1, Math.hypot(st.rx, st.ry) / TILT_MAX)
+          put(style, '--tilt', (Math.round(tilt * tiltSteps) / tiltSteps).toFixed(2))
+          shadowEl ??= frameEl.querySelector<HTMLElement>('.hero__shadow')
+          if (shadowEl?.isConnected)
+            put(
+              shadowEl.style,
+              'transform',
+              `translate(${(-st.ry * 0.9).toFixed(1)}px, ${(st.rx * 0.9 + (st.lift - 1) * 260).toFixed(1)}px) scale(${(0.94 + (st.lift - 1) * 1.6).toFixed(3)})`,
+            )
+          else shadowEl = null
+        }
       }
       put(
         backdropEl.style,
@@ -1654,13 +1423,6 @@ export function PhotoHero({
                       <span className="hero__film-streak" />
                     </span>
                   )}
-                  {/* Transição escolhida, desenhada por cima da foto nova. Até o
-                    efeito começar, a foto antiga fica parada no lugar. */}
-                  {active && fx && fx.to === i && (
-                    <span key={fx.id} ref={fxHostRef} className="hero__fx" aria-hidden>
-                      <img src={photos[fx.from]?.src} alt="" draggable={false} />
-                    </span>
-                  )}
                   {active && (
                     <>
                       <span className="hero__glow" aria-hidden />
@@ -1798,55 +1560,36 @@ export function PhotoHero({
                 </button>
               ))}
             </div>
-            <div className="hero__fxpick" ref={fxPickRef}>
+            <div className="hero__layoutpick" ref={pickRef}>
               <button
                 type="button"
-                className="hero__fxpick-button"
+                className="hero__layoutpick-button"
                 aria-haspopup="dialog"
-                aria-expanded={fxPickOpen}
-                aria-label={`Layout e transição: ${layoutLabel}${effect !== 'nenhum' ? `, ${effectLabel}` : ''}`}
-                onClick={() => setFxPickOpen((open) => !open)}
+                aria-expanded={pickOpen}
+                aria-label={`Layout das fotos: ${layoutLabel}`}
+                onClick={() => setPickOpen((open) => !open)}
               >
-                <TransitionIcon />
+                <LayoutIcon />
                 {layoutLabel}
-                {effect !== 'nenhum' && <span className="hero__fxpick-plus">· {effectLabel}</span>}
               </button>
-              {fxPickOpen && (
-                <div className="hero__fxpick-list" role="dialog" aria-label="Layout e transição">
-                  <div role="radiogroup" aria-label="Layout">
-                    <span className="hero__fxpick-group" aria-hidden>
-                      Layout
-                    </span>
-                    {LAYOUTS.map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={t.id === layoutName}
-                        className={t.id === layoutName ? 'is-active' : ''}
-                        onClick={() => chooseLayout(t.id)}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div role="radiogroup" aria-label="Efeito na troca">
-                    <span className="hero__fxpick-group" aria-hidden>
-                      Efeito
-                    </span>
-                    {EFFECTS.map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={t.id === effect}
-                        className={t.id === effect ? 'is-active' : ''}
-                        onClick={() => chooseEffect(t.id)}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
+              {pickOpen && (
+                <div
+                  className="hero__layoutpick-list"
+                  role="radiogroup"
+                  aria-label="Layout das fotos"
+                >
+                  {LAYOUTS.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={t.id === layoutName}
+                      className={t.id === layoutName ? 'is-active' : ''}
+                      onClick={() => chooseLayout(t.id)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
