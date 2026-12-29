@@ -8,21 +8,43 @@
 // - Mosaico: a ideia do Pixel Swap (a foto vira blocos e volta já trocada).
 
 export type TransitionId =
-  'carrossel' | 'derreter' | 'ondas' | 'fatias' | 'redemoinho' | 'pixels' | 'mosaico'
+  | 'carrossel'
+  | 'empilhar'
+  | 'pilha'
+  | 'circular'
+  | 'troca'
+  | 'derreter'
+  | 'ondas'
+  | 'fatias'
+  | 'redemoinho'
+  | 'pixels'
+  | 'mosaico'
 
-export const TRANSITIONS: { id: TransitionId; label: string }[] = [
-  { id: 'carrossel', label: 'Carrossel' },
-  { id: 'derreter', label: 'Derreter' },
-  { id: 'ondas', label: 'Ondas' },
-  { id: 'fatias', label: 'Fatias' },
-  { id: 'redemoinho', label: 'Redemoinho' },
-  { id: 'pixels', label: 'Pixels' },
-  { id: 'mosaico', label: 'Mosaico' },
+/**
+ * `layout`: muda o jeito de mostrar as fotos (a fila inteira se move);
+ * `effect`: a fila fica como no carrossel e a troca é desenhada por cima.
+ */
+export const TRANSITIONS: { id: TransitionId; label: string; group: 'layout' | 'effect' }[] = [
+  { id: 'carrossel', label: 'Carrossel', group: 'layout' },
+  // layouts inspirados no React Bits: Scroll Stack, Stack, Circular Gallery e Card Swap
+  { id: 'empilhar', label: 'Empilhar', group: 'layout' },
+  { id: 'pilha', label: 'Pilha', group: 'layout' },
+  { id: 'circular', label: 'Curva', group: 'layout' },
+  { id: 'troca', label: 'Cartas', group: 'layout' },
+  { id: 'derreter', label: 'Derreter', group: 'effect' },
+  { id: 'ondas', label: 'Ondas', group: 'effect' },
+  { id: 'fatias', label: 'Fatias', group: 'effect' },
+  { id: 'redemoinho', label: 'Redemoinho', group: 'effect' },
+  { id: 'pixels', label: 'Pixels', group: 'effect' },
+  { id: 'mosaico', label: 'Mosaico', group: 'effect' },
 ]
 
-/** Duração de cada uma (ms). */
-const DURATION: Record<TransitionId, number> = {
-  carrossel: 750,
+/** Muda o layout da fila (em vez de desenhar um efeito por cima)? */
+export const isLayout = (id: TransitionId) =>
+  TRANSITIONS.find((t) => t.id === id)?.group === 'layout'
+
+/** Duração de cada efeito (ms). */
+const DURATION: Partial<Record<TransitionId, number>> = {
   derreter: 1100,
   ondas: 1100,
   fatias: 1000,
@@ -336,7 +358,7 @@ export function playTransition(
   const h = Math.max(1, Math.round(rect.height * dpr))
   canvas.width = w
   canvas.height = h
-  const ms = DURATION[kind]
+  const ms = DURATION[kind] ?? 900
   let raf = 0
   let done = false
   const finish = () => {
