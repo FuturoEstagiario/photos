@@ -1154,7 +1154,11 @@ export function PhotoHero({
           {online ? (
             <p className="hero__online" aria-live="polite">
               <span className="hero__online-dot" aria-hidden />
-              {online} online
+              {/* chave = número: quando muda, o número novo entra subindo */}
+              <span className="hero__online-count" key={online}>
+                {String(online).padStart(2, '0')}
+              </span>
+              <span className="hero__online-label">online</span>
             </p>
           ) : null}
         </div>
