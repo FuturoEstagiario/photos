@@ -2,6 +2,7 @@
 
 /** Segundos entre as fotos; 0 = só troca quando a pessoa mandar. */
 export const AUTO_TIMES = [
+  { id: 3, label: '3s' },
   { id: 5, label: '5s' },
   { id: 10, label: '10s' },
   { id: 20, label: '20s' },
