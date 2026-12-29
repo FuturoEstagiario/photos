@@ -12,7 +12,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://itunes.apple.com; style-src 'self'; img-src 'self' data: blob: https://*.mzstatic.com https://*.storage.c-5.us-east-1.aws.neon.tech; media-src 'self' data: blob: https://*.itunes.apple.com https://*.apple.com; connect-src 'self' https://photos-api-t3qh.onrender.com https://photos-api-teste.onrender.com https://*.itunes.apple.com https://*.apple.com https://*.mzstatic.com https://*.storage.c-5.us-east-1.aws.neon.tech; font-src 'self' data:; frame-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' https://itunes.apple.com https://vercel.live; style-src 'self' 'unsafe-inline' https://vercel.live; img-src 'self' data: blob: https://*.mzstatic.com https://*.storage.c-5.us-east-1.aws.neon.tech https://vercel.live https://vercel.com https://*.pusher.com; media-src 'self' data: blob: https://*.itunes.apple.com https://*.apple.com; connect-src 'self' https://photos-api-t3qh.onrender.com https://photos-api-teste.onrender.com https://*.itunes.apple.com https://*.apple.com https://*.mzstatic.com https://*.storage.c-5.us-east-1.aws.neon.tech https://vercel.live wss://ws-us3.pusher.com; font-src 'self' data: https://vercel.live https://assets.vercel.com; frame-src https://vercel.live; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
         },
         {
           "key": "X-Frame-Options",

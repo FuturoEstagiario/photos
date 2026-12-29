@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Track } from '../services/itunes'
+import { isIntentionalKey } from '../utils/keys'
 
 // Eventos em que tentamos começar a música. Toque (ao soltar o dedo), clique e
 // tecla liberam o som em todos os navegadores. Rolagem (scroll/wheel) só libera
@@ -554,8 +555,9 @@ export function useBackgroundMusic(
   // Começa a tocar na primeira interação com a página. Cada interação tenta de
   // novo até o navegador liberar o som; a faixa só é criada uma vez.
   useEffect(() => {
-    const unlock = () => {
+    const unlock = (event: Event) => {
       if (started.current || mutedRef.current) return
+      if (event instanceof KeyboardEvent && !isIntentionalKey(event)) return
       playTrack()
         .then(() => UNLOCK_EVENTS.forEach((e) => window.removeEventListener(e, unlock)))
         .catch(() => {
