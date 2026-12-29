@@ -16,16 +16,19 @@ import { PhotoZoom } from '../PhotoZoom/PhotoZoom'
 import { SoundLine } from '../SoundLine/SoundLine'
 import { blurOf, corsFor, type Photo } from '../../config/photos'
 import { PhotoInfo } from '../PhotoInfo/PhotoInfo'
+import { FlexRibbon, type RibbonCard } from './flexRibbon'
 import {
   LAYOUTS,
   ORDER,
   dragStep,
+  isVertical,
   mixPlace,
   placeOf,
   readLayout,
   saveLayout,
   wrapFade,
   type LayoutId,
+  type Place,
 } from './layouts'
 import { isTyping } from '../../utils/typing'
 import './PhotoHero.css'
@@ -373,7 +376,7 @@ export function PhotoHero({
     last: 0, // hora do quadro anterior
     v: 0, // velocidade (fotos por segundo)
     morph: 1, // troca de layout: 0 = no antigo, 1 = no novo
-    from: layoutName, // layout antigo
+    from: [] as Place[], // onde cada foto estava ao trocar de layout
   })
 
   /** Distância (com volta) da foto i até a posição atual: 0 = na frente. */
@@ -393,16 +396,81 @@ export function PhotoHero({
     widths.current = slideRefs.current.map((el) => el?.offsetWidth || 300)
     heights.current = slideRefs.current.map((el) => el?.offsetHeight || 400)
   }
+  // ---------- Fita do layout Flex ----------
+  // Desenhada num canvas atrás da foto da frente. `on`: a fita está na tela no
+  // lugar das fotos da página; `strength`: 0 = reta, 1 = torcida.
+  const ribbonCanvas = useRef<HTMLCanvasElement | null>(null)
+  const ribbon = useRef<FlexRibbon | null>(null)
+  const flex = useRef({ on: false, strength: 0 })
+  const RIBBON_PAD = 0.24 // folga em cima e embaixo (× altura da foto) para torcer
+  const ribbonKey = (i: number) => photos[i].id
+  const loadRibbon = () => {
+    const r = ribbon.current
+    if (!r) return
+    const near = [0, 1, -1, 2, -2, 3, -3, 4].map((k) => focusOf(pos.current + k))
+    r.trim(new Set(near.map(ribbonKey)))
+    for (const i of new Set(near)) {
+      const img = photoRefs.current[i]
+      if (!img || r.has(ribbonKey(i))) continue
+      img.loading = 'eager'
+      const src = img.src
+      const cors = corsFor(src)
+      const send = async (from: HTMLImageElement) => {
+        await from.decode?.().catch(() => {})
+        await r.load(ribbonKey(i), from)
+        // chegou a foto: entra na fita (ou liga a fita, se ela esperava por isso)
+        if (layoutRef.current !== 'flex' || motion.current.raf) return
+        if (flex.current.on) layout(pos.current)
+        else startMotion()
+      }
+      if (!cors) void send(img)
+      else {
+        // de outro endereço (prévia de testes): cópia que a WebGL pode ler
+        const copy = new Image()
+        copy.crossOrigin = cors
+        copy.src = `${src}${src.includes('?') ? '&' : '?'}cores`
+        void send(copy)
+      }
+    }
+  }
+  const openRibbon = () => {
+    if (ribbon.current && !ribbon.current.lost) return
+    const canvas = ribbonCanvas.current
+    ribbon.current = canvas && FlexRibbon.create(canvas)
+    sizeRibbon()
+  }
+  const sizeRibbon = () => {
+    const stage = stageRef.current
+    const canvas = ribbonCanvas.current
+    if (!ribbon.current || !stage || !canvas) return
+    const pad = Math.round(stage.offsetHeight * RIBBON_PAD)
+    canvas.style.top = `${-pad}px`
+    canvas.style.height = `${stage.offsetHeight + pad * 2}px`
+    ribbon.current.resize(stage.offsetWidth, stage.offsetHeight + pad * 2)
+  }
+  /** A fita pode aparecer: a foto da frente e as vizinhas já estão na placa. */
+  const ribbonReady = () => {
+    const r = ribbon.current
+    return !!r && !r.lost && [0, 1, -1].every((k) => r.has(ribbonKey(focusOf(pos.current + k))))
+  }
+
   // Último valor gravado em cada foto: só grava o que mudou.
   const written = useRef<Record<string, string>[]>([])
+  const places = useRef<Place[]>([])
   const layout = (p: number) => {
     if (!stageRef.current) return
     if (widths.current.length !== total) measure()
     const mode = layoutRef.current
-    const { morph, from } = motion.current
-    const mixing = morph < 1
-    const blend = morph * morph * morph * (morph * (morph * 6 - 15) + 10)
+    const m = motion.current
+    const mixing = m.morph < 1
+    const blend = m.morph ** 3 * (m.morph * (m.morph * 6 - 15) + 10)
     const front = Math.round(p)
+    const taped = flex.current.on
+    // parada, a foto da frente é a da página; andando, todas são da fita
+    const resting = !m.raf && !drag.current?.on
+    const cards: RibbonCard[] = []
+    // na velocidade as fotos da fita encolhem um pouco e soltam ao parar
+    const squeeze = 1 - 0.14 * Math.min(1, Math.abs(m.v) / 4.5)
     for (let i = 0; i < total; i++) {
       const el = slideRefs.current[i]
       if (!el) continue
@@ -410,11 +478,12 @@ export function PhotoHero({
       const w = widths.current[i] || 300
       const h = heights.current[i] || 400
       let g = placeOf(mode, d, w, h, i)
-      if (mixing) g = mixPlace(placeOf(from, d, w, h, i), g, blend)
-      const opacity = g.opacity * wrapFade(d, total)
+      g.opacity *= wrapFade(d, total)
+      if (mixing && m.from[i]) g = mixPlace(m.from[i], g, blend)
+      places.current[i] = g
       // Foto invisível (longe na fila) sai da tela: o navegador não precisa
       // desenhar nem compor as 13 fotos a cada quadro.
-      const hidden = opacity < 0.004
+      const hidden = g.opacity < 0.004
       // Ordem das camadas só com números inteiros, que mudam uma vez por foto
       // (trocando de layout, a da frente fica por cima até tudo se acomodar).
       const k = Math.round(d + p - front)
@@ -426,21 +495,47 @@ export function PhotoHero({
         last[prop] = value
         style.setProperty(prop.replace('tint-', ''), value)
       }
+      const inRibbon = taped && !(resting && k === 0)
+      if (inRibbon && !hidden)
+        cards.push({ key: ribbonKey(i), x: g.tx, w: w * squeeze, h: h * squeeze, alpha: g.opacity })
       put('visibility', hidden ? 'hidden' : 'visible')
-      put('pointer-events', opacity < 0.05 ? 'none' : 'auto')
+      put('pointer-events', g.opacity < 0.05 ? 'none' : 'auto')
       // as vizinhas ficam prontas na placa de vídeo mesmo escondidas: preparar
       // na hora de aparecer dava um engasgo no começo do movimento
-      put('will-change', Math.abs(d) > 4 ? 'auto' : 'transform, opacity')
+      put('will-change', Math.abs(d) > 5 ? 'auto' : 'transform, opacity')
       put('z-index', String(z))
       if (hidden) continue
       put(
         'transform',
-        `translate(-50%, -50%) perspective(1400px) translate3d(${g.tx.toFixed(2)}px, ${g.ty.toFixed(2)}px, ${g.tz.toFixed(2)}px) rotateY(${g.ry.toFixed(3)}deg) rotate(${g.rz.toFixed(3)}deg) scale(${g.s.toFixed(4)})`,
+        `translate(-50%, -50%) perspective(1400px) translate3d(${g.tx.toFixed(2)}px, ${g.ty.toFixed(2)}px, ${g.tz.toFixed(2)}px) rotateY(${g.ry.toFixed(3)}deg) rotate(${g.rz.toFixed(3)}deg) skewY(${g.skew.toFixed(3)}deg) scale(${g.s.toFixed(4)})`,
       )
-      put('opacity', opacity.toFixed(3))
+      // na fita, a foto da página fica transparente (mas ainda recebe o toque)
+      put('opacity', inRibbon ? '0' : g.opacity.toFixed(3))
+      put(
+        'clip-path',
+        g.cutL + g.cutR > 0.2
+          ? `inset(0 ${g.cutR.toFixed(1)}px 0 ${g.cutL.toFixed(1)}px round 12px)`
+          : 'none',
+      )
+      put('filter', g.gray > 0.01 ? `grayscale(${g.gray.toFixed(2)})` : 'none')
       const tint = tintRefs.current[i]
       if (tint) put('tint-opacity', g.tint.toFixed(3), tint.style)
     }
+    if (taped) {
+      const w = widths.current[focusOf(p)] || 300
+      const h = heights.current[focusOf(p)] || 400
+      const stageW = stageRef.current.offsetWidth
+      const s = flex.current.strength
+      ribbon.current?.draw(
+        cards,
+        s * s * (3 - 2 * s),
+        h * RIBBON_PAD * 0.95,
+        w / 2 + 4,
+        Math.max(stageW, w * 2.2),
+      )
+    }
+    const canvas = ribbonCanvas.current
+    if (canvas) canvas.style.visibility = taped ? 'visible' : 'hidden'
   }
 
   const focusOf = (p: number) => ((Math.round(p) % total) + total) % total
@@ -461,6 +556,7 @@ export function PhotoHero({
     const m = motion.current
     // Quadro atrasado não vira salto: a fila anda no máximo 1/30 s por quadro.
     const dt = m.last ? Math.min(1 / 30, Math.max(0, (now - m.last) / 1000)) : 1 / 60
+    const frameTime = m.last ? (now - m.last) / 1000 : 0
     m.last = now
     const target = tweenTarget.current
     if (target !== null) {
@@ -477,13 +573,32 @@ export function PhotoHero({
         pos.current = ((target % total) + total) % total
       }
     }
-    if (m.morph < 1) m.morph = Math.min(1, m.morph + dt / MORPH_S)
+    // Flex: a fita desentorta antes de sair e entorta depois que as fotos chegam.
+    const f = flex.current
+    if (f.on && m.last) ribbon.current?.pace(frameTime)
+    const bending = layoutRef.current === 'flex' && m.morph >= 1 && (f.on || ribbonReady())
+    if (bending) {
+      f.on = true
+      f.strength = Math.min(1, f.strength + dt / 0.7)
+    } else if (f.on) {
+      f.strength -= dt / 0.28
+      if (f.strength <= 0) Object.assign(f, { on: false, strength: 0 })
+    }
+    const unbending = f.on && !bending
+    if (m.morph < 1 && !unbending) m.morph = Math.min(1, m.morph + dt / MORPH_S)
+    const moving =
+      tweenTarget.current !== null ||
+      m.morph < 1 ||
+      unbending ||
+      (f.on && f.strength < 1) ||
+      // acabou de chegar no Flex com as fotos prontas: falta ligar a fita
+      (layoutRef.current === 'flex' && !f.on && ribbonReady())
+    if (!moving) m.raf = 0
     layout(pos.current)
-    if (tweenTarget.current !== null || m.morph < 1) {
+    if (moving) {
       m.raf = window.requestAnimationFrame(animate)
       return
     }
-    m.raf = 0
     if (drag.current?.on) return
     heroRef.current?.classList.remove('is-scrolling')
     const i = focusOf(pos.current)
@@ -536,12 +651,17 @@ export function PhotoHero({
   const pickRef = useRef<HTMLDivElement>(null)
   const chooseLayout = (id: LayoutId) => {
     if (id === layoutRef.current) return
-    motion.current.from = layoutRef.current
+    // sai de onde as fotos estão agora, mesmo no meio de outra troca
+    motion.current.from = places.current.map((g) => ({ ...g }))
     motion.current.morph = 0
     layoutRef.current = id
     setLayoutName(id)
     saveLayout(id)
     measure()
+    if (id === 'flex') {
+      openRibbon()
+      loadRibbon()
+    }
     startMotion()
   }
   useEffect(() => {
@@ -569,6 +689,7 @@ export function PhotoHero({
     indexRef.current = index
     stopMotion()
     motion.current.morph = 1
+    if (layoutRef.current === 'flex') loadRibbon()
     heroRef.current?.classList.remove('is-scrolling')
     pos.current = index
     layout(index)
@@ -581,6 +702,7 @@ export function PhotoHero({
     layout(pos.current)
     const onResize = () => {
       measure()
+      sizeRibbon()
       layout(pos.current)
     }
     window.addEventListener('resize', onResize)
@@ -590,6 +712,21 @@ export function PhotoHero({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Flex escolhido (ou salva da outra visita): prepara a fita e as fotos perto.
+  useEffect(() => {
+    if (layoutName !== 'flex' || !loaded) return
+    openRibbon()
+    loadRibbon()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layoutName, settled, loaded])
+  useEffect(
+    () => () => {
+      ribbon.current?.destroy()
+      ribbon.current = null
+    },
+    [],
+  )
 
   // Foto parou no centro: luz e paleta passam a seguir as cores dela.
   useEffect(() => {
@@ -660,7 +797,7 @@ export function PhotoHero({
     const dx = event.clientX - d.x
     const dy = event.clientY - d.y
     if (!d.on) {
-      const vertical = layoutRef.current === 'empilhar'
+      const vertical = isVertical(layoutRef.current)
       if (
         vertical
           ? Math.abs(dy) < 6 || Math.abs(dy) < Math.abs(dx)
@@ -681,8 +818,9 @@ export function PhotoHero({
     }
     const now = performance.now()
     // no Empilhar o arraste é para cima/baixo (como rolar a página)
-    const along = layoutRef.current === 'empilhar' ? event.clientY : event.clientX
-    const origin = layoutRef.current === 'empilhar' ? d.y : d.x
+    const vertical = isVertical(layoutRef.current)
+    const along = vertical ? event.clientY : event.clientX
+    const origin = vertical ? d.y : d.x
     // velocidade do dedo, suavizada (um evento só é muito irregular)
     const dt = Math.max(1, now - d.lastT)
     d.v += ((along - d.lastX) / dt - d.v) * (1 - Math.exp(-dt / 40))
@@ -1131,7 +1269,8 @@ export function PhotoHero({
         st.lift = 1
       }
       // passando de foto, o cartão vai endireitando (tx, ty, lift já em repouso)
-      if (scrolling) lift = 1
+      // (no Flex ela não inclina: a fita continua exatamente de onde a foto está)
+      if (scrolling || layoutRef.current === 'flex') lift = 1
       else if (!reduceMotion && over) {
         tx = (0.5 - over.y) * 2 * TILT_MAX
         ty = (over.x - 0.5) * 2 * TILT_MAX
@@ -1349,6 +1488,7 @@ export function PhotoHero({
           onPointerUp={onStagePointerUp}
           onPointerCancel={onStagePointerUp}
         >
+          <canvas ref={ribbonCanvas} className="hero__ribbon" aria-hidden />
           {photos.map((p, i) => {
             const active = i === settled
             return (
