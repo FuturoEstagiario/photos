@@ -237,6 +237,8 @@
   border-radius: 12px;
   background: #050506;
   opacity: 0;
+  /* camada própria: mudar a opacidade não redesenha a foto */
+  will-change: opacity;
   pointer-events: none;
 }
 
@@ -295,11 +297,22 @@
 }
 
 /* Quando o carrossel para numa foto nova, a luz dela acende devagar (sem "piscar"). */
-.hero.is-entered .hero__slide.is-active :is(.hero__ambient, .hero__glow, .hero__edge) {
+.hero.is-entered:not(.is-scrolling)
+  .hero__slide.is-active
+  :is(.hero__ambient, .hero__glow, .hero__edge, .hero__shadow) {
   /* backwards (não both): terminada, a animação sai e a luz volta a ser
      animada pela placa de vídeo — com both ela ficava "presa" e era
      recalculada pelo processador a cada quadro */
   animation: light-in 0.9s ease backwards;
+}
+
+/* Começou a passar: a luz da foto que sai apaga junto com o movimento (antes ia
+   junto com ela e sumia de uma vez no fim). */
+.hero.is-scrolling
+  .hero__slide.is-active
+  :is(.hero__ambient, .hero__glow, .hero__edge, .hero__shadow) {
+  opacity: 0;
+  transition: opacity 0.35s ease;
 }
 
 @keyframes light-in {
@@ -1242,39 +1255,19 @@
   }
 }
 
-/* ---------- Transições entre fotos (React Bits) ---------- */
-.hero__fx {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  overflow: hidden;
-  border-radius: var(--radius);
-  pointer-events: none;
-}
-
-.hero__fx img,
-.hero__fx canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  /* o mesmo filme da foto */
-  filter: var(--film);
-}
-
-.hero__fxpick {
+/* ---------- Escolha do layout das fotos ---------- */
+.hero__layoutpick {
   position: relative;
   flex: none;
 }
 
 /* a lista abre para cima, por cima da foto: enquanto está aberta, a parte de
    baixo fica na frente da fila de fotos */
-.hero__card:has(.hero__fxpick-list) {
+.hero__card:has(.hero__layoutpick-list) {
   z-index: 200;
 }
 
-.hero__fxpick-button {
+.hero__layoutpick-button {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -1292,13 +1285,13 @@
     color 0.2s ease;
 }
 
-.hero__fxpick-button:hover,
-.hero__fxpick-button[aria-expanded='true'] {
+.hero__layoutpick-button:hover,
+.hero__layoutpick-button[aria-expanded='true'] {
   background: rgb(255 255 255 / 0.1);
   color: #fff;
 }
 
-.hero__fxpick-list {
+.hero__layoutpick-list {
   position: absolute;
   right: 0;
   bottom: calc(100% + 8px);
@@ -1318,29 +1311,7 @@
   animation: photo-info-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-/* duas colunas: layouts e efeitos */
-.hero__fxpick-list {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 6px;
-  min-width: 290px;
-}
-
-.hero__fxpick-list [role='radiogroup'] {
-  display: grid;
-  align-content: start;
-  gap: 2px;
-}
-
-.hero__fxpick-group {
-  padding: 0.3rem 0.7rem 0.2rem;
-  font-size: 0.56rem;
-  font-weight: 500;
-  letter-spacing: 0.26em;
-  text-transform: uppercase;
-  color: rgb(255 255 255 / 0.4);
-}
-
-.hero__fxpick-list button {
+.hero__layoutpick-list button {
   width: 100%;
   padding: 0.45rem 0.7rem;
   border: 0;
@@ -1353,26 +1324,22 @@
   cursor: pointer;
 }
 
-.hero__fxpick-list button:hover {
+.hero__layoutpick-list button:hover {
   background: rgb(255 255 255 / 0.08);
   color: #fff;
 }
 
-.hero__fxpick-plus {
-  color: rgb(255 255 255 / 0.45);
-}
-
-.hero__fxpick-list button.is-active {
+.hero__layoutpick-list button.is-active {
   background: rgb(255 255 255 / 0.14);
   color: #fff;
 }
 
 @media (max-width: 640px) {
-  .hero__fxpick-button {
+  .hero__layoutpick-button {
     font-size: 0.64rem;
   }
   /* no celular o botão desce para a linha de baixo, à esquerda */
-  .hero__fxpick-list {
+  .hero__layoutpick-list {
     left: 0;
     right: auto;
   }
