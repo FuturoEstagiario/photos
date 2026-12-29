@@ -1153,8 +1153,16 @@ export function PhotoHero({
           <h1>{title}</h1>
           {online ? (
             <p className="hero__online" aria-live="polite">
-              <span className="hero__online-dot" aria-hidden />
-              {online} online
+              {/* olho em traço fino: "quem está vendo agora" */}
+              <svg className="hero__online-icon" viewBox="0 0 16 16" aria-hidden>
+                <path d="M1.5 8C3.2 4.9 5.4 3.4 8 3.4S12.8 4.9 14.5 8C12.8 11.1 10.6 12.6 8 12.6S3.2 11.1 1.5 8Z" />
+                <circle className="hero__online-pupil" cx="8" cy="8" r="1.9" />
+              </svg>
+              {/* chave = número: quando muda, o número novo entra subindo */}
+              <span className="hero__online-count" key={online}>
+                {String(online).padStart(2, '0')}
+              </span>
+              <span className="hero__online-label">online</span>
             </p>
           ) : null}
         </div>
