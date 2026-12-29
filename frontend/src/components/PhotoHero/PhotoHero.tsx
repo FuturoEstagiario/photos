@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { useLike } from '../../hooks/useLike'
 import { HeartIcon, ZoomIcon } from '../Icons/Icons'
+import PulseHeart from '../PulseHeart/PulseHeart'
 import { Palette } from '../Palette/Palette'
 import { PhotoZoom } from '../PhotoZoom/PhotoZoom'
 import { SoundLine } from '../SoundLine/SoundLine'
@@ -212,7 +213,6 @@ export function PhotoHero({
   const [entered, setEntered] = useState(false)
   const [palette, setPalette] = useState<string[]>([])
   const [film, setFilm] = useState(0)
-  const likeButtonRef = useRef<HTMLButtonElement>(null)
 
   // Depois da entrada, as animações saem e os efeitos (filme, luz) assumem.
   useEffect(() => {
@@ -1351,31 +1351,26 @@ export function PhotoHero({
             >
               <ZoomIcon size={18} />
             </button>
-            <button
-              type="button"
-              ref={likeButtonRef}
-              className={`hero__like ${liked ? 'is-liked' : ''}`}
-              onClick={onLikeButton}
-              aria-pressed={liked}
-              aria-label={
-                (liked ? 'Descurtir foto' : 'Curtir foto') +
-                (likeCount ? ` (${likeCount} curtida${likeCount === 1 ? '' : 's'})` : '')
-              }
+            {/* key = foto: trocou de foto, o coração entra de novo */}
+            <PulseHeart
+              key={id}
+              className="hero__like"
+              liked={liked}
+              count={likeCount ?? 0}
+              showCount={likeCount !== undefined}
+              onChange={onLikeButton}
+              label={liked ? 'Descurtir foto' : 'Curtir foto'}
+              size={18}
+              corner={999}
+              likedColor="#ff3b5c"
+              idleColor="rgb(255 255 255 / 0.85)"
+              pillColor="rgb(255 255 255 / 0.06)"
+              textColor="rgb(255 255 255 / 0.82)"
             >
-              {/* key = foto: trocou de foto, o coração entra de novo girando */}
-              <span key={id} className="hero__like-icon">
-                <HeartIcon filled={liked} />
-              </span>
-              {likeCount ? (
-                // key = foto + total: o número sobe quando muda
-                <span key={`${id}:${likeCount}`} className="hero__like-count" aria-hidden>
-                  {likeCount}
-                </span>
-              ) : null}
               {buttonBursts.map((burst) => (
                 <BurstView key={burst.id} burst={burst} />
               ))}
-            </button>
+            </PulseHeart>
           </figcaption>
           <div className="hero__meta">
             <PhotoInfo photo={photos[index]} />
