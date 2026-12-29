@@ -36,15 +36,22 @@ const writeLocal = (photoId: string, liked: boolean) => {
 const apply = (result: PhotoLikes) =>
   set(result.photoId, { count: result.count, liked: result.liked })
 
-let loaded = false
+// `loading`: já pediu; `ready`: os totais chegaram. Antes de chegarem, o total
+// fica "desconhecido" (o botão não mostra número) em vez de 0.
+let loading = false
+let ready = false
+let retries = 0
+let retryTimer = 0
 async function load() {
-  if (loaded || !API_URL) return
-  loaded = true
+  if (loading || ready || !API_URL) return
+  loading = true
+  window.clearTimeout(retryTimer)
   try {
     const all = await getLikes()
     const next: State = {}
     for (const item of all) next[item.photoId] = { count: item.count, liked: item.liked }
     state = { ...state, ...next }
+    ready = true
     emit()
     // Curtidas feitas antes da API existir (só no aparelho): manda para o banco uma vez.
     for (const key of Object.keys(localStorage)) {
@@ -54,9 +61,25 @@ async function load() {
       if (!next[photoId]?.liked) likePhoto(photoId).then(apply, () => {})
     }
   } catch {
-    loaded = false // tenta de novo na próxima vez
+    // A API do Render dorme quando ninguém usa e leva até ~1 min para acordar:
+    // tenta de novo sozinho (2 s, 4 s, 8 s… até 30 s). Antes só tentava de novo
+    // ao recarregar a página, e as curtidas ficavam em 0.
+    retries++
+    retryTimer = window.setTimeout(() => void load(), Math.min(30_000, 1000 * 2 ** retries))
+  } finally {
+    loading = false
   }
 }
+
+// voltou para a aba ou a internet voltou: se ainda não carregou, tenta na hora
+if (typeof window !== 'undefined') {
+  const retryNow = () => {
+    if (!ready && !document.hidden) void load()
+  }
+  document.addEventListener('visibilitychange', retryNow)
+  window.addEventListener('online', retryNow)
+}
+const isReady = () => ready
 
 const subscribe = (fn: () => void) => {
   listeners.add(fn)
@@ -84,8 +107,10 @@ async function change(photoId: string, liked: boolean) {
 /** Curtida de uma foto: se este navegador curtiu e o total de curtidas (quando há API). */
 export function useLike(photoId: string) {
   const entry = useSyncExternalStore(subscribe, () => state[photoId])
+  const loaded = useSyncExternalStore(subscribe, isReady)
   const liked = entry?.liked ?? (API_URL ? false : readLocal(photoId))
-  const count = entry?.count ?? (API_URL ? 0 : undefined)
+  // total: o da API; foto sem curtida nenhuma = 0, mas só depois de carregar
+  const count = entry?.count ?? (API_URL && loaded ? 0 : undefined)
 
   const like = useCallback(() => void change(photoId, true), [photoId])
   const toggle = useCallback(() => void change(photoId, !liked), [photoId, liked])
