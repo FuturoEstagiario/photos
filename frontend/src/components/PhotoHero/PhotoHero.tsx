@@ -20,6 +20,7 @@ import { FlexRibbon, type RibbonCard } from './flexRibbon'
 import {
   LAYOUTS,
   ORDER,
+  SIDE_LAYOUTS,
   dragStep,
   isVertical,
   mixPlace,
@@ -31,6 +32,7 @@ import {
   type Place,
 } from './layouts'
 import { isTyping } from '../../utils/typing'
+import { decorFrame } from '../../utils/decorFrame'
 import './PhotoHero.css'
 
 type Props = {
@@ -407,30 +409,19 @@ export function PhotoHero({
   const loadRibbon = () => {
     const r = ribbon.current
     if (!r) return
-    const near = [0, 1, -1, 2, -2, 3, -3, 4].map((k) => focusOf(pos.current + k))
+    const near = [0, 1, -1, 2, -2, 3, -3, 4, -4].map((k) => focusOf(pos.current + k))
     r.trim(new Set(near.map(ribbonKey)))
     for (const i of new Set(near)) {
-      const img = photoRefs.current[i]
-      if (!img || r.has(ribbonKey(i))) continue
-      img.loading = 'eager'
-      const src = img.src
-      const cors = corsFor(src)
-      const send = async (from: HTMLImageElement) => {
-        await from.decode?.().catch(() => {})
-        await r.load(ribbonKey(i), from)
+      const p = photos[i]
+      if (r.has(ribbonKey(i))) continue
+      // de outro endereço (prévia de testes): cópia que a WebGL pode ler
+      const src = corsFor(p.src) ? `${p.src}${p.src.includes('?') ? '&' : '?'}cores` : p.src
+      void r.load(ribbonKey(i), src, { w: p.width, h: p.height }).then(() => {
         // chegou a foto: entra na fita (ou liga a fita, se ela esperava por isso)
         if (layoutRef.current !== 'flex' || motion.current.raf) return
         if (flex.current.on) layout(pos.current)
         else startMotion()
-      }
-      if (!cors) void send(img)
-      else {
-        // de outro endereço (prévia de testes): cópia que a WebGL pode ler
-        const copy = new Image()
-        copy.crossOrigin = cors
-        copy.src = `${src}${src.includes('?') ? '&' : '?'}cores`
-        void send(copy)
-      }
+      })
     }
   }
   const openRibbon = () => {
@@ -647,6 +638,8 @@ export function PhotoHero({
 
   // Escolheu outro layout: as fotos vão andando de um para o outro.
   const [pickOpen, setPickOpen] = useState(false)
+  // fotos dos lados à mostra: clica-se nelas, as setas somem
+  const clickable = SIDE_LAYOUTS.has(layoutName)
   const layoutLabel = LAYOUTS.find((t) => t.id === layoutName)?.label
   const pickRef = useRef<HTMLDivElement>(null)
   const chooseLayout = (id: LayoutId) => {
@@ -1150,13 +1143,12 @@ export function PhotoHero({
     const backdropEl = heroEl?.querySelector<HTMLElement>('.hero__backdrop')
     if (!heroEl || !backdropEl) return
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const minFrameMs = window.matchMedia('(pointer: coarse)').matches ? 32 : 0
+    const coarse = window.matchMedia('(pointer: coarse)').matches
     const TILT_MAX = 4 // graus (bem sutil)
 
     let frame = 0
     let running = false
     let last = performance.now()
-    let lastDraw = 0
     let glow = 0
     let accent = 0
     let clock = Math.random() * 40
@@ -1232,15 +1224,14 @@ export function PhotoHero({
     }
     let shadowEl: HTMLElement | null = null
     let lastFrame: HTMLElement | null = null
-    const lightStep = minFrameMs ? 3 : 1
-    const tiltSteps = minFrameMs ? 20 : 50
+    const lightStep = coarse ? 3 : 1
+    const tiltSteps = coarse ? 20 : 50
 
     const loop = (now: number) => {
-      if (minFrameMs && now - lastDraw < minFrameMs) {
+      if (!decorFrame(now)) {
         frame = window.requestAnimationFrame(loop)
         return
       }
-      lastDraw = now
       const dt = Math.min(1 / 20, Math.max(1 / 240, (now - last) / 1000))
       last = now
 
@@ -1422,7 +1413,7 @@ export function PhotoHero({
     <section
       ref={heroRef}
       data-layout={layoutName}
-      className={`hero ${loaded && started ? 'is-loaded' : ''} ${entered ? 'is-entered' : ''} ${filmSwap ? 'is-film-swap' : ''}`}
+      className={`hero ${loaded && started ? 'is-loaded' : ''} ${entered ? 'is-entered' : ''} ${filmSwap ? 'is-film-swap' : ''} ${clickable ? 'is-clickable' : ''}`}
       style={{ '--film': FILMS[film].filter } as CSSProperties}
       onPointerDown={onHeroPointerDown}
     >
@@ -1451,7 +1442,12 @@ export function PhotoHero({
           {online ? (
             <p className="hero__online" aria-live="polite">
               {/* olho em traço fino: "quem está vendo agora" */}
-              <svg className="hero__online-icon" viewBox="0 0 16 16" aria-hidden>
+              <svg
+                key={`olho-${online}`}
+                className="hero__online-icon"
+                viewBox="0 0 16 16"
+                aria-hidden
+              >
                 <path d="M1.5 8C3.2 4.9 5.4 3.4 8 3.4S12.8 4.9 14.5 8C12.8 11.1 10.6 12.6 8 12.6S3.2 11.1 1.5 8Z" />
                 <circle className="hero__online-pupil" cx="8" cy="8" r="1.9" />
               </svg>
@@ -1596,7 +1592,8 @@ export function PhotoHero({
           })}
         </div>
 
-        {/* Setas discretas dos lados da foto. A da direita tem um anel fino que
+        {/* Setas discretas dos lados da foto (escondidas nos layouts em que dá
+            para clicar na foto do lado). A da direita tem um anel fino que
             vai se fechando até a troca automática. */}
         {total > 1 && (
           <>
@@ -1618,7 +1615,7 @@ export function PhotoHero({
             >
               <svg viewBox="0 0 40 40" aria-hidden>
                 <circle className="hero__arrow-track" cx="20" cy="20" r="18.5" />
-                {autoOn && (
+                {autoOn && !clickable && (
                   <circle
                     ref={setRing}
                     className="hero__arrow-progress"
