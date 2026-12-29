@@ -8,8 +8,42 @@
   ],
   "headers": [
     {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' https://itunes.apple.com https://vercel.live; style-src 'self'; img-src 'self' data: blob: https://*.mzstatic.com https://*.storage.c-5.us-east-1.aws.neon.tech https://vercel.live https://vercel.com; media-src 'self' data: blob: https://*.itunes.apple.com https://*.apple.com; connect-src 'self' https://photos-api-t3qh.onrender.com https://photos-api-teste.onrender.com https://*.itunes.apple.com https://*.apple.com https://*.mzstatic.com https://*.storage.c-5.us-east-1.aws.neon.tech https://vercel.live wss://ws-us3.pusher.com; font-src 'self' data: https://vercel.live https://assets.vercel.com; frame-src https://vercel.live; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        }
+      ]
+    },
+    {
       "source": "/media/:path*",
-      "headers": [{ "key": "x-vercel-enable-rewrite-caching", "value": "1" }]
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        }
+      ]
     }
   ]
 }

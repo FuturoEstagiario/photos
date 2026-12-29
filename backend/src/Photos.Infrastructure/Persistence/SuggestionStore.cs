@@ -118,10 +118,38 @@ public sealed class SuggestionStore(PhotosDbContext db) : ISuggestionStore
             .ToList();
     }
 
-    public async Task<bool> SetStatusAsync(long trackId, string status, CancellationToken ct) =>
-        await db.SongSuggestions
+    public async Task<bool> SetStatusAsync(long trackId, string status, CancellationToken ct)
+    {
+        var found = await db.SongSuggestions
             .Where(s => s.TrackId == trackId)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(s => s.Status, status)
                 .SetProperty(s => s.DecidedAt, DateTimeOffset.UtcNow), ct) > 0;
+        // Decidida: o IP completo de quem sugeriu não é mais necessário.
+        if (found && status != SuggestionStatus.Pending)
+            await db.SongSuggestionVotes
+                .Where(v => v.TrackId == trackId && (v.Ipv4 != null || v.Ipv6 != null))
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(v => v.Ipv4, (string?)null)
+                    .SetProperty(v => v.Ipv6, (string?)null), ct);
+        return found;
+    }
+
+    public async Task<int> ForgetIpsAsync(DateTimeOffset before, CancellationToken ct)
+    {
+        var decided = await db.SongSuggestionVotes
+            .Where(v => (v.Ipv4 != null || v.Ipv6 != null)
+                        && (v.CreatedAt < before
+                            || db.SongSuggestions.Any(s =>
+                                s.TrackId == v.TrackId && s.Status != SuggestionStatus.Pending)))
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(v => v.Ipv4, (string?)null)
+                .SetProperty(v => v.Ipv6, (string?)null), ct);
+        var hashes = await db.SongSuggestionVotes
+            .Where(v => v.CreatedAt < before && (v.Ipv4Hash != null || v.Ipv6Hash != null))
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(v => v.Ipv4Hash, (string?)null)
+                .SetProperty(v => v.Ipv6Hash, (string?)null), ct);
+        return decided + hashes;
+    }
 }
