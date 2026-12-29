@@ -723,12 +723,22 @@ export function PhotoHero({
       a.timer = 0
       a.remaining = Math.max(0, a.remaining - (performance.now() - a.startedAt))
     }
-    if (autoRunning()) {
+    // Contagem zerada = a troca já foi pedida e a foto está passando. Só volta a
+    // contar quando a foto nova assentar (o efeito de `settled` enche de novo).
+    // Antes, qualquer coisa que chamasse syncAuto no meio da troca (voltar para a
+    // aba, tocar na foto, o mouse sair dela) agendava outra troca na hora, e o
+    // site pulava duas fotos de uma vez.
+    if (autoRunning() && a.remaining > 0) {
       a.startedAt = performance.now()
       a.timer = window.setTimeout(() => {
         a.timer = 0
         a.remaining = 0
-        navRef.current.goNext()
+        // alguém já está trocando de foto (seta, arrasto, rodinha): não soma outra
+        if (tweenTarget.current === null) navRef.current.goNext()
+        else {
+          a.remaining = AUTO_MS
+          syncAuto()
+        }
       }, a.remaining)
     }
     if (ring) {
