@@ -45,6 +45,12 @@ export interface DriftWallProps {
   dim?: number
   grayscale?: boolean
   overlayColor?: string
+  /**
+   * Cor do fundo atrás do muro. Com ela, as bordas somem num degradê desta cor
+   * desenhado por cima (leve), em vez de uma máscara no muro inteiro (pesada:
+   * o navegador recalculava a máscara a cada quadro).
+   */
+  edgeColor?: string
   className?: string
   style?: CSSProperties
 }
@@ -93,6 +99,7 @@ const DriftWall = ({
   dim = 0.55,
   grayscale = false,
   overlayColor = '#060010',
+  edgeColor,
   className = '',
   style,
 }: DriftWallProps) => {
@@ -110,8 +117,15 @@ const DriftWall = ({
   const lastTsRef = useRef<number | null>(null)
 
   const [containerHeight, setContainerHeight] = useState(600)
-  const [activeId, setActiveId] = useState<string | null>(null)
+  // Quadro sob o cursor: a classe é trocada direto no elemento. Antes era estado
+  // do React, e cada foto que passava sob o mouse redesenhava os ~360 quadros.
   const activeIdRef = useRef<string | null>(null)
+  const activeElRef = useRef<HTMLElement | null>(null)
+  const setActive = useCallback((el: HTMLElement | null) => {
+    activeElRef.current?.classList.remove('is-active')
+    activeElRef.current = el
+    el?.classList.add('is-active')
+  }, [])
   const [reduced, setReduced] = useState(false)
 
   useEffect(() => {
@@ -225,8 +239,8 @@ const DriftWall = ({
   const release = useCallback((): void => {
     activeIdRef.current = null
     hoveredColRef.current = -1
-    setActiveId(null)
-  }, [])
+    setActive(null)
+  }, [setActive])
 
   const handlePointerMove = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -245,9 +259,9 @@ const DriftWall = ({
       if (id === activeIdRef.current) return
       activeIdRef.current = id
       hoveredColRef.current = Number(tile.dataset.col)
-      setActiveId(id)
+      setActive(tile)
     },
-    [parallax, reduced],
+    [parallax, reduced, setActive],
   )
 
   const handlePointerLeaveWall = useCallback((): void => {
@@ -265,7 +279,9 @@ const DriftWall = ({
         '--dw-radius': `${radius}px`,
         '--dw-perspective': `${perspective}px`,
         '--dw-lift': `${lift}px`,
-        '--dw-dim': dim,
+        // escurecimento num só véu por quadro (antes: véu + transparência do quadro)
+        '--dw-veil': (1 - dim * (1 - 0.42)).toFixed(3),
+        '--dw-edge-color': edgeColor,
         '--dw-gray': grayscale ? 1 : 0,
         '--dw-overlay': overlayColor,
         '--dw-edge': `${Math.max(0, (1 - fade) * 100)}%`,
@@ -279,6 +295,7 @@ const DriftWall = ({
       perspective,
       lift,
       dim,
+      edgeColor,
       grayscale,
       overlayColor,
       fade,
@@ -289,14 +306,17 @@ const DriftWall = ({
   const renderTile = (item: DriftWallItem, id: string, colIndex: number) => {
     const inner = (
       <span className="drift-wall__inner">
-        <img src={item.image} alt="" loading="lazy" decoding="async" draggable={false} />
+        {/* sem loading="lazy": com o muro inclinado o navegador achava que os
+            quadros estavam fora da tela e só pedia a foto quando ela já passava;
+            são só ~13 fotos diferentes, repetidas */}
+        <img src={item.image} alt="" decoding="async" draggable={false} />
         <span className="drift-wall__overlay" aria-hidden="true" />
       </span>
     )
     return (
       <div
         key={id}
-        className={`drift-wall__tile${activeId === id ? ' is-active' : ''}`}
+        className="drift-wall__tile"
         data-tile-id={id}
         data-col={colIndex}
         data-item-id={item.id}
@@ -306,7 +326,12 @@ const DriftWall = ({
     )
   }
 
-  const rootClass = ['drift-wall', reduced ? 'drift-wall--reduced' : '', className]
+  const rootClass = [
+    'drift-wall',
+    reduced ? 'drift-wall--reduced' : '',
+    edgeColor ? 'drift-wall--edge' : '',
+    className,
+  ]
     .filter(Boolean)
     .join(' ')
 

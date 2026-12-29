@@ -24,6 +24,26 @@
   mask-composite: intersect;
 }
 
+/* Bordas por cima, na cor do fundo: mesmo efeito da máscara, bem mais leve. */
+.drift-wall--edge {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.drift-wall--edge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 78% 82% at 50% 46%,
+      transparent var(--dw-edge),
+      var(--dw-edge-color) 100%
+    ),
+    linear-gradient(to top, transparent var(--dw-edge), var(--dw-edge-color) 100%);
+}
+
 .drift-wall__plane {
   position: absolute;
   top: 50%;
@@ -39,14 +59,12 @@
 .drift-wall__col {
   position: relative;
   width: calc(var(--dw-tile-w) + var(--dw-gap));
-  transform-style: preserve-3d;
 }
 
 .drift-wall__track {
   display: flex;
   flex-direction: column;
   will-change: transform;
-  transform-style: preserve-3d;
 }
 
 .drift-wall__tile {
@@ -56,7 +74,6 @@
   height: calc(var(--dw-tile-h) + var(--dw-gap));
   flex: 0 0 auto;
   outline: none;
-  transform-style: preserve-3d;
 }
 
 .drift-wall__inner {
@@ -66,8 +83,6 @@
   border-radius: var(--dw-radius);
   overflow: hidden;
   background: #0b0b12;
-  opacity: var(--dw-dim);
-  transform: translateZ(0);
   pointer-events: none;
   transition:
     transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
@@ -80,8 +95,6 @@
   height: 100%;
   object-fit: cover;
   display: block;
-  filter: grayscale(var(--dw-gray)) saturate(0.92);
-  transition: filter 0.42s cubic-bezier(0.22, 1, 0.36, 1);
   user-select: none;
   -webkit-user-drag: none;
 }
@@ -90,21 +103,22 @@
   position: absolute;
   inset: 0;
   background: var(--dw-overlay);
-  opacity: 0.42;
+  opacity: var(--dw-veil, 0.42);
   pointer-events: none;
   transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.drift-wall__tile.is-active .drift-wall__inner,
-.drift-wall__tile:focus-visible .drift-wall__inner {
-  opacity: 1;
-  transform: translateZ(var(--dw-lift));
-  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.7);
+/* foto sob o cursor cresce um pouco e acende (antes subia em 3D, o que
+   obrigava cada quadro a ser uma camada 3D separada) */
+.drift-wall__tile.is-active,
+.drift-wall__tile:focus-visible {
+  z-index: 1;
 }
 
-.drift-wall__tile.is-active img,
-.drift-wall__tile:focus-visible img {
-  filter: grayscale(0) saturate(1.05);
+.drift-wall__tile.is-active .drift-wall__inner,
+.drift-wall__tile:focus-visible .drift-wall__inner {
+  transform: scale(1.07);
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.7);
 }
 
 .drift-wall__tile.is-active .drift-wall__overlay,
