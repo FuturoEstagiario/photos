@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import DriftWall from '../DriftWall/DriftWall'
 import { wallOf, type Photo } from '../../config/photos'
 import { isTyping } from '../../utils/typing'
+import { isIntentionalKey } from '../../utils/keys'
 import './Intro.css'
 
 type Props = {
@@ -156,7 +157,7 @@ export function Intro({ photos, ready, onEnter, onOpen, onPick }: Props) {
   useEffect(() => {
     if (gone) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event)) return
+      if (!isIntentionalKey(event) || isTyping(event)) return
       window.removeEventListener('keydown', onKey)
       event.preventDefault()
       openRef.current()
