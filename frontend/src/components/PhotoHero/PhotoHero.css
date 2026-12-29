@@ -32,19 +32,11 @@
   will-change: transform;
 }
 
-/* Uma camada por foto; trocar de foto é só um "fundido" de opacidade. O desfoque
-   é fixo (redesenhar um desfoque desse tamanho a cada quadro gasta bateria). */
-.hero__backdrop-layer {
-  position: absolute;
-  inset: 0;
-  background-position: center;
-  background-size: cover;
-  opacity: 0;
-  transition: opacity 0.9s ease;
-}
-
-.hero__backdrop-layer.is-active {
-  opacity: 1;
+/* Desenho pequeno esticado (ver Backdrop.tsx). */
+.hero__backdrop-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* Onda de luz que sai do ponto tocado. */
@@ -253,6 +245,25 @@
   /* camada própria: mudar a opacidade não redesenha a foto */
   will-change: opacity;
   pointer-events: none;
+}
+
+/* Cópia em preto e branco (Sanfona), pronta numa camada própria. */
+.hero__gray {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  border-radius: 12px;
+  opacity: 0;
+  will-change: opacity;
+  pointer-events: none;
+}
+
+.hero__gray img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: grayscale(1);
 }
 
 .hero__slide:not(.is-active) .hero__frame {
@@ -648,6 +659,16 @@
   opacity: 0;
   writing-mode: vertical-rl;
   pointer-events: none;
+}
+
+/* Cada bloco de texto na própria camada, do tamanho dele. Sem isso o navegador
+   juntava todos numa camada transparente do tamanho da tela, que a placa de
+   vídeo misturava inteira a cada quadro. */
+.hero__brand,
+.hero__place,
+.hero__side,
+.hero__card {
+  will-change: transform;
 }
 
 .hero__side--left {

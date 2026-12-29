@@ -237,6 +237,7 @@
 
 /* Barra de controles: uma pílula de vidro fosco com ícones em linha fina. */
 .music-player__buttons {
+  will-change: transform; /* camada só do tamanho dele */
   position: relative;
   box-sizing: border-box;
   pointer-events: auto;
@@ -428,6 +429,7 @@
 
 /* ---------- Celular: pílula minimalista ---------- */
 .music-player__pill {
+  will-change: transform; /* camada só do tamanho dele */
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -448,6 +450,7 @@
 
 /* ---------- Computador: cartão (demo "Player" do Elastic Slider) ---------- */
 .music-player__card {
+  will-change: transform; /* camada só do tamanho dele */
   pointer-events: auto;
   box-sizing: border-box;
   display: grid;
