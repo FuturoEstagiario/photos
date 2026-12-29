@@ -34,6 +34,7 @@ import {
 import { isTyping } from '../../utils/typing'
 import { decorFrame } from '../../utils/decorFrame'
 import { AUTO_TIMES, readAutoTime, saveAutoTime } from './autoTime'
+import { Backdrop } from './Backdrop'
 import { HeroPick } from './HeroPick'
 import './PhotoHero.css'
 
@@ -358,9 +359,12 @@ export function PhotoHero({
   const stageRef = useRef<HTMLDivElement>(null)
   const slideRefs = useRef<(HTMLDivElement | null)[]>([])
   const tintRefs = useRef<(HTMLSpanElement | null)[]>([])
+  const grayRefs = useRef<(HTMLSpanElement | null)[]>([])
   const [settled, setSettled] = useState(index)
   // ---------- Layout da fila (React Bits) ----------
   const [layoutName, setLayoutName] = useState<LayoutId>(readLayout)
+  // cópias em preto e branco da Sanfona: na página até as fotos saírem dela
+  const [grayOn, setGrayOn] = useState(layoutName === 'sanfona')
   const [autoTime, setAutoTime] = useState(readAutoTime) // segundos; 0 = manual
   const autoMsRef = useRef(autoTime * 1000)
   const autoMs = () => autoMsRef.current
@@ -487,7 +491,7 @@ export function PhotoHero({
       const put = (prop: string, value: string, style = el.style) => {
         if (last[prop] === value) return
         last[prop] = value
-        style.setProperty(prop.replace('tint-', ''), value)
+        style.setProperty(prop.replace(/^(tint|gray)-/, ''), value)
       }
       const inRibbon = taped && !(resting && k === 0)
       if (inRibbon && !hidden)
@@ -511,7 +515,8 @@ export function PhotoHero({
           ? `inset(0 ${g.cutR.toFixed(1)}px 0 ${g.cutL.toFixed(1)}px round 12px)`
           : 'none',
       )
-      put('filter', g.gray > 0.01 ? `grayscale(${g.gray.toFixed(2)})` : 'none')
+      const gray = grayRefs.current[i]
+      if (gray) put('gray-opacity', g.gray.toFixed(3), gray.style)
       const tint = tintRefs.current[i]
       if (tint) put('tint-opacity', g.tint.toFixed(3), tint.style)
     }
@@ -602,6 +607,7 @@ export function PhotoHero({
       syncAuto()
     }
     setSettled(i)
+    setGrayOn(layoutRef.current === 'sanfona')
   }
   const animateRef = useRef(animate)
   useEffect(() => {
@@ -649,6 +655,7 @@ export function PhotoHero({
     motion.current.morph = 0
     layoutRef.current = id
     setLayoutName(id)
+    if (id === 'sanfona') setGrayOn(true)
     saveLayout(id)
     measure()
     if (id === 'flex') {
@@ -1407,15 +1414,7 @@ export function PhotoHero({
       onPointerDown={onHeroPointerDown}
     >
       {/* Fundo: a própria foto, desfocada e escurecida, para a moldura combinar com ela. */}
-      <div className="hero__backdrop" aria-hidden>
-        {photos.map((p, i) => (
-          <div
-            key={p.id}
-            className={`hero__backdrop-layer ${i === index ? 'is-active' : ''}`}
-            style={{ backgroundImage: `url(${blurOf(p, 'bg')})` }}
-          />
-        ))}
-      </div>
+      <Backdrop photos={photos} index={index} />
       {ripples.map((ripple) => (
         <span
           key={ripple.id}
@@ -1568,6 +1567,20 @@ export function PhotoHero({
                     </>
                   )}
                 </div>
+                {/* Sanfona: a mesma foto já em preto e branco, por cima; só a
+                    transparência muda (um filtro na foto era refeito a cada quadro). */}
+                {grayOn && (
+                  <span
+                    className="hero__gray"
+                    ref={(el) => {
+                      grayRefs.current[i] = el
+                      if (written.current[i]) delete written.current[i]['gray-opacity']
+                    }}
+                    aria-hidden
+                  >
+                    <img src={p.src} alt="" decoding="async" draggable={false} />
+                  </span>
+                )}
                 {/* Escurece as fotos que estão atrás na fila. */}
                 <span
                   className="hero__tint"
