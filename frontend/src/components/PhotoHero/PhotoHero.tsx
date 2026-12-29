@@ -771,7 +771,13 @@ export function PhotoHero({
   }
   // foto nova: contagem cheia, sem pausa de clique, anel do zero
   useEffect(() => {
-    Object.assign(auto.current, { remaining: AUTO_MS, pinned: false, hover: false })
+    const a = auto.current
+    // Desliga a contagem antiga antes de encher: senão o syncAuto descontava da
+    // contagem nova o tempo que já tinha passado na antiga (clicar na seta aos
+    // 8 s fazia a próxima troca vir 2 s depois, em vez de 10 s).
+    window.clearTimeout(a.timer)
+    a.timer = 0
+    Object.assign(a, { remaining: AUTO_MS, pinned: false, hover: false })
     syncAuto()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settled])
